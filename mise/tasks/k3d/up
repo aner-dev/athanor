@@ -171,4 +171,8 @@ echo "==> [k3d:up] Stage 6/6: install Cilium CNI (flannel disabled; no pod netwo
 # cilium workloads run hostNetwork (render-proven), k3s dynamiclistens on [::]:6443,
 # and 127.0.0.1 is in the apiserver serving-cert SANs (both probe-verified).
 run cilium install --version "$CILIUM_VERSION" --set cluster.name="$SLUG" --set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443
+# Staged P4/P5 must not race Cilium CRDs/DS or the default local-path provisioner:
+# the readiness waits belong here, before 'up' reports success (S6/S7).
+run cilium status --wait
+run kubectl -n kube-system rollout status deploy/local-path-provisioner --timeout=180s
 echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

@@ -54,6 +54,18 @@ spec:
                   exit 1
                 fi
                 echo "photon jar verified: sha256 $actual"
+            # Ephemeral (Nano class, docs/conventions/hardware-limits.md): one
+            # curl plus one sha256sum per pod start, then exit. 10m/32Mi
+            # requests is 0.125% of the 8000m CPU budget and 0.11% of the 28Gi
+            # RAM budget — the nominal Nano 50m/64Mi would be pure scheduling
+            # waste on a process that lives seconds.
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
         containers:
           photon:
             image:
@@ -80,25 +92,53 @@ spec:
                   "nominatim.geocode.svc.cluster.local" "5432" "nominatim" "photon" \
                   "$PHOTON_DB_PASSWORD" > "$PGPASSFILE"
                 chmod 600 "$PGPASSFILE"
-                # Import ONCE. /data/photon_data is the completed index; when it
-                # exists this is a plain restart, and re-importing would spend
-                # tens of minutes rebuilding what is already on the claim.
-                if [ ! -d /data/photon_data ]; then
-                  java -jar /photon/photon.jar \
+                # Photon 1.3 starts embedded OpenSearch and calls
+                # ensureYellow() with a hardcoded 30 s timeout. The 3.7 GB
+                # Argentina index cannot recover inside that window: each
+                # retry killed recovery and restarted it from zero. Run the
+                # bundled OpenSearchRunner as a sibling process instead,
+                # wait for a real yellow cluster, then hand Photon only the
+                # transport address. Same pod and PVC, no new workload.
+                java -cp /photon/photon.jar \
+                  org.codelibs.opensearch.runner.OpenSearchRunner \
+                  -basePath /data/photon_data \
+                  -numOfNode 1 \
+                  -baseHttpPort 9200 \
+                  -clusterName photon &
+                OS_PID=$!
+                trap 'kill "$OS_PID" 2>/dev/null || true' EXIT INT TERM
+                echo "photon: waiting for external OpenSearch yellow"
+                until curl -fsS \
+                  'http://127.0.0.1:9201/_cluster/health?wait_for_status=yellow&timeout=10m' \
+                  >/dev/null 2>&1; do
+                  echo "photon: OpenSearch not ready yet; retrying"
+                  sleep 2
+                done
+                echo "photon: external OpenSearch is yellow"
+                curl -fsS -X PUT -H 'Content-Type: application/json' \
+                  http://127.0.0.1:9201/photon/_settings \
+                  -d '{"index":{"number_of_replicas":0}}' >/dev/null 2>&1 || true
+                # Import ONCE. The OpenSearch API is the authority: if /photon
+                # exists the derived index is already built on the claim.
+                if ! curl -fsS -o /dev/null http://127.0.0.1:9201/photon; then
+                  java -jar /photon/photon.jar import \
+                    -transport-addresses 127.0.0.1:9201 \
                     -host nominatim.geocode.svc.cluster.local \
                     -port 5432 \
                     -user photon \
                     -database nominatim \
                     -data-dir /data
                 fi
-                # exec so SIGTERM from the Recreate reaches the JVM directly
-                # and the index closes cleanly.
-                exec java -jar /photon/photon.jar serve \
+                java -jar /photon/photon.jar serve \
+                  -transport-addresses 127.0.0.1:9201 \
                   -listen-ip 0.0.0.0 \
                   -listen-port 2322 \
                   -max-results 5 \
                   -cors-origin https://tiles.athanor.local \
-                  -data-dir /data
+                  -data-dir /data &
+                SERVE_PID=$!
+                trap 'kill "$SERVE_PID" "$OS_PID" 2>/dev/null || true' EXIT INT TERM
+                wait "$SERVE_PID"
             env:
               # Path on the emptyDir shared with the jar; the value written to
               # it is the only place the password exists on disk.
@@ -160,11 +200,16 @@ spec:
                   periodSeconds: 15
                   timeoutSeconds: 5
                   failureThreshold: 3
+            # Grande mem per docs/conventions/hardware-limits.md (1Gi = 3.6% of
+            # the 28Gi RAM budget). CPU request 200m → 100m: p99 38.3m over 48h
+            # (measured 2026-11-26) — 100m is the floor and still 2.6x the
+            # measured tail, never request == limit. The limits below are the
+            # import-time ceiling, not a tier.
             resources:
               # Idle suggest server, 1 replica. The import is the only CPU peak
               # and it is bounded by the startup gate, not by the limit.
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 38.3m over 48h (measured 2026-11-26); 100m floor
                 memory: 1Gi
               limits:
                 cpu: "2"

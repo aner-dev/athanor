@@ -29,6 +29,23 @@ spec:
       deployment:
         replicas: 1
         priorityClassName: "infra-operations"
+        # This chart (reloader 2.2.12) has NO `podLabels` knob: the pod template
+        # labels come from `deployment.labels`, which is also applied to the
+        # Deployment object itself (harmless metadata). `reloader.matchLabels`
+        # is the other lever and is unusable here — it also rewrites the
+        # Deployment's immutable `spec.selector`. The three chart defaults are
+        # restated so setting this key does not silently drop them.
+        labels:
+          provider: stakater
+          group: com.stakater.platform
+          version: v1.4.14
+          # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+          # reaches pods carrying athanor.io/scrape-target. With this label the
+          # repo's staticConfig `host:port` target answers 1 in 1.2 ms from the
+          # blackbox netns (proven 2026-11-26); the live VMProbe still carries
+          # the pre-T2 `role: service` URL shape, which the tcp_connect prober
+          # rejects in ~70 us.
+          athanor.io/scrape-target: "pod"
         resources:
           limits:
             cpu: "100m"

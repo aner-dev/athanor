@@ -18,12 +18,16 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC targets, not `role: service`: service discovery makes vmagent build the
+  # probe target as a URL (`http://<svc>:<port>/`) and the tcp_connect prober
+  # returns 0 for that shape in ~70 microseconds — measured 2026-11-26 against the
+  # exporter directly (`target=...svc:5223` returns 1, `target=http://...svc:5223/`
+  # returns 0). This probe has been reading 0 for both targets while the relay pod
+  # is Ready, so it was a silent false negative, not an outage signal.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "kube-system"
-        selector:
-          matchLabels:
-            k8s-app: hubble-relay
+    staticConfig:
+      targets:
+        - "hubble-relay.kube-system.svc:80"
+        - "hubble-relay-metrics.kube-system.svc:9966"
+      labels:
+        service: "hubble-relay"

@@ -220,13 +220,22 @@ spec:
         # (e.g. 2222) to this internal container port 22 to avoid host-level port conflicts.
 
     # -- Resource Management --
+    # Pequeno tier (docs/conventions/hardware-limits.md). Caso INVERSO al resto
+    # del barrido p99: p99 226.7m over 48h (measured 2026-11-26) EXCEDE el
+    # request viejo de 200m, asi que el pod estaba sub-reservado. Por eso el
+    # request SUBE 200m→250m (p99 + margen minimo) en vez de bajar al floor.
+    # 250m/256Mi = 3.1%/0.9% del budget. Limits-CPU se quedan en 1000m: el
+    # throttling medido 65% del wall time (rate cfs_throttled 0.65, pod
+    # post-resize 2026-11-25) era contra el ceiling viejo de 500m con promedio
+    # 267m; 1000m = 12.5% del budget absorve los picos sin afectar al nodo, y
+    # request nunca iguala al limit. Memoria intacta 512Mi (416Mi live).
     resources:
       limits:
-        cpu: "500m"
+        cpu: "1000m"
         memory: "512Mi"
       requests:
-        cpu: "50m"
-        memory: "128Mi"
+        cpu: "250m"  # p99 226.7m over 48h (measured 2026-11-26) — request SUBE
+        memory: "256Mi"
 
     #NOTE: check the `extra<config>` options for future `vector/fluentd` deployment & logs logic.
     dnsPolicy: "ClusterFirst"

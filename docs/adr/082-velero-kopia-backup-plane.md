@@ -2,9 +2,10 @@
 
 ## Status
 
-Proposed
+Accepted
 
-- **Date:** 2026-10-15
+- **Date:** 2026-10-15 (accepted 2026-11-25 after live proof; see the acceptance note below)
+- **Supersedes:** none — related to ADR-047/052/067/104/145 (see Related ADRs)
 - **Deciders:** Aner
 - **Technical Domain:** Storage
 
@@ -34,6 +35,16 @@ Two questions must be locked before T2 implementation: (A) why Velero over every
 2. **Kopia is the file-system data mover.** `uploaderType: kopia` stays. Restic as a Velero uploader is rejected. The T2 fix (node-agent on with resources, BSL to the canonical RustFS endpoint, ESO credentials, CSI initContainer removal, vendored values deletion) implements this decision; it does not revisit it.
 3. **Schedules stay staggered for single-node I/O.** Barman 10:00, Velero 11:00, TTL 30d. Existing 02:00 schedules migrate at execution time after live verification.
 4. **Revisit only on named triggers.** A Velero replacement lands upstream with S3-compatible CSI+FSB parity and a Flux-manageable chart; or Kopia is removed/deprecated by Velero upstream; or measured restore failures trace to the mover. Until then, alternatives stay rejected.
+
+## Implementation note (2026-11-24)
+
+The live Schedule cron was moved from `0 11 * * *` to `30 14 * * *` because the single node reboots in the 11:00–12:00Z window; all 22 Failed scheduled Backups landed 1–10 min after a boot (DNS/S3 refused). This is a timing mitigation, not a change to Decision item 3: ownership, mover and the 30-day TTL are untouched. The host reboot root cause stays tracked in `odd/tasks/velero-daily-schedule-reliability.md`. Historical Failed CRs must age out of the harness window or the check narrowed by an explicit follow-up; they are never deleted to hide the signal.
+
+## Implementation note — acceptance (2026-11-25)
+
+Status moves `Proposed` → `Accepted` on measured proof of Decision items 1-2, not on intent. Evidence: `uploaderType: kopia` with `deployNodeAgent: true` and no CSI initContainer; BackupStorageLocation `default` `Available`; node-agent Ready; a Completed `PodVolumeBackup` carrying a real Kopia `snapshotID`; `BackupRepository` Ready; restore drill in which restored bytes were read back from the scratch namespace (`PRAGMA integrity_check = ok`); CNPG PVCs excluded at resource level so Barman keeps sole Postgres ownership. The repeatable check is `tests/scripts/test-velero-kopia-plane.sh` (`fail=0`; its warnings are tracked in `docs/guides/velero-kopia-verification.md`, not hidden).
+
+Acceptance covers the *decision*, not the plane's operational maturity. Three risks stay open and are tracked outside this ADR: the cluster-wide schedule is still pilot-scoped (one namespace), no "zero successful backups in 24h" alert exists yet, and the object-storage target shares the node's single NVMe, so it protects against deletion and corruption but not against losing the disk or the host (ADR-047's offsite mirror has no implementing manifest). The binding per-deployment rules that operationalize this decision live in `docs/conventions/backup-lanes.md`.
 
 ## Considered Options
 
@@ -78,6 +89,7 @@ The single-giant-file edge case is not this cluster's workload. Owned canonical 
 
 ## Related ADRs
 
+- **Superseded reference:** the Context mention of `longhorn-postgres` (ADR-023) is superseded by [ADR-145](145-one-strict-local-stateful-storage-class.md): `longhorn-strict-local` is the single stateful class and CNPG PVCs opt out of Velero via `velero.io/exclude-from-backup: "true"` on `inheritedMetadata.labels`. The Context and Decision above stay as the immutability record.
 - **Related:** [ADR-047](047-rustfs-s3-buckets-naming-convention.md) (4-bucket taxonomy), [ADR-052](052-cloudnativepg-databases-s3-storage-rustfs-strategy-standardization.md) (Barman lane we do not duplicate), [ADR-035](035-rustfs-s3-credentials-kvv2-path-standardization.md) (per-app credential paths), [ADR-023](023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md) (CNPG exclusion class), [ADR-012](012-longhorn-storage-bind-mount.md) (Longhorn substrate), [ADR-065](065-retire-vendored-upstream-values.md) (no vendored values), [ADR-067](067-core-vs-extended-controller-tiers.md) (velero as extended capability), [ADR-073](073-path-standardization-family.md) (endpoint suspects), [ADR-079](079-headscale-storage-sqlite-over-postgres.md) (sqlite precedent lane)
 
 ## References

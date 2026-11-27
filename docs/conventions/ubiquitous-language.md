@@ -259,6 +259,34 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** child of `homepage`; alternative to silence is declared absence, never an empty card.
 - **Flagged ambiguity:** none.
 
+### dat — proposed (2026-11-18)
+
+- **Definition:** an integrity manifest: a per-file list of name, size and checksum published by a manifest project. It is an independent integrity subject: it identifies bytes, it is not a source of bytes and it is not a reader catalog.
+- **Avoid:** `ROM list`, `game catalog` (that is a reader catalog), `torrent list`, `DAT` as a synonym for a download source.
+- **Relations:** consumed by hash-verifying writers before `promote`; index categories cannot replace a per-file integrity manifest. No cluster lane owns this term after ADR-139.
+- **Flagged ambiguity:** uppercase `DAT` is the manifest; never use it for a database or a tracker definition.
+
+### torznab — proposed (2026-11-18)
+
+- **Definition:** the torrent-flavoured Newznab XML search API spoken by torrent indexers, Prowlarr, Jackett and BitMagnet.
+- **Avoid:** `TorZNav`, `torrent API` unqualified.
+- **Relations:** one of the API shapes normalised by Prowlarr; distinct from `newznab`.
+- **Flagged ambiguity:** none.
+
+### newznab — proposed (2026-11-18)
+
+- **Definition:** the original Usenet indexer XML search API; the protocol shape that `torznab` extends for torrents.
+- **Avoid:** using it for torrent indexers (that is `torznab`); `NZB` as a synonym for a torrent.
+- **Relations:** historical parent of `torznab`; consumed by Usenet download clients, not by qBittorrent.
+- **Flagged ambiguity:** none.
+
+### metadata-enrichment — proposed (2026-11-18)
+
+- **Definition:** the domain-agnostic protocol for separating regenerable metadata (P0/P1) from operator-owned knowledge (P3/P4); the plan lives in `docs/conventions/metadata-enrichment.md`, each lane instantiates it with its own table.
+- **Avoid:** “filling in fields”, “scraping more metadata”, treating a reader's cache as operator knowledge.
+- **Relations:** consumed by readers and the vault; never a writer of `media-library`.
+- **Flagged ambiguity:** distinct from `dat`, which identifies bytes, not context.
+
 ### jellyfin — confirmed (2026-11-18)
 
 - **Definition:** the L4 **reader** of `media-stack` — the video library server (`jellyfin/jellyfin`, namespace `media`, `jellyfin.athanor.local` on the `internal-gateway` listeners `http:80` **and** `websecure:443`). It renders `media/movies` + `media/tv` + `media/youtube` through `subPath` mounts with `readOnly: true`, so it never writes NFO, artwork or subtitles: the isolation is the mount, not a setting.
@@ -280,9 +308,39 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** child of `media-library`; consumed by `jellyfin` (content type TV Show by Date); has no writer yet, so the directory is seeded `568:568` by ops (T0), never by an init container.
 - **Flagged ambiguity:** none — but note that a Jellyfin library cannot share any part of another library's path, which is why the three roots must stay siblings.
 
+### paperwork-custody — proposed (2026-11-24)
+
+- **Definition:** the long-lifespan, low-volume practice of capturing personal bureaucracy (Factura E, receipts, medical and import paperwork) under canonical names, indexing it in a flat file, keeping text extractable, and mirroring the whole folder so it stays findable and verifiable without an always-on application. It names the functional gap paperless-ngx targets; folder + pinned CLI is its current implementation and a DMS is only a possible vehicle.
+- **Avoid:** "DMS", "document management system", "paperless", "paperless-ngx", "document archive" and "recordkeeping" as names for the gap; "document vault" for the practice (that is the storage location); "filing" when the ten-year findability and verification contract is meant.
+- **Relations:** implemented today by the folder + CLI convention in `docs/research/document-management-alternatives.md` and ADR-128; Papra, nexpaper and paperless-ngx are candidate vehicles, not the gap; distinct from `media-library` (media), from financial custody (asset control) and from PKM `anclaje` (note placement).
+- **Flagged ambiguities:** "custody" alone means financial custody here, so always qualify `paperwork-custody`; "archive" alone means the stored artifact, not the practice. Upstream `records management` / ISO 15489 is institutional compliance, deliberately narrower here to personal, low-volume and app-independent findability.
+- **Status:** proposed (2026-11-24); human confirmation is still required before it becomes canonical.
+
+### false clean — confirmed
+
+- **Definition:** A verification result that reports no findings without proving it covered the full input: output truncated by `| head`, a path set silently skipped (`rg` ignoring dotted directories or `.gitignore`), a search over a path that does not exist, or an exit code swallowed by a pipe or `|| true`. The transcript is indistinguishable from a genuinely clean result.
+- **Avoid:** "clean", "no findings", "nothing there" when coverage is unproven; "false positive" (a different failure — a hit that should not have matched).
+- **Relations:** the antidote is *proven coverage* — counts (`rg -c`, `rg -l | wc -l`), a recorded `known-red baseline`, or a GATE that can actually fail. Companion behavioural term: `rule skip`. Coined 2026-11-25 from a truncated search that reported a manifest clean which it had never printed (`docs/til/2026-11-25-false-clean-search.md`).
+- **Flagged ambiguity:** the word "clean" is used for both states. Say **`proven clean`** or **`false clean`**, never bare "clean", when the claim feeds a decision.
+
+### rule skip — proposed
+
+- **Definition:** An agent does not execute a rule that is present in its own context and applicable to the action it is taking, and its output does not reveal the omission. Distinct from a `knowledge gap` (the rule was never supplied), from `scope` (the rule did not apply), and from `prompt injection` (the input was adversarial).
+- **Avoid:** "harness bypass" / "agentic harness bypassing" — nothing is bypassed: no control was circumvented, an available instruction was skipped and the output hid it. Also avoid "hallucination": the rule was real.
+- **Relations:** observable only through `false clean` evidence or a GATE that can fail; the mitigation is mechanical (counts, checks with a real failure mode), not more prose, because the rule was already prose. Closest established external concepts are instruction-following reliability, "lost in the middle", and context rot — none of them names the self-concealing output.
+- **Flagged ambiguity:** `proposed` because no fixed industry term exists for this; promote to `confirmed` only once it is used in a review verdict, not merely in doctrine.
+
+### pairing — confirmed
+
+- **Definition:** the mutually-confirmed exchange of device identities that creates a durable, **unscoped** trust relationship between two endpoints, after which those endpoints authenticate each other by *pinned identity* rather than by a credential per action. The human confirmation happens once, on both sides; revocation is an explicit unpair from either side.
+- **Avoid:** "login", "link", "connect" (unqualified). Each names something else: login is authentication per session, link is a URL-level association, connect is transport reachability. None of them implies a durable capability grant.
+- **Relations:** distinct from `preauth key` (Tailscale/headscale: a single-use enrolment token that *creates* a node, not a mutual trust), from `SSH host key trust` (TOFU on one key, no human confirmation on both sides), from `OIDC client` (delegated authorization with scopes), and from `token` (a per-action credential, scoped and revocable). Canonical use in this homelab: the device-integration bridge (ADR-156), where **pairing is a sudo-like capability grant** — permanent, unscoped, and bounded only by which plugins are enabled on each side.
+- **Flagged ambiguity:** "pairing" is overloaded across at least four transports with different trust models — Bluetooth (link keys), Tailscale (preauth + node keys), SSH/Forgejo (key trust), and KDE Connect (mutual certificate pinning). Always qualify as `<transport> pairing`, and state what a paired peer is allowed to do, because the word says nothing about scope.
+
 ## Rejected terms
 
 | Term | Reason | Date |
 |------|--------|------|
 | container-pipeline | Synonym of `image-pipeline`; forbidden per S3. | 2026-10-31 |
 | image-build | Synonym of `image-pipeline`; forbidden per S3. | 2026-10-31 |
+| harness bypass / agentic harness bypassing | Names the wrong mechanism: no harness control was circumvented. An instruction available in context was skipped and the output hid it — use `rule skip` (proposed) for the behaviour and `false clean` for the evidence defect. | 2026-11-25 |

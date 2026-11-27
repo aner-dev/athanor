@@ -1,0 +1,68 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: miniflux-db
+  namespace: miniflux
+spec:
+  description: "PostgreSQL cluster for Miniflux; single instance on longhorn-strict-local (ADR-145)."
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.1
+
+  storage:
+    size: 5Gi
+    storageClass: longhorn-strict-local
+
+  walStorage:
+    size: 3Gi
+    storageClass: longhorn-strict-local
+
+  bootstrap:
+    initdb:
+      database: miniflux
+      owner: miniflux
+      # No `secret:` here on purpose: CNPG generates `miniflux-db-app`
+      # (username/password/uri) and the workload consumes its `uri` key.
+      dataChecksums: true
+
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: "s3://athanor-backups/miniflux/converged/"
+      endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
+      # `docs/conventions/kinds/cluster.md:18` — WAL compression is optional
+      # tuning, not a lane change. Measured 2026-11-26: 53.4 MB of WAL in 4.5 h,
+      # of which `wal_fpi` accounted for essentially all of it (6,700 full-page
+      # images), so the bytes compress well and pay no recovery-window cost.
+      wal:
+        compression: gzip
+        maxParallel: 2
+      s3Credentials:
+        accessKeyId:
+          name: miniflux-backup
+          key: s3_access_key
+        secretAccessKey:
+          name: miniflux-backup
+          key: s3_secret_key
+
+  # Checkpointing: `wal_fpi` dominates this database's WAL (see the backup
+  # comment below), and FPI volume is proportional to checkpoint frequency.
+  # 5m -> 15m cuts it roughly in three and costs no recovery window — only a
+  # longer crash-recovery replay, bounded by the same 15 minutes.
+  postgresql:
+    parameters:
+      checkpoint_timeout: "15min"
+
+  inheritedMetadata:
+    labels:
+      # ADR-145: keep CNPG volumes out of Velero filesystem backups.
+      velero.io/exclude-from-backup: "true"
+      # Tier 0 identity for the app CNP's short-namespace egress lane.
+      app.kubernetes.io/name: miniflux-db
+      # ADR-051: vmagent discovers CNPG instances on :9187 via this label.
+      athanor.io/scrape-target: "pod"
+      # Baseline rule ccnp-cloudnative-pg-operator-infrastructure selects
+      # every CNPG instance through this key; omitting it breaks reconcile.
+      athanor.io/db-engine: "postgresql"
+      # Barman is an S3 writer: the shared CCNP needs both this pod label and
+      # athanor.io/s3-client on the namespace (ADR-088 payload k8s/miniflux/miniflux).
+      athanor.io/requires-s3: "true"

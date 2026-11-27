@@ -81,6 +81,36 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # ADR-137: cloudflared's public vpn origin is now the HAProxy TLS front
+    # (headscale-haproxy:443, SNI vpn.athanor.fyi). Tier 0 peer, Gate A
+    # matchLabels exact, Gate C short (singleton workload). Port-pinned :443.
+    # This is the egress half of the headscale-side haproxy ingress lane.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "haproxy"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # In-cluster origin reach-back -> headscale DIRECT (pre-ADR-137,
+    # retained until the dashboard tunnel origin is switched to HAProxy).
+    # The Gateway Envoy L7 path hangs the SYN from pod netns (hubble:
+    # `to-proxy FORWARDED` with no SYN-ACK, even with CIDR allows live), so the
+    # tunnel origin is now http://headscale.headscale-system.svc.cluster.local:8080
+    # (plain HTTP; public TLS terminates at the Cloudflare edge). Tier 0 peer:
+    # app name + namespace (headscale has both). Gate A: matchLabels, exact.
+    # Gate C: short form, singleton workload. Hubble-proved gap before this
+    # rule: `policy-verdict:none EGRESS DENIED` from cloudflared (ID:86667)
+    # -> headscale-sample-0:8080 (ID:82368).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "headscale"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # Legacy direct-backend origin (pre-Gateway): the upstream hop
     # cloudflared -> backend:8080 is enforced against the ORIGINAL source
     # identity (cilium/proxy filter_state_cilium_policy.cc::enforceNetworkPolicy

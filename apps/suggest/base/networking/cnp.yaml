@@ -35,6 +35,10 @@ spec:
     # read-only role `photon`. Namespace-scoped on the geocode endpoint: this
     # lane is the only cross-namespace path, and the matching ingress rule lives
     # in apps/geocode/base/networking/cnp.yaml.
+    # Measured: the bare namespace match did NOT open the path — Photon
+    # logged `No route to host` even with the rule present. Cilium matches
+    # endpoints, and a pod without app.kubernetes.io/name matched nothing.
+    # The label is part of the selector, not decoration.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "geocode"

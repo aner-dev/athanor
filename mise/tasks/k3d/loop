@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Thin k3d loop wrapper: up -> bootstrap-from-slice-branch -> validate -> down (stages callable separately)"
+#MISE description="Thin k3d loop wrapper: up -> bootstrap (SKIPPED by design) -> validate -> down (stages callable separately)"
 #MISE alias="k3d-loop"
 
 set -euo pipefail
@@ -40,12 +40,10 @@ case "$STAGE" in
   all)
     echo "==> [k3d:loop] 1/4 up"
     mise run k3d:up "${EXTRA[@]}"
-    echo "==> [k3d:loop] 2/4 bootstrap from slice branch (reconcile, never manual apply)"
-    if [[ "${#EXTRA[@]}" -gt 0 ]]; then
-      echo "==> [dry-run] flux bootstrap git --branch=\$(git branch --show-current) ... && flux reconcile kustomization flux-system --with-source"
-    else
-      echo "==> reconcile from slice branch: flux bootstrap git --branch=$(git branch --show-current 2>/dev/null || echo '<slice-branch>') (slice branch is the test branch) then flux reconcile — never kubectl apply"
-    fi
+    echo "==> [k3d:loop] 2/4 bootstrap from slice branch: SKIPPED BY DESIGN in this slice"
+    echo "==> [k3d:loop] this lane does NOT run 'flux bootstrap git' or flux reconcile: credentials and a separate authorized slice are required"
+    echo "==> [k3d:loop] P4 uses the Cilium CNP CRDs installed by k3d:up; no Flux bootstrap happens in this lane"
+    echo "==> [k3d:loop] P7 remains a SIGNAL: ESO is intentionally not installed by this lane"
     echo "==> [k3d:loop] 3/4 validate"
     # Validate failure must not orphan the cluster (daemon storage + port maps)
     # and must propagate its own exit code (truthful jobs): capture, always run

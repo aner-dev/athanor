@@ -45,6 +45,14 @@ spec:
       replicaCount: 1
       priorityClassName: "infra-foundation"
 
+      # T3 synthetic-probe-blindness: blackbox-cnp's egress lane matches this pod
+      # label only; without it blackbox-victoriametrics :8080/:9443 answer 0 in a
+      # 5 s timeout against a healthy operator pod. The operator subchart exposes
+      # `podLabels` ("extra Labels for Pods only", chart values.yaml:209) and the
+      # stack chart passes the subchart values through unchanged.
+      podLabels:
+        athanor.io/scrape-target: "pod"
+
       # Core Resource Allocation (Fixed placement: top-level under subchart)
       resources:
         requests:

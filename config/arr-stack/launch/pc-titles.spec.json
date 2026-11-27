@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "_why_json": "Datos declarativos del manifest de lanzamiento PC, no un manifiesto de Kubernetes. docs/conventions/runtime-settings-as-code.md fija JSON para datos de spec; no convertir a YAML.",
+  "provenance": {
+    "evidence": "synthetic",
+    "measured": false,
+    "note": "Fixture sintético: sin appid real, sin ruta de ejecutable medida, sin prefix real, sin datos de mando medidos y sin prueba de restore. Ninguna llamada a storefront, ninguna descarga, ningún secreto."
+  },
+  "titles": [
+    {
+      "id": "synthetic-ps3-build",
+      "title": "Synthetic PS3 PC build (Steam)",
+      "igdb_id": 1000001,
+      "steam_appid": 2000001,
+      "launcher": "Steam",
+      "executable": "/synthetic/steamapps/ps3/Game.exe",
+      "compatdata": "/synthetic/steamapps/compatdata/2000001",
+      "env": {
+        "PROTON_ENABLE_WAYLAND": "0",
+        "SDL_GAMECONTROLLERCONFIG": "03000000ffff0000ffff000000000000,Synthetic controller,a:b0,b:b1,x:b2,y:b3,"
+      },
+      "save_profile": "synthetic-ps3-save"
+    },
+    {
+      "id": "synthetic-ps4-build",
+      "title": "Synthetic PS4 PC build (Heroic)",
+      "igdb_id": 1000002,
+      "steam_appid": 2000002,
+      "launcher": "Heroic",
+      "executable": "/synthetic/heroic/ps4/Game.exe",
+      "compatdata": "/synthetic/heroic/compatdata/2000002",
+      "env": {
+        "PROTON_ENABLE_WAYLAND": "0",
+        "SDL_GAMECONTROLLERCONFIG": "03000000ffff0000ffff000000000000,Synthetic controller,a:b0,b:b1,x:b2,y:b3,"
+      },
+      "save_profile": "synthetic-ps4-save"
+    },
+    {
+      "id": "synthetic-umu-build",
+      "title": "Synthetic PS3 PC build (umu)",
+      "igdb_id": 1000003,
+      "steam_appid": 2000003,
+      "launcher": "umu",
+      "executable": "/synthetic/umu/ps3/game.exe",
+      "compatdata": "/synthetic/umu/compatdata/2000003",
+      "env": {
+        "PROTON_ENABLE_WAYLAND": "0",
+        "SDL_GAMECONTROLLERCONFIG": "03000000ffff0000ffff000000000000,Synthetic controller,a:b0,b:b1,x:b2,y:b3,"
+      },
+      "save_profile": "synthetic-umu-save"
+    }
+  ]
+}

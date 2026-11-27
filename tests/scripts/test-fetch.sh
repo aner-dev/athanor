@@ -36,8 +36,17 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/search":
             q = parse_qs(u.query).get("q", [""])[0]
-            res = [] if q == "noresults" else [
-                {"title": f"Result for {q}", "url": "http://example.test/x", "content": "body"}]
+            if q == "noresults":
+                res = []
+            elif q == "allhostless":
+                res = [{"title": "bad", "url": "http:///go/v1/blob", "content": "no host"}]
+            elif q.startswith("hostless"):
+                res = [
+                    {"title": "good", "url": "http://example.test/x", "content": "ok"},
+                    {"title": "bad", "url": "http:///go/v1/blob", "content": "no host"},
+                ]
+            else:
+                res = [{"title": f"Result for {q}", "url": "http://example.test/x", "content": "body"}]
             body = json.dumps({"query": q, "results": res}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -47,7 +56,27 @@ class H(BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
     def do_POST(self):
-        if self.path == "/v1/scrape":
+        if self.path == "/v1/search":
+            n = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(n) or b"{}"
+            try:
+                q = json.loads(raw).get("query", "")
+            except Exception:
+                q = ""
+            if q == "nosearch":
+                payload = {"success": False, "error": "search_disabled"}
+            else:
+                payload = {"success": True, "data": {"results": [
+                    {"url": "https://docs.cilium.io/en/stable/x/", "title": "stable", "markdown": "# stable\n\n" + "x" * 500},
+                    {"url": "https://docs.cilium.io/en/v1.12/x/", "title": "v1.12", "markdown": "# v1.12\n\n" + "y" * 500},
+                    {"url": "http:///go/v1/blob", "title": "hostless", "markdown": "no host"},
+                ]}}
+            body = json.dumps(payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path == "/v1/scrape":
             n = int(self.headers.get("Content-Length", 0))
             self.rfile.read(n)
             body = json.dumps({"success": True, "data": {"markdown": "# Stub\n\nhello"}}).encode()
@@ -151,6 +180,7 @@ S3=$!
 python3 "$FIX/stub.py" "$Q2" >/dev/null 2>&1 &
 S4=$!
 if ! wait_up "$Q1" || ! wait_up "$Q2"; then bad "logging stubs never came up"; echo "RESULT: $FAIL failed, $PASS passed"; exit 1; fi
+
 export FETCH_LOG="$FIX/calls.log"
 export SEARXNG_URL="http://127.0.0.1:$Q1"
 export CRW_URL="http://127.0.0.1:$Q2"
@@ -309,6 +339,68 @@ if [ "$CODE_E" -eq 7 ] && [ "$OUT_E" = "caller-stdout" ]; then
   ok "unwritable sink cannot change the caller's stdout or exit code"
 else
   bad "unwritable sink cannot change the caller's stdout or exit code (exit $CODE_E, stdout '$OUT_E')"
+fi
+
+# 12. host-less URL guard (empty-host redirects, e.g. brave /go/v1).
+# Last section on purpose: it starts its own stubs and adds its own log lines.
+R1=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+R2=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+python3 "$FIX/stub.py" "$R1" >/dev/null 2>&1 &
+python3 "$FIX/stub.py" "$R2" >/dev/null 2>&1 &
+if ! wait_up "$R1" || ! wait_up "$R2"; then bad "hostless stubs never came up"; echo "RESULT: $FAIL failed, $PASS passed"; exit 1; fi
+export SEARXNG_URL="http://127.0.0.1:$R1"
+
+hostless_err_file="$FIX/hostless-err.txt"
+hostless_rc=0
+hostless_out="$(run search hostless-case 2>"$hostless_err_file")" || hostless_rc=$?
+hostless_err="$(cat "$hostless_err_file" 2>/dev/null || true)"
+if [ "$hostless_rc" -eq 0 ] \
+   && [ "$(printf '%s' "$hostless_out" | jq -r '.results | length')" = "1" ] \
+   && [ "$(printf '%s' "$hostless_out" | jq -r '.results[0].url')" = "http://example.test/x" ]; then
+  ok "host-less result is dropped, the valid one is kept"
+else
+  bad "host-less result is dropped, the valid one is kept (rc=$hostless_rc out=$hostless_out)"
+fi
+case "$hostless_err" in
+  *"dropped 1 result"*) ok "the drop is reported on stderr" ;;
+  *) bad "the drop is reported on stderr (got: $hostless_err)" ;;
+esac
+
+allhostless_rc=0
+allhostless_out="$(run search allhostless 2>/dev/null)" || allhostless_rc=$?
+if [ "$allhostless_rc" -eq 1 ] && [ -z "$allhostless_out" ]; then
+  ok "all-host-less answers exhaust instead of returning unusable results"
+else
+  bad "all-host-less answers exhaust instead of returning unusable results (rc=$allhostless_rc out=$allhostless_out)"
+fi
+
+
+# 13. search --content (CRW /v1/search): content in one call, deduped
+# Own stubs: earlier cases leave SEARXNG_URL on a killed port.
+C1=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+C2=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+python3 "$FIX/stub.py" "$C1" >/dev/null 2>&1 &
+python3 "$FIX/stub.py" "$C2" >/dev/null 2>&1 &
+if ! wait_up "$C1" || ! wait_up "$C2"; then bad "content stubs never came up"; echo "RESULT: $FAIL failed, $PASS passed"; exit 1; fi
+export SEARXNG_URL="http://127.0.0.1:$C1"
+export CRW_URL="http://127.0.0.1:$C2"
+
+content_rc=0
+content_out="$(run search --content content-case 2>/dev/null)" || content_rc=$?
+content_n="$(printf '%s' "$content_out" | jq -r '.results | length' 2>/dev/null || echo 0)"
+content_with="$(printf '%s' "$content_out" | jq -r '[.results[] | select((.content // "") | length > 200)] | length' 2>/dev/null || echo 0)"
+if [ "$content_rc" -eq 0 ] && [ "$content_n" = "1" ] && [ "$content_with" = "1" ]; then
+  ok "search --content returns one deduped result carrying its markdown"
+else
+  bad "search --content returns one deduped result carrying its markdown (rc=$content_rc n=$content_n with=$content_with)"
+fi
+
+nosearch_rc=0
+nosearch_out="$(run search --content nosearch 2>/dev/null)" || nosearch_rc=$?
+if [ "$nosearch_rc" -eq 0 ] && [ "$(printf '%s' "$nosearch_out" | jq -r '.results | length')" != "0" ]; then
+  ok "search --content degrades to links when CRW has no search backend"
+else
+  bad "search --content degrades to links when CRW has no search backend (rc=$nosearch_rc)"
 fi
 
 echo "RESULT: $FAIL failed, $PASS passed"

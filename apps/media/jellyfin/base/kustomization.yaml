@@ -45,16 +45,16 @@ configMapGenerator:
     namespace: media
     files:
       - provisioning/reconcile-jellyfin.py
-  # T2 (odd/tasks/jellyfin-sso.md): the vendored SSO-Auth plugin ZIP plus its
-  # configuration template, mounted into `seed-sso-plugin` only. The ZIP is a
-  # binary generator input, so kustomize renders it into `binaryData` (it sends
-  # every non-UTF-8 file there) — the ConfigMap is the vehicle, the asset stays a
-  # real, sha256-pinned file in git instead of a base64 blob in YAML, and no
-  # plugin repository is ever registered on the server.
+  # T2 (odd/tasks/jellyfin-sso.md): the SSO-Auth template + the plugin ZIP
+  # as a base64 text file. The ZIP rides a ConfigMap because Flux's source
+  # artifact filters *.zip by default and the kubelet here has no ImageVolume
+  # feature gate (image volumes mount empty) — the base64 text survives both.
+  # The generator emits it as a single-line `data` value (never a folded
+  # literal block); the init container base64-decodes /seed/... and unpacks it.
   - name: jellyfin-plugin-seed
     namespace: media
     files:
-      - plugins/sso-auth_6.1.0.0.zip
+      - provisioning/sso-auth_6.1.0.0.zip.b64
       - provisioning/sso-auth.xml
 generatorOptions:
   disableNameSuffixHash: true

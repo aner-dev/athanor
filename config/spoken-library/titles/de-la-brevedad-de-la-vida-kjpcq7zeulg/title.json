@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:KJPcQ7ZEULg",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": [
+    "/audiobooks/AMA Audiolibros/KJPcQ7ZEULg.webm"
+  ],
+  "abs_item_id": "8c0b6d58-743e-4385-be28-c0ce118efd82",
+  "metadata": {
+    "title": "De la Brevedad de la Vida",
+    "authors": [
+      "Séneca"
+    ],
+    "narrators": [
+      "nuestro narrador"
+    ],
+    "series": [],
+    "genres": [],
+    "description": "Al ser miembro INICIADO también conseguirás la insignia del OJO DE HORUS que aparecerá junto a tu nombre en los comentarios y chats. Presentamos \"De la Brevedad de la Vida\" en la voz de nuestro narrador, Artur Mas. “De la brevedad de la Vida”, es un ensayo de Séneca, en el que el autor utiliza la prosa epistolar para dar a conocer, en veinte breves apartados, sus pensamientos filosóficos sobre la vida. Séneca plantea y desarrolla una paradoja, pues, frente a la idea generalizada de que la vida es breve, él considera que es larga si se sabe vivir de acuerdo con la razón, en el camino de la sabiduría y la virtud. Lo que exige no dejarse arrastrar por las pasiones y las obligaciones no rectas. Probablemente esta obra estuvo influenciada por la experiencia de sus años de destierro.",
+    "isbn": null,
+    "language": "es",
+    "_review_required": {
+      "series": true,
+      "isbn": true
+    }
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/de-la-brevedad-de-la-vida-kjpcq7zeulg/cover.jpg",
+    "provenance": "yt-dlp source thumbnail from https://www.youtube.com/watch?v=KJPcQ7ZEULg"
+  },
+  "collections": [
+    "AMA Audiolibros"
+  ],
+  "pkm": {
+    "note": "de-la-brevedad-de-la-vida-kjpcq7zeulg.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "https://www.youtube.com/watch?v=KJPcQ7ZEULg",
+      "retrieved_at": "2026-11-22",
+      "sha256": "c842a122bf2337444c5bf72472fcb1933b9478bcd9c1addf7b31f6eae1ef53b5",
+      "role": "source-dump",
+      "cover_sha256": "29814a0cd1069f5041a8a6d26c0b2e77a9fd38cf361d56eaf605bce228237a37"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=KJPcQ7ZEULg",
+      "retrieved_at": "2026-11-22",
+      "role": "audio-optimization",
+      "preset": "source-copy",
+      "one_pass": false,
+      "source_dump_sha256": "c842a122bf2337444c5bf72472fcb1933b9478bcd9c1addf7b31f6eae1ef53b5",
+      "output_sha256": "3a8b122c1ec0587dcc2c4c23fb351502e566471fa250db0185a32e3545ec7565",
+      "before_bytes": 27103100,
+      "after_bytes": 69331680,
+      "script": "scripts/abs-audio-apply.py",
+      "script_sha256": "fc6097a57e170fe90d9dc53701d9fe5d4201042b99c5be39ef8e23e313374340",
+      "source_audio_sha256": "3a8b122c1ec0587dcc2c4c23fb351502e566471fa250db0185a32e3545ec7565"
+    }
+  ]
+}

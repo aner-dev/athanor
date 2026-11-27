@@ -97,10 +97,10 @@ spec:
           # T2 (odd/tasks/jellyfin-sso.md, S1/S2/S3): the SSO-Auth plugin and
           # its configuration seed. Two payloads, one container, because both
           # are "before the server reads them" facts:
-          #   a) the plugin itself — the release ZIP is VENDORED in git
-          #      (base/plugins/sso-auth_6.1.0.0.zip, sha256
+          #   a) the plugin itself — the release ZIP is VENDORED in git as
+          #      base/provisioning/sso-auth_6.1.0.0.zip.b64 (decoded sha256
           #      6311d6b1…64cd00) and rendered into the `jellyfin-plugin-seed`
-          #      ConfigMap's binaryData, so the server never dials
+          #      ConfigMap's `data` as one base64 line, so the server never dials
           #      repo.jellyfin.org and the egress stays enumerated. The server's
           #      PluginManager reads any `_<version>` folder under
           #      /config/plugins and honours the zip's own meta.json
@@ -144,7 +144,7 @@ spec:
               # it; the JSON/fragment characters in it are inert in YAML.
               - |
                 python3 -c '
-                import os, sys, pathlib, xml.sax.saxutils, zipfile
+                import os, sys, pathlib, xml.sax.saxutils, zipfile, io
 
                 plugin = pathlib.Path("/config/plugins/sso-auth_6.1.0.0")
                 confdir = pathlib.Path("/config/plugins/configurations")
@@ -158,12 +158,18 @@ spec:
                 if plugin.exists():
                     log(str(plugin) + " present; existing install left untouched")
                 else:
-                    with zipfile.ZipFile("/seed/sso-auth_6.1.0.0.zip") as z:
-                        for n in z.namelist():
-                            if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
-                                sys.exit("sso-seed: ERROR refusing zip member " + n)
-                        plugin.mkdir(parents=True, exist_ok=True)
-                        z.extractall(plugin)
+                    # The zip arrives as base64 text (provisioning/
+                    # sso-auth_6.1.0.0.zip.b64) in the jellyfin-plugin-seed
+                    # ConfigMap: the Flux artifact filter drops *.zip and the
+                    # kubelet has no ImageVolume gate, so decode first.
+                    import base64 as _b64
+                    z = zipfile.ZipFile(io.BytesIO(_b64.b64decode(
+                        pathlib.Path("/seed/sso-auth_6.1.0.0.zip.b64").read_bytes())))
+                    for n in z.namelist():
+                        if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
+                            sys.exit("sso-seed: ERROR refusing zip member " + n)
+                    plugin.mkdir(parents=True, exist_ok=True)
+                    z.extractall(plugin)
                     for p in plugin.rglob("*"):
                         os.chmod(p, 0o755 if p.is_dir() else 0o644)
                     log("installed " + str(len(list(plugin.iterdir()))) + " entries into " + str(plugin))
@@ -309,15 +315,15 @@ spec:
             resources:
               # Requests = idle footprint + first-scan headroom; limits = the
               # transcode burst ceiling. Direct play is the intended path (a
-              # Roku plays H.264/AAC 1080p as-is, no CPU), so the request stays
-              # in the Pequeño/Mediano band from
-              # docs/conventions/hardware-limits.md; the 2000m limit is the
+              # Roku plays H.264/AAC 1080p as-is, no CPU), so the CPU request is
+              # 100m from p99 5.6m over 48h (measured 2026-11-26) — the floor,
+              # not the old Pequeño/Mediano tier figure. The 2000m limit is the
               # Grande tier's CPU ceiling and exists as a guard so one
               # transcode storm cannot starve the single node. Tune from
               # VictoriaMetrics (container_cpu_usage_seconds / RSS) after real
               # playback — never from a guess here.
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 5.6m over 48h (measured 2026-11-26); 100m floor
                 memory: 512Mi
               limits:
                 cpu: 2000m
@@ -377,11 +383,15 @@ spec:
                 readOnly: true
       # T2: the vendored plugin ZIP + the SSO-Auth.xml template, in ONE
       # ConfigMap (`jellyfin-plugin-seed`, built from real files in
-      # base/kustomization.yaml). The ZIP lands in binaryData because kustomize
-      # sends non-UTF-8 generator inputs there; 430 084 B is well under the
-      # 1 MiB object cap, so the asset stays in git and the pod needs no egress
-      # to repo.jellyfin.org. Also init-container-only: the running server reads
-      # /config/plugins, never /seed.
+      # base/kustomization.yaml). The plugin ZIP is NOT a committed .zip:
+      # Flux's source artifact filters *.zip by default (sourceignore
+      # ExcludeExt), which silently removed the committed zip from the
+      # artifact and killed layer-05-apps (BuildFailed 2026-11-19), and the
+      # kubelet here has no ImageVolume feature gate (image volumes mount
+      # empty). The base64 text survives both; the init container decodes it
+      # and unpacks the plugin into /config/plugins. Also
+      # init-container-only: the running server reads /config/plugins, never
+      # /seed.
       plugin-seed:
         type: configMap
         name: jellyfin-plugin-seed
@@ -392,28 +402,26 @@ spec:
                 readOnly: true
       # T2: the SSO client secret, mounted into `seed-sso-plugin` ONLY (the
       # running server never needs it: the plugin persists it into
-      # SSO-Auth.xml, which the server owns from then on).
-      #
-      # `type: custom` + `volumeSpec` is the escape hatch app-template provides
-      # for a field its typed persistence schema does not carry: `optional: true`
-      # (templates/lib/pod/fields/_volumes.tpl renders secret volumes from a
-      # fixed key list, so a plain `type: secret` would silently DROP the flag
-      # and the pod would park in CreateContainerConfigError whenever the Secret
-      # is missing). Same intent as the reconcile CronJob's native volume: the
-      # pod starts and the consumer says what is missing (soularr's placement
-      # lesson). 0440: fsGroup 568 grants the group read, no world read.
+      # SSO-Auth.xml, which the server owns from then on). 0440: fsGroup 568
+      # grants the group read, no world read. NO `optional:` flag — the
+      # app-template secret persistence schema has no such key, and the init
+      # container itself treats a missing/empty key as "leave SSO unconfigured"
+      # (same escape hatch as the CronJob's native volume).
       sso-secret:
-        type: custom
-        volumeSpec:
-          secret:
-            secretName: jellyfin-secrets
-            optional: true
-            defaultMode: 0440
+        type: secret
+        name: jellyfin-secrets
+        defaultMode: 0440
         advancedMounts:
           jellyfin:
             seed-sso-plugin:
               - path: /sso-secret
                 readOnly: true
+      # NOTE: no plugin-artifact volume. The plugin ZIP ships as a one-line
+      # base64 `data` entry in the `jellyfin-plugin-seed` ConfigMap
+      # (provisioning/sso-auth_6.1.0.0.zip.b64, ~581 KB): the source-controller
+      # filters *.zip from its artifact, and the kubelet here has no ImageVolume feature gate (an
+      # OCI/image volume mounts EMPTY — proven with a throwaway pod), so the
+      # ConfigMap is the only vehicle that reaches the pod.
       # /cache is 100% regenerable: transcodes, trickplay tiles and the image
       # cache. It is the ONLY volume a transcode storm can grow, so it is an
       # emptyDir with a hard sizeLimit instead of a Longhorn claim — no

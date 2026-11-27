@@ -31,6 +31,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "suggest"
+            app.kubernetes.io/name: "photon"
       toPorts:
         - ports: [{ port: "5432", protocol: TCP }]
   egress:

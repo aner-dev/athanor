@@ -78,18 +78,45 @@ Consecuencia práctica: una clase nueva de origen **no** se agrega desde el engi
 
 Y lo que el catálogo **no** hace, por tener más capas o menos: no admite ni rechaza. `ADMITTED` describe clases de origen y la concesión que cada una implica; la admisión es de configuración — una fuente está en el camino porque su entrada del registry dice `enabled: true`, y por nada más. La única consecuencia ejecutable de esa config es exit 7 (`SourceDisabled`): una fuente deshabilitada no produce bytes.
 
-## 5. Gamarr: referencia de diseño, nunca dependencia
+## 5. ROMarr: referencia de diseño, nunca dependencia
 
-Gamarr es un gestor self-hosted de juegos evaluado en `docs/research/gamarr-evaluation.md`. De esa evaluación sobrevive **la forma**, no el servicio: **Gamarr nunca es una dependencia del engine, nunca corre en el camino de adquisición y nunca escribe `media/games`.** Si mañana desaparece, el pipeline no cambia una línea.
+ROMarr (`github.com/BlizzHacker/romarr`, MIT, `ghcr.io/blizzhacker/romarr`) es el gestor de adquisición self-hosted del ecosistema **RomM** que se toma como referencia viva. De él sobrevive **la forma**, no el servicio: **ROMarr nunca es una dependencia del engine, nunca corre en el camino de adquisición y nunca escribe `media/games`.** Si mañana desaparece, el pipeline no cambia una línea.
 
-| Lo que se toma como referencia | Lo que se rechaza explícitamente |
+Su predecesor en ese lugar fue **Gamarr**, evaluado el 2026-11-18 y **descartado**: proyecto mono-autor con credenciales de qBittorrent en el contenedor y una superficie más débil que la del reemplazo. **Gamarr nunca se integró**, así que no hubo código que retirar — sólo doctrina que re-apuntar. `docs/research/gamarr-evaluation.md` queda como registro histórico de por qué se rechazó ese primer candidato, no como referencia vigente.
+
+ROMarr **ya tiene resultados de sandbox** (`docs/research/romarr-evaluation.md`): arranque offline limpio, semillas intactas, library scan de `/roms`, auth y superficie sin versión medidas; el import por API era una afirmación retractada y la superficie `/api/v1/...` sigue sin medir. Lo de abajo sigue siendo lectura de su proyecto, no una medición nueva: la forma se conserva, el comportamiento medido está en ese documento.
+
+Piezas de ROMarr y la sub-función de §2 que informa cada una:
+
+| Pieza de ROMarr | Qué aporta | Sub-función de §2 que informa |
+|---|---|---|
+| **Registry de fuentes** — plugins de ROM Hub + config de `sources` | declara qué fuentes existen y cuáles están activas | 1 `resolve`; la admisión sigue siendo del engine por `enabled` (§4), y el registry es sólo el lugar donde esa config vive |
+| **Cliente de búsqueda** — *interactive search* con scores y razones | devuelve candidatos ya ordenados, cada uno con su porqué | 1 `resolve`: la forma `resolve -> Candidate[]`, con la razón visible |
+| **Parser de listings** — source plugins | convierte la página/API de una fuente en entradas | 1 `resolve` (afirmaciones) y 2 `fetch` (de dónde saldrían los bytes), nunca bytes por stdout |
+| **Resolver de transporte** — clientes torrent/NZB/Usenet con NNTP embebido | materializa la descarga sin integrar un cliente aparte | 2 `fetch`: el transporte es una pieza distinta del descubrimiento |
+| **Scoring** — scores y razones de la búsqueda interactiva | prioriza candidatos por calidad de match | 1 `resolve`; **no** admite: ordenar no es admitir, y la admisión sigue siendo `enabled` (§4) |
+| **Handoff** — cola + download clients | entrega la decisión a quien baja | 2 `fetch`: el corte explícito entre decidir y bajar |
+| **Import & organize** — import + `IMPORT_MODE` (`hardlink`\|`move`) | deja el artefacto en la biblioteca | 5 `promote`: sólo `hardlink` es admisible para lo que sigue sembrando (§4 de `docs/guides/sdrl-ingest-pipeline.md`) |
+
+Lo que se rechaza explícitamente, con su razón:
+
+| Lo que se rechaza | Por qué |
 |---|---|
-| El par de operaciones: un registry de fuentes + `search` que devuelve candidatos ⇒ la forma `resolve -> Candidate[]` | Sus fuentes de fábrica habilitadas (`myrient`, `vimm`) — distribución de obras sin autorización (`gamarr-evaluation.md` §3, §7) |
-| `IMPORT_MODE=hardlink` como única forma correcta de importar lo que sigue sembrando ⇒ la regla de `promote` (§4 de `docs/guides/sdrl-ingest-pipeline.md`) | `IMPORT_MODE=move` como default: corta el seeding y deja al seed huérfano (`gamarr-evaluation.md` §6, colisión 5) |
-| La idea de registry de candidatos separada del transporte | Escribir en `GAMES_ROMS_PATH` sobre `media/games`: segundo writer, prohibido por ADR-129 §2 |
-| Su superficie mínima de API como recordatorio de que "resolver" y "transportar" son dos cosas | Sus colisiones operativas: FlareSolverr contra Cloudflare, mono-autor con credenciales de qBittorrent (`gamarr-evaluation.md` §6, colisiones 3-4) |
+| Apuntar su biblioteca a `media/games` | segundo writer: ADR-129 §2 nombra al gestor DAT como escritor único. La biblioteca de ROMarr apunta a su propio directorio o a `verified/`, nunca al corpus publicado |
+| Tomar su verificación por DAT (igir) como la nuestra | `verify` es sub-función del engine: un DAT de tercero no reemplaza el registro de procedencia ni el manifiesto, y duplicarlo crea la segunda verdad que §4 prohíbe |
+| Adoptarlo como dependencia del camino de adquisición | el contrato tiene que cerrar con un adaptador fixture; una dependencia externa lo vuelve no verificable sin servicio |
+| Habilitar fuentes de fábrica sin leerlas | la lección sigue vigente: un registry de fábrica es una configuración concreta, no neutralidad (`gamarr-evaluation.md` §3, §7) |
 
-La línea que hace útil la referencia: **Gamarr demuestra que el shape funciona y que el registry es la pieza reusable.** Lo que Gamarr no aporta es la procedencia: la clase de origen y el grantor son nuestros, se registran en el manifiesto y ninguna guía exige uno para admitir.
+Dos lecciones de Gamarr que **siguen siendo verdad** y no dependen de qué proyecto ocupe el lugar:
+
+1. **`hardlink` para lo que sigue sembrando.** `IMPORT_MODE=move` corta el seeding y deja al seed huérfano **sin error**: el modo de fallo es silencio (`gamarr-evaluation.md` §6, colisión 5). Por eso el pipeline lo hardcodea como regla en vez de ofrecerlo como variable, y por eso una herramienta que expone los dos modos se usa en uno solo.
+2. **El registry es la pieza reusable.** Un registry de fuentes + un `search` que devuelve candidatos es exactamente la forma `resolve -> Candidate[]`; el transporte es otra pieza. Lo demostró Gamarr y ROMarr lo repite con más superficie.
+
+La línea que hace útil la referencia: **ROMarr demuestra que el shape escala a un gestor real y que el registry es la pieza reusable.** Lo que no aporta es la procedencia: la clase de origen y el grantor son nuestros, se registran en el manifiesto y ninguna guía exige uno para admitir.
+
+La habilitación concreta es del operador: [ROMarr source policy](romarr-source-policy.md) y el catálogo de T4 que consume el selector de T5.
+
+Y no se hereda su configuración de fábrica: la lista de fuentes habilitadas se lee antes de arrancar, nunca después.
 
 ## 6. Lo que este contrato no decide: la bytes source
 
@@ -121,7 +148,8 @@ Comprobaciones baratas, cada una falsable, sin red y sin material con copyright:
 - `docs/guides/rom-acquisition.md` — el motor existente: registro de procedencia, manifiesto, códigos de salida, adaptadores.
 - `docs/guides/sdrl-ingest-pipeline.md` — topología de bytes, un solo writer, seeding por hardlink, handoff a Enrichment, perfiles de emulador.
 - `docs/conventions/metadata-enrichment.md` — P0/P1, R2 (caché vs activo), R5 (procedencia), idempotencia.
-- `docs/research/gamarr-evaluation.md` — la evaluación medida que sostiene §5.
+- `docs/research/romarr-evaluation.md` — la referencia viva de §5: esqueleto y protocolo de la evaluación en sandbox (**pendiente**, sin resultados).
+- `docs/research/gamarr-evaluation.md` — histórico: por qué se rechazó el primer candidato (mono-autor, superficie más débil) y de dónde salen las dos lecciones que sobreviven.
 - `docs/adr/129-arr-stack-games-leg.md` — escritor único y RomM como consumer RO.
 - `docs/guides/arr-stack-topology.md` §Pata videojuegos — dónde viven los bytes y por qué BIOS/firmware no son media.
 - `.agents/skills/arr-games/SKILL.md` — el *how* ejecutable de la pata juegos; no reemplaza este contrato.

@@ -1,0 +1,120 @@
+# OCR review — semáforo-gated SIGNAL reviewer (pilot).
+#
+# Convention: docs/conventions/ocr-review-activation.md (proposed).
+# Feature doc: odd/tasks/ocr-signal-pilot.md.
+#
+# Shape: single job on the shared runner. Default triggers deliberately skip
+# per-push (opened/reopened + /ocr commands only). Green class exits before
+# any LLM call. SIGNAL: the review step carries continue-on-error so findings
+# never block a merge (GATE-or-kill is T3, out of scope).
+#
+# Backend lands with T1c/T1d: OCR_BOT_TOKEN + Go-key action secrets and the
+# ocr-forgejo job image (runner label + digest). Until then this workflow is
+# wired but dry: classify runs, review posts nothing without backend.
+name: OCR review (SIGNAL pilot)
+
+on:
+  pull_request:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  # Same idiom as pr-gate (2026-11-27: the github.issue.number variant
+  # produced zero runs — suspected creation-time expression failure).
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# No `permissions:` block on purpose: Forgejo ignores it and emits a caveat
+# on every run (pr-gate.yaml documents the same rule).
+
+jobs:
+  review:
+    name: OCR semaforo review (SIGNAL — never blocks)
+    # Author-class skip precedent: renovate-style bot traffic never reviews.
+    if: github.actor != 'renovate-bot'
+    # Label lands with this lane (runner helm-release); first live use is a
+    # post-merge PR. Image carries bash+git+node so checkout/classify run here.
+    runs-on: ocr-slim
+    timeout-minutes: 30
+    steps:
+      - name: Checkout head for classification
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
+        with:
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
+
+      - name: Checkout head (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
+        with:
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
+
+      - name: Classify diff (semaforo)
+        id: semaforo
+        run: |
+          # SSOT: docs/conventions/ocr-review-activation.md.
+          # In-step classifier (git diff + case on prefixes) on purpose:
+          # on.pull_request.paths is buggy/unverified on this Forgejo.
+          # Shallow single-ref checkouts lack origin/<base>, so fetch it
+          # first (depth-50 covers the diff; same Forgejo route checkout
+          # already uses, no new egress).
+          set -euo pipefail
+          BASE_REF="${{ github.base_ref }}"
+          if [ -z "$BASE_REF" ]; then BASE_REF="main"; fi
+          # Shallow single-ref checkouts lack origin/<base>. One deep fetch
+          # (not a deepen loop: back-to-back fetches race the shallow file
+          # on a fast-moving main) — depth 400 covers days of trunk movement.
+          git fetch --no-tags --depth=400 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          git merge-base "origin/${BASE_REF}" HEAD >/dev/null
+          ./scripts/classify-ocr-review.sh --base "origin/$BASE_REF" --head HEAD > /tmp/semaforo.env
+          cat /tmp/semaforo.env
+          CLASS="$(grep '^class=' /tmp/semaforo.env | cut -d= -f2)"
+          EFFORT="$(grep '^effort=' /tmp/semaforo.env | cut -d= -f2)"
+          # Label override recolors any PR (Forgejo documents labeled/unlabeled).
+          LABELS="${{ join(github.event.pull_request.labels.*.name, ',') }}"
+          case ",$LABELS," in
+            *,review:deep,*) CLASS="red"; EFFORT="high" ;;
+            *,review:skip,*) CLASS="green" ;;
+          esac
+          # /ocr full forces deep; plain /ocr forces light on any PR.
+          if [ "${{ github.event_name }}" = "issue_comment" ]; then
+            BODY="${{ github.event.comment.body }}"
+            case "$BODY" in
+              "/ocr full"*) CLASS="red"; EFFORT="high" ;;
+              "/ocr"*) if [ "$CLASS" = "green" ]; then CLASS="yellow"; EFFORT="low"; fi ;;
+            esac
+          fi
+          echo "class=$CLASS" >> "$FORGEJO_OUTPUT"
+          echo "effort=$EFFORT" >> "$FORGEJO_OUTPUT"
+          echo "semaforo: class=$CLASS effort=$EFFORT labels=[$LABELS]"
+
+      - name: Green — record skip, no LLM call
+        if: steps.semaforo.outputs.class == 'green'
+        # Block scalar on purpose: an inline echo with colons broke
+        # Forgejo's workflow parser (server: mapping values, line 83).
+        run: |
+          echo '::notice::ocr review skipped (green: docs/tests/locks-only or review:skip). No tokens spent.'
+
+      - name: Yellow/red — ocr review (SIGNAL)
+        if: steps.semaforo.outputs.class != 'green'
+        # PROMOTION CONDITION (T3): N>=10 pilot PRs with P>=0.5 actionable and
+        # p95 <= +10min; only then may continue-on-error be reconsidered.
+        continue-on-error: true
+        env:
+          # Backend (T1c/T1d): secrets OCR_BOT_TOKEN + Go key land as action
+          # secrets set by the operator; image label + digest in the runner.
+          # Model default confirmed by bake-off (T2); single model only.
+          OCR_LLM_MODEL: glm-5.3-flash
+          OCR_CONCURRENCY: 1
+          OCR_EXTRA_ARGS: --effort ${{ steps.semaforo.outputs.effort }}
+        run: |
+          set -euo pipefail
+          echo "::notice::ocr review class=${{ steps.semaforo.outputs.class }} effort=${{ steps.semaforo.outputs.effort }} (backend: T1c/T1d)"
+          # Live invocation once backend lands:
+          # ocr-forgejo-review --from "origin/${{ github.base_ref }}" --to "${{ github.sha }}"

@@ -24,7 +24,18 @@ metadata:
 spec:
   groups:
     - name: synthetic.probe.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): the 24 rules below are
+      # the single biggest family of `up{job="blackbox-*"} == 0 or
+      # absent(...)` queries in the plane, and every one of them carries
+      # `for: 10m`. At a 30s interval each rule was evaluated twice a minute
+      # into a 2-slot query engine; at 60s once, with detection moving by at
+      # most 30s inside a 10m burn-in. The absent() arm is untouched - coverage
+      # is the arm plus the `for:`, not the tick rate.
+      # The family grew after that measurement was taken: flux-operator (the one
+      # C5 the baseline used to carry), plus the victorialogs / victoriatraces /
+      # ntfy-tls probes that had no down rule at all while their jobs ran blind
+      # (odd/tasks/synthetic-probe-blindness.md T4/T5 groundwork).
+      interval: 60s
       labels:
         alertgroup: observability
       rules:
@@ -82,6 +93,15 @@ spec:
           annotations:
             summary: "Synthetic probe of the Flux control plane is not running"
             description: "The blackbox probe job \"blackbox-flux\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Flux control plane is blind."
+        - alert: SyntheticFluxOperatorProbeDown
+          expr: up{job="blackbox-flux-operator"} == 0 or absent(up{job="blackbox-flux-operator"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-flux-operator"
+          annotations:
+            summary: "Synthetic probe of the Flux operator is not running"
+            description: "The blackbox probe job \"blackbox-flux-operator\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Flux operator is blind."
         - alert: SyntheticForgejoProbeDown
           expr: up{job="blackbox-forgejo"} == 0 or absent(up{job="blackbox-forgejo"})
           for: 10m
@@ -136,6 +156,15 @@ spec:
           annotations:
             summary: "Synthetic probe of the ntfy server is not running"
             description: "The blackbox probe job \"blackbox-ntfy\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the ntfy server is blind."
+        - alert: SyntheticNtfyTlsProbeDown
+          expr: up{job="blackbox-ntfy-tls"} == 0 or absent(up{job="blackbox-ntfy-tls"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-ntfy-tls"
+          annotations:
+            summary: "Synthetic probe of the ntfy TLS listener is not running"
+            description: "The blackbox probe job \"blackbox-ntfy-tls\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the ntfy TLS listener is blind."
         - alert: SyntheticOpenbaoProbeDown
           expr: up{job="blackbox-openbao"} == 0 or absent(up{job="blackbox-openbao"})
           for: 10m
@@ -190,3 +219,91 @@ spec:
           annotations:
             summary: "Synthetic probe of the VictoriaMetrics operator is not running"
             description: "The blackbox probe job \"blackbox-victoriametrics\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaMetrics operator is blind."
+        - alert: SyntheticVictorialogsProbeDown
+          expr: up{job="blackbox-victorialogs"} == 0 or absent(up{job="blackbox-victorialogs"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-victorialogs"
+          annotations:
+            summary: "Synthetic probe of the VictoriaLogs server is not running"
+            description: "The blackbox probe job \"blackbox-victorialogs\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaLogs server is blind."
+        - alert: SyntheticVictoriatracesProbeDown
+          expr: up{job="blackbox-victoriatraces"} == 0 or absent(up{job="blackbox-victoriatraces"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-victoriatraces"
+          annotations:
+            summary: "Synthetic probe of the VictoriaTraces server is not running"
+            description: "The blackbox probe job \"blackbox-victoriatraces\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaTraces server is blind."
+        - alert: SyntheticSimplexSmpProbeDown
+          expr: up{job="blackbox-simplex-smp"} == 0 or absent(up{job="blackbox-simplex-smp"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-simplex-smp"
+          annotations:
+            summary: "Synthetic probe of the SimpleX SMP relay is not running"
+            description: "The blackbox probe job \"blackbox-simplex-smp\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the SMP message relay is blind - `probe_success` cannot report a healthy relay when the probe behind it is not running, and that failure is silent without this rule."
+        - alert: SyntheticSimplexXftpProbeDown
+          expr: up{job="blackbox-simplex-xftp"} == 0 or absent(up{job="blackbox-simplex-xftp"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-simplex-xftp"
+          annotations:
+            summary: "Synthetic probe of the SimpleX XFTP relay is not running"
+            description: "The blackbox probe job \"blackbox-simplex-xftp\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the XFTP file relay is blind."
+    - name: synthetic.coverage
+      # The other half of the probe contract, and the one the plane was missing:
+      # `up` catches a probe that stops RUNNING, and these two catch a probe that
+      # keeps running while its answer stops meaning anything.
+      #
+      # Measured 2026-11-26: 45 of 54 probe series read 0. Three fingerprints,
+      # not one: ~65us = the prober rejecting an unparseable target shape
+      # (role:service URL into tcp_connect/dns_udp); ~1-4ms = fast refuse or
+      # a reached-but-wrong expectation (status 400/403/404); 5.0s timeout =
+      # policy drop with a healthy target behind it. Closed to 3 by
+      # odd/tasks/synthetic-probe-blindness.md (lanes + honest shapes; the
+      # remaining 3 are recorded there, not fixed). The 45 were invisible by
+      # construction: their down rules key on `up`, which stays 1 while the
+      # probe runs and lies.
+      #
+      # The alert below deliberately does NOT fire for that historical debt - a
+      # rule that would page 45 times on its first evaluation is a rule nobody
+      # keeps. It fires on the transition that matters: a probe that answered 1
+      # at some point in the last 24h and now answers 0 for 15m. That is the
+      # regression this lane is about.
+      #
+      # T5 (odd/tasks/synthetic-probe-blindness.md, 2026-11-26): the debt is
+      # closed, 45 -> 3, so the count itself gets a threshold. The 3 known are
+      # blackbox-auth-vip (intentional retirement watcher, own rule) + the 2
+      # personal-site twins (target ImagePullBackOff, probe truthful — registry
+      # lane, not blindness). > 3 for 30m means a NEW blind series: a fresh
+      # defect or a newly-down target. The 30m burn-in tolerates reconcile
+      # flapping (measured: flux-system ns label fights pre-merge).
+      interval: 60s
+      labels:
+        alertgroup: observability
+      rules:
+        - record: athanor:synthetic_probes_blind:count
+          expr: count(probe_success == 0)
+        - record: athanor:synthetic_probes_total:count
+          expr: count(probe_success)
+        - alert: SyntheticProbeBecameBlind
+          expr: (probe_success == 0) and (max_over_time(probe_success[24h]) == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Synthetic probe {{ $labels.job }} went blind"
+            description: "The probe \"{{ $labels.job }}\" answered 1 within the last 24h and has answered 0 for more than 15 minutes against {{ $labels.instance }}. Check probe_duration_seconds first: ~65us = unparseable target shape, ~1-4ms = fast refuse or wrong expectation (check status code: 0 = refused, 400/403/404 = reached, wrong question), 5s timeout = policy drop (lane). docs/conventions/scrape-contract.md section 7 has the four layers."
+        - alert: SyntheticProbeBlindDebt
+          expr: athanor:synthetic_probes_blind:count > 3
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Synthetic blindness debt above the known baseline ({{ $value }} blind)"
+            description: "The census counts {{ $value }} blind probe series, above the 3 known: blackbox-auth-vip (intentional retirement watcher) + 2 personal-site twins (target ImagePullBackOff, probe truthful). A 4th blind series is a NEW defect or a newly-down target — classify it per scrape-contract.md section 7 (a/b/c/d). Debt closed 45 -> 3 by odd/tasks/synthetic-probe-blindness.md."

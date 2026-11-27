@@ -1,0 +1,213 @@
+/* Miniflux sky-blue reader skin. Per-user custom CSS; no external assets.
+   Category hues are functional accents only; sky-blue remains the neutral base. */
+:root {
+  --sky-bg: #07131f;
+  --sky-surface: #0d2235;
+  --sky-surface-2: #12304a;
+  --sky-border: #245a7a;
+  --sky-text: #dceffd;
+  --sky-muted: #9fc2da;
+  --sky-accent: #65c7ff;
+  --sky-accent-strong: #9bdcff;
+  --sky-code-bg: #050f18;
+  --sky-comment: #7fa6bd;
+  --sky-string: #9ee6b8;
+  --sky-number: #f4c37d;
+  --sky-keyword: #8fc9ff;
+  --sky-function: #d7b7ff;
+  --sky-cat-security: #ff9494;
+  --sky-cat-politics: #d7b4ff;
+  --sky-cat-macro: #ffd166;
+  --sky-cat-tech: #6de3d8;
+  --sky-cat-anime: #ff9ecb;
+}
+
+html[data-sky-palette="vintage"] {
+  --sky-cat-security: #e06c75;
+  --sky-cat-politics: #b48ead;
+  --sky-cat-macro: #d19a66;
+  --sky-cat-tech: #56b6c2;
+  --sky-cat-anime: #98c379;
+}
+html[data-sky-palette="neon"] {
+  --sky-cat-security: #ff5c7a;
+  --sky-cat-politics: #a78bfa;
+  --sky-cat-macro: #fbbf24;
+  --sky-cat-tech: #22d3ee;
+  --sky-cat-anime: #34d399;
+}
+
+html,
+body {
+  background: var(--sky-bg) !important;
+  color: var(--sky-text) !important;
+}
+
+a,
+a:visited {
+  color: var(--sky-accent) !important;
+}
+
+a:hover,
+a:focus-visible {
+  color: var(--sky-accent-strong) !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sky-accent-strong) !important;
+  outline-offset: 2px !important;
+}
+
+.header,
+.nav,
+.header-nav,
+.site-header,
+.entry-header,
+.entry-footer {
+  background: var(--sky-surface) !important;
+  border-color: var(--sky-border) !important;
+}
+
+.entry,
+.entry-content,
+.panel,
+.card,
+.modal,
+.box {
+  background: var(--sky-surface) !important;
+  color: var(--sky-text) !important;
+  border-color: var(--sky-border) !important;
+}
+
+.entry.selected,
+.entry.current,
+.entry:hover,
+.item.current,
+.item:hover {
+  background: var(--sky-surface-2) !important;
+}
+
+.entry-title,
+h1,
+h2,
+h3 {
+  color: var(--sky-text) !important;
+}
+
+.entry-meta,
+small,
+.time,
+.muted {
+  color: var(--sky-muted) !important;
+}
+
+button,
+input,
+select,
+textarea {
+  background: var(--sky-surface-2) !important;
+  color: var(--sky-text) !important;
+  border: 1px solid var(--sky-border) !important;
+}
+
+::selection {
+  background: #2b6f99 !important;
+  color: #ffffff !important;
+}
+
+.entry-content pre,
+.entry-content code,
+pre,
+code {
+  background: var(--sky-code-bg) !important;
+  color: var(--sky-text) !important;
+  border: 1px solid var(--sky-border) !important;
+  border-radius: 6px !important;
+}
+
+.entry-content pre,
+pre {
+  padding: 0.85rem !important;
+  overflow-x: auto !important;
+  line-height: 1.5 !important;
+  border-left: 3px solid var(--sky-accent) !important;
+}
+
+.entry-content pre > code,
+pre > code {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+.entry-content code,
+code {
+  padding: 0.1rem 0.3rem !important;
+}
+
+.tok-comment { color: var(--sky-comment) !important; font-style: italic; }
+.tok-string { color: var(--sky-string) !important; }
+.tok-number { color: var(--sky-number) !important; }
+.tok-keyword { color: var(--sky-keyword) !important; font-weight: 600; }
+.tok-function { color: var(--sky-function) !important; }
+.tok-field { color: var(--sky-accent-strong) !important; font-weight: 700 !important; }
+
+/* The JS sets data-sky-category from visible category text only. */
+.category[data-sky-category] {
+  border-left: 2px solid currentColor !important;
+  padding-left: 0.35rem !important;
+}
+
+.sky-category-emoji {
+  margin-right: 0.3rem;
+  white-space: nowrap;
+}
+
+.category[data-sky-category="security"],
+.category[data-sky-category="security"] a {
+  color: var(--sky-cat-security) !important;
+}
+
+.category[data-sky-category="politics"],
+.category[data-sky-category="politics"] a {
+  color: var(--sky-cat-politics) !important;
+}
+
+.category[data-sky-category="macro"],
+.category[data-sky-category="macro"] a {
+  color: var(--sky-cat-macro) !important;
+}
+
+.category[data-sky-category="tech"],
+.category[data-sky-category="tech"] a {
+  color: var(--sky-cat-tech) !important;
+}
+
+.category[data-sky-category="anime"],
+.category[data-sky-category="anime"] a {
+  color: var(--sky-cat-anime) !important;
+}
+
+.entry-item[data-sky-category] .item-title,
+.category-item[data-sky-category] .item-title {
+  border-left: 3px solid currentColor !important;
+  padding-left: 0.4rem !important;
+}
+.entry-item[data-sky-category="security"] .item-title a,
+.category-item[data-sky-category="security"] .item-title a { color: var(--sky-cat-security) !important; }
+.entry-item[data-sky-category="politics"] .item-title a,
+.category-item[data-sky-category="politics"] .item-title a { color: var(--sky-cat-politics) !important; }
+.entry-item[data-sky-category="macro"] .item-title a,
+.category-item[data-sky-category="macro"] .item-title a { color: var(--sky-cat-macro) !important; }
+.entry-item[data-sky-category="tech"] .item-title a,
+.category-item[data-sky-category="tech"] .item-title a { color: var(--sky-cat-tech) !important; }
+.entry-item[data-sky-category="anime"] .item-title a,
+.category-item[data-sky-category="anime"] .item-title a { color: var(--sky-cat-anime) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}

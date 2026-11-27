@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#MISE description="Replace an ABS audiobook audio (source-copy default or explicit opus40) with guarded backup, API delete/upload/scan and idempotent metadata reapply"
+#USAGE flag "--item <spec>=<audio>" help="Title spec path and optimized audio path, separated by '=' (repeatable)."
+#USAGE flag "--backup-dir <dir>" help="Directory for the pre-delete audio backup and its sha256 manifest. Backups are never deleted."
+#USAGE flag "--dry-run" help="Read the current item by id and exact title, print the plan and write nothing (default mode)."
+#USAGE flag "--apply" help="Back up, hard-delete, upload, scan, verify, update the spec and repair collection membership."
+#USAGE flag "--library <name>" help="ABS library name (default: audiobooks)."
+#USAGE flag "--url <url>" help="Audiobookshelf base URL (default: ABS_URL, else https://audiobookshelf.athanor.local)."
+#USAGE flag "--timeout <seconds>" help="Seconds to poll for the rescanned item by exact title (default: 60)."
+#USAGE flag "--source-copy" help="Replace with native source bytes; no re-encode; requires source manifest sha256 proof."
+#
+# WHAT THIS IS
+# The end-to-end applier proven in feat/abs-audio-onepass40 and productized in
+# scripts/abs-audio-apply.py (odd/tasks/abs-audio-standard.md T2). It reuses
+# scripts/abs-batch-upload.py for the upload and scripts/abs-metadata-enrich.py
+# for the two-pass idempotent metadata apply. A guard on the measured current
+# size runs before every hard delete; codec/size/duration are read back after
+# the scan. Item counts alone are never treated as success.
+#
+# CREDENTIALS (host plane only, never argv, never printed, never written)
+#   ABS_API_KEY  Audiobookshelf API Key (preferred); required for any mode.
+#   ABS_TOKEN    Legacy API token, accepted as fallback; use ABS_API_KEY instead.
+#   ABS_URL      optional base URL override.
+#
+# Exit codes: 0 verified / planned, 1 guard or API failure, 2 usage error.
+# Live --apply is destructive and needs explicit human authorization for that step.
+# Normative source: docs/conventions/audio-optimization.md.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/abs-audio-apply.py" "$@"

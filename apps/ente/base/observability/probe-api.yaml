@@ -1,0 +1,65 @@
+# The CLIENT path of the Ente API, as a synthetic probe (T6).
+#
+# What was missing: `up{job="ente-museum"} == 1` only proves the in-cluster
+# scrape of Museum's metrics listener (:2112). Nothing exercised the path a
+# phone actually takes — DNS -> internal Gateway :443 -> HTTPRoute -> Service
+# ente:8080 -> Museum -> CNPG — nor the TLS certificate of that listener.
+#
+# Why `/ping` and not `/`: Museum serves its API at the ROOT of the host
+# (/users/ott, /collections, /files, ...), and it has no handler for `/`. So
+# `curl -I https://ente-api.athanor.local` answers 404 BY DESIGN, and that 404
+# was once read as an outage. `/ping` is the healthy route: 200
+# `{"message":"pong"}`. A probe on `/` would turn the by-design answer into a
+# permanent alarm; a probe on `/ping` fails only when the path really breaks.
+#
+# Why a static target and not `targets.kubernetes`: the question is about ONE
+# endpoint (a Gateway hostname), and no Kubernetes object carries it. Service
+# discovery would resolve the ClusterIP and answer a different question — it
+# would skip DNS, the Gateway, the HTTPRoute and the TLS listener, which is
+# exactly the chain this probe exists to measure. Same recorded reason as
+# infrastructure/controllers/extended/observability/victoriametrics/base/
+# observability/probes/auth-vip-probe.yaml:45-51.
+#
+# Egress (owned outside this file): blackbox-exporter reaches the Gateway VIP
+# 192.168.100.241:443 through its own lane in
+# infrastructure/controllers/extended/observability/blackbox-exporter/, and
+# `ccnp-global-dns-egress` already gives every pod :53, so resolution of
+# *.athanor.local (Blocky wildcard -> 192.168.100.241) is covered. Without that
+# VIP lane the probe fails on POLICY, not on the path — the same shape measured
+# for the museum -> s3.athanor.local hop (apps/ente/base/networking/cnp.yaml).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: ente-api-probe
+  namespace: ente
+  labels:
+    app.kubernetes.io/name: "ente"
+    athanor.io/role: "app"
+    # The probe lane selector VMAgent matches (probeSelector). NOT
+    # `athanor.io/scrape-target: probe`: that value is retired/reserved
+    # (docs/conventions/vm-crd-standard.md §4.3) and check-scrape-labels.sh [2]
+    # fails on it. The target needs no lane label: this probe is static, so
+    # there is no Service to opt into the lane.
+    athanor.io/probe: "blackbox"
+spec:
+  # `job` is set natively from jobName (the operator derives it, no
+  # relabelConfigs): scrape-contract §5 — a relabel that reads a label the
+  # operator already consumed sees an empty value and DELETES the job it was
+  # about to set. Naming the job here avoids that class entirely.
+  jobName: "ente-api"
+  module: http_2xx_internal_tls
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    staticConfig:
+      labels:
+        # Name the probed endpoint, not the probe object: the URL is what an
+        # operator recognises when the alert fires.
+        instance: "https://ente-api.athanor.local/ping"
+      targets:
+        - "https://ente-api.athanor.local/ping"

@@ -1,0 +1,36 @@
+# scripts/kustomization.yaml — a kustomize ROOT so a workload can consume a
+# script from here without a copy of it existing anywhere in the tree.
+#
+# Why this file exists at all (measured 2026-11-26, odd/tasks/offsite-mirror.md
+# T2/T3): kustomize's default LoadRestrictionsRootOnly refuses a
+# `configMapGenerator` file that sits outside the kustomization root
+# ("security; file ... is not in or below ..."), and a symlink to that file is
+# resolved and refused the same way. A `resources:` entry that points at a
+# DIRECTORY, however, starts its own root — which is the only shape that keeps
+# `scripts/cloud-transport.sh` the single source of the transport wrapper while
+# a pod mounts it.
+#
+# No copy of any script is made in git: the ConfigMap is rendered at build time
+# from the file that the tests and the operator procedure already point at.
+#
+# Consumers:
+#   apps/backup/offsite-mirror/base (resources: ../../../../scripts) mounts
+#   `cloud-transport-script` at /etc/cloud-transport and runs it as the only
+#   sanctioned rclone entry point (docs/conventions/cloud-storage-transport.md
+#   T2). `disableNameSuffixHash` is deliberate: the CronJob references the
+#   ConfigMap by name, and kustomize's name-reference transformer does not
+#   rewrite a CronJob pod spec.
+#
+# Adding a file here is NOT how a workload gets a script: add it to
+# `files:` below only when a rendered consumer needs it, so this root stays a
+# one-line allowlist instead of a directory-wide blob.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: cloud-transport-script
+    files:
+      - cloud-transport.sh
+
+generatorOptions:
+  disableNameSuffixHash: true

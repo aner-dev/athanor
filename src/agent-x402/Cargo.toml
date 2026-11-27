@@ -1,0 +1,18 @@
+[package]
+name = "agent-x402"
+version = "0.1.0"
+edition = "2021"
+description = "Testnet-only outbound x402 payment client with OWS policy gates and JSONL audit"
+
+[features]
+default = ["dry-run"]
+dry-run = []
+ows-pay = []
+
+[lib]
+name = "agent_x402"
+path = "lib.rs"
+
+[[bin]]
+name = "agent-x402"
+path = "main.rs"

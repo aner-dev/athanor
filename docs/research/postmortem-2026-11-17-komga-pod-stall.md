@@ -1,5 +1,19 @@
 # Postmortem — Komga `ContainerCreating` sin IP (2026-11-17)
 
+> **Resolución documental — 2026-11-20:** PR #602 (`372b322d5`) fue mergeado a
+> `forgejo/main` (ancestro verificado; PR #587 `133a3332f`, el reader, también).
+> El fix es exactamente **una sola entrada `media-library`** en
+> `apps/media/komga/base/helm-release.yaml`, con dos `globalMounts` RO sobre el
+> mismo claim `qbittorrent-data`: `subPath: media/comics` →
+> `/data/media/comics` y `subPath: media/manga` → `/data/media/manga`, ambos
+> `readOnly: true`. El tracker `odd/tasks/komga-pod-stall.md` quedó cerrado con
+> esta resolución. Todo lo que sigue es el **snapshot histórico del
+> 2026-11-17**, conservado verbatim como evidencia del incidente: en ese momento
+> el estado era `abierto. No arreglado` y §6 decía
+> `No se creó odd/tasks/komga-pod-stall.md` (hoy existe y se cierra acá). Esta
+> nota **no** afirma pod `Running`, IP asignada ni probes en verde: no hay
+> evidencia live en el repo y la verificación post-reconcile (T5) sigue pendiente.
+
 **Estado:** abierto. No arreglado. Pod sin IP, causa aislada a pre-CNI, falta mirada al nodo.
 **Severidad:** solo Komga. El resto de `media` levanta y sirve; no es outage del cluster.
 **Trackers canónicos:** `odd/tasks/manga-comics-reader.md` (slice `feat/manga-comics-reader`, PR #587 mergeado),

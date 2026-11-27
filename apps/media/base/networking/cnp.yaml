@@ -52,6 +52,9 @@ spec:
     # *arr app the day it is added. If a future slice splits the family across
     # namespaces, this rule gains an explicit per-namespace entry rather than a
     # wildcard.
+    # 2026-11-20 (Mylar3 comics slice, S2/S3): this family lane already admits
+    # mylar3 on :9696. No enumerated app rule is duplicated; the matching
+    # egress half lives in apps/media/mylar3/base/networking/cnp.yaml.
     # No CCNP for the arr family: a cluster-wide family policy has zero
     # precedent here (the nine CCNPs are platform: coredns, flux, controllers,
     # observability, s3) and ccnp-infra-controllers itself warns against broad

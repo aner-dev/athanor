@@ -10,6 +10,9 @@ the native login kept as break-glass — see §Login.
   listening progress). Daily snapshot + weekly S3 backup (`storage/`).
 - `/audiobooks`, `/podcasts` — subPaths RW of the family claim
   `qbittorrent-data` (fed by the youtube-vendor audio-only preset).
+- Manual host imports use `mise run audiobook:ingest`; the host is an ingress,
+  never a second library root or a `hostPath` mount. Contract and UX:
+  `docs/guides/audiobook-manual-ingest.md`.
 - Probes on `GET /ping`. No `/metrics` in v1 (declared absence).
 
 ## v1 boundaries (deliberate, all reversible with new authorization)
@@ -59,7 +62,7 @@ task instead of by clicks (`docs/conventions/runtime-settings-as-code.md`).
 | Desired state (the spec) | `apps/media/audiobookshelf/settings/oidc.settings.json` — one field per ABS key; `_why_json` / `_endpoints_source` say why it is data and where the endpoint paths were read from |
 | Apply / verify | `mise run audiobookshelf:oidc-settings` |
 | Stored state | ABS SQLite settings row, `/config` PVC (`longhorn-strict-local`) |
-| Credentials | host plane only, exported into that one process: `ABS_TOKEN` (admin API token) and `ABS_OIDC_CLIENT_SECRET` (OpenBao `k8s/authelia/authelia`, key `oidc_client_audiobookshelf_secret`) — never in the repo, never in argv |
+| Credentials | host plane only, exported into that one process: `ABS_API_KEY` (ABS API Key, preferred; OpenBao `secret/host/agent/abs`, key `abs_api_key`) and `ABS_OIDC_CLIENT_SECRET` (OpenBao `k8s/authelia/authelia`, key `oidc_client_audiobookshelf_secret`) — never in the repo, never in argv. Legacy `ABS_TOKEN` / `abs_user_token` is a deprecated fallback; ABS marks Legacy API Tokens for removal. Auth proof is `GET /api/me` 200, not `/api/authorize` (404 with API Keys). |
 
 The task is idempotent and has three modes:
 

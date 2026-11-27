@@ -65,6 +65,40 @@ in-repo, removable in one PR.
 
 ## Limits + phase 2
 
-No enforcement by design (a hot job pages nobody). Queue/setup/step
-timings via the Forgejo API are deferred — needs the token that was
-vetoed. When that lands, the sidecar's raw `task.Id` is the join key.
+No enforcement by design (a hot job pages nobody). Per-job queue/setup/step
+timings via the Forgejo API are still deferred: `/actions/runs/<id>/jobs`
+returns 12 keys and no timestamps. The sidecar's raw `task.Id` remains the
+join key if an upstream field ever appears.
+
+## Run-level workload watcher (2026-11-20)
+
+`scripts/ci-run-metrics.sh --once` is a report-only watcher over the read-only
+`mise run gt:agent -- api 'repos/<repo>/actions/runs?limit=100'` path. It
+needs no new token, tolerates the malformed `event_payload` seen in live runs,
+and appends one JSONL row with run count, runs/day, status counts, run wall
+time, p95/max duration and maximum simultaneous runs. Absent required fields
+produce `INCOMPLETE` with exit 2 and **no** state row — never a fake zero.
+Offline suite: `bash tests/ci-watch/run-metrics.sh` (26/0).
+
+The watcher also emits a `capabilities` object per row:
+`billed_minutes` (`duration`, `runner_id`), `cache_hit` (`cache`,
+`cache_hit`) and `step_failure` (`steps`). Each is `INCOMPLETE` with the exact
+missing field list today, and flips to `MEASURABLE` automatically if a future
+payload contains those keys. Absence is reported, never silently converted
+to 0. This closes the Gemini-style question "can CI answer workload/cost?" with
+a run-level yes and a field-level no.
+
+`forgejo_ci_job_age_seconds` (gauge, seconds) is now emitted by the sampler
+from libpod's container creation timestamp. It adds no cross-cycle state and
+does not change the five original series; job wall time is derived at query
+time from the age series.
+
+## Provider routing and mirror lag — deferred
+
+No provider-routing, cost or mirror-lag signal is emitted yet. The 72 h
+measurement contained only `pr-gate.yaml` runs: no Forgejo→GitHub mirror
+workflow, no provider field and no bridge status to compare. Adding those
+metrics before a bridge exists would be fiction. Unblock condition: a mirror
+workflow plus an authorized status bridge exists; then add a provider label,
+a mirror-lag gauge derived from source/target commit timestamps, and alert on
+lag in `apps/forgejo-runner/base/observability/rule.yaml`.

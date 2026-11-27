@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# production/ — env-instantiated passthrough for the offsite mirror. Nothing
+# environment-specific exists yet: one bucket (ADR-154), one schedule, one
+# digest pair. When a second environment or a second bucket arrives, its values
+# land here, never in base/ (docs/conventions/kustomize-overlays.md).
+
+resources:
+  - ../base

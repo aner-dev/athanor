@@ -1,0 +1,62 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: vaultwarden-cnp
+  namespace: vaultwarden
+spec:
+  description: "Vaultwarden web vault: gateway-only ingress, pinned identity-plane egress; DNS and S3 egress inherited from cluster policies."
+  # Labels live in the namespace/base Kustomization (ADR-045), never in this
+  # resource. `app.kubernetes.io/name: vaultwarden` must be on the pod via the
+  # HelmRelease slice owned by the workload writer; if that label changes,
+  # this selector must change in the same work unit (Gate B fail-loud).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "vaultwarden"
+  ingress:
+    # Gateway-originated traffic on THIS cluster was measured 2026-11-22 as
+    # `reserved:host`, not `reserved:ingress`: a 25 s policy-verdict window
+    # during three edge curls produced four verdicts to 10.42.0.200:8080 with
+    # `remote ID host, action allow, match L3-Only`, while `cilium-dbg bpf
+    # policy get 403` showed the reserved:ingress 8080/TCP lane at 0 packets.
+    # Both identities are named on the SAME port-pinned rule: `ingress` keeps
+    # the documented Gateway API path (and the remapped-Envoy cases), `host`
+    # names the identity actually observed here. This is not a widening: the
+    # pod already had an inherited `reserved:host ANY` allow from a cluster
+    # baseline, and this rule narrows its own contribution to 8080/TCP.
+    # No `world` and no fromEndpoints lane: nothing else dials the web vault.
+    # Kubelet probes bypass CNP, so no probe lane is authored here.
+    # Evidence: odd/tasks/vaultwarden-verify-harness.md L5 and
+    # odd/vaultwarden/testing-plan.md W12/F8.
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            # Cilium evaluates the post-DNAT pod port: Service 80 -> targetPort 8080.
+            - port: "8080"
+              protocol: TCP
+  egress:
+    # T2 (S2/S5): native OIDC discovery/JWKS/token legs dial
+    # auth.athanor.local, aliased in this pod to the pinned issuer ClusterIP
+    # 10.43.250.10. The Service exposes 443 but targets 8443; Cilium evaluates
+    # post-DNAT, so the lane names 8443 (Miniflux precedent). The issuer CNP
+    # lists `vaultwarden` as an explicit consumer. The former :9091 ext-authz
+    # lane was removed with the edge filter (ADR-140); no `world` egress exists.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+    # INHERITED, not authored here:
+    #   - DNS egress: ccnp-global-dns-egress (ADR-037). Per-workload `:53`
+    #     lanes are forbidden; none is added.
+    #   - RustFS S3 egress on :9000: ccnp-rustfs-s3-access, selected by the
+    #     `athanor.io/s3-client: "true"` namespace label AND the pod-level
+    #     `athanor.io/requires-s3: "true"` label. Both belong to the
+    #     namespace/HelmRelease slices; this policy neither duplicates nor
+    #     substitutes for them. If no S3 client is declared there, no S3
+    #     traffic exists and the inherited lane is simply inert.
+    #   - Scrape/probe lanes: owned by the observability baseline, not here.

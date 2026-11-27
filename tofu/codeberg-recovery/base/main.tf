@@ -19,6 +19,31 @@ resource "gitea_repository_key" "flux_recovery_key" {
   read_only  = true
 }
 
+locals {
+  # Name of the SSH credential Secret for the Codeberg recovery source. It must
+  # stay distinct from the primary `flux-system` Secret: a recovery bootstrap
+  # that reused that name would overwrite the deploy key the steady-state
+  # cluster clones from Forgejo with, and a recovery that breaks the primary
+  # source is not a recovery.
+  recovery_secret_name = "flux-system-codeberg-recovery"
+
+  # Rendered here instead of through
+  # ../flux-bootstrap/base/templates/secret.yaml.tpl because that template
+  # hard-codes `metadata.name: flux-system` and silently ignores its `name`
+  # argument, which would put this key under the primary Secret's name.
+  recovery_secret_yaml = <<-EOT
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: ${local.recovery_secret_name}
+      namespace: flux-system
+    type: Opaque
+    data:
+      identity: ${base64encode(trimspace(tls_private_key.flux_recovery_key.private_key_openssh))}
+      known_hosts: ${base64encode(trimspace(var.codeberg_known_hosts))}
+  EOT
+}
+
 # Re-bootstrap Flux Operator using Codeberg as the Git source.
 #
 # This module is useful here because the recovery path must work even if
@@ -31,14 +56,7 @@ module "flux_operator_recovery" {
 
   managed_resources = {
     secrets_yaml = join("\n---\n", [
-      templatefile(
-        "${path.module}/../flux-bootstrap/base/templates/secret.yaml.tpl",
-        {
-          name        = "flux-system-codeberg-recovery"
-          private_key = tls_private_key.flux_recovery_key.private_key_openssh
-          known_hosts = var.codeberg_known_hosts
-        }
-      ),
+      local.recovery_secret_yaml,
       templatefile(
         "${path.module}/../flux-bootstrap/base/templates/sops-age-secret.yaml.tpl",
         {

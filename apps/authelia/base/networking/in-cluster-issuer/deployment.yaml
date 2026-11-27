@@ -69,6 +69,9 @@ spec:
             - name: https
               containerPort: 8443
               protocol: TCP
+          # Nano tier per docs/conventions/hardware-limits.md: 10m is under the
+          # Nano 50m request (0.125% of the 8000m CPU budget), 16Mi = 0.06% of
+          # the 28Gi RAM budget.
           resources:
             requests:
               cpu: 10m

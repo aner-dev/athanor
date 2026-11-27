@@ -1,0 +1,22 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: tankarr-oci-chart
+  namespace: flux-system
+spec:
+  interval: 12h
+  # In-cluster consumers use the Forgejo Service DNS, not the public registry
+  # hostname. The gateway path timed out from source-controller (2026-11-20).
+  url: oci://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/athanor/charts/tankarr
+  insecure: true
+  # The in-cluster registry requires authentication even for public-looking
+  # chart pulls: its /v2/token realm answers 401 without credentials.
+  # Secret is projected by the companion ExternalSecret in flux-system.
+  secretRef:
+    name: tankarr-registry-secrets
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: "0.1.0"
+    digest: sha256:ad209eab579a34fab54f2fe66f0f4141118256dc528dcf3efa0365b79089da18

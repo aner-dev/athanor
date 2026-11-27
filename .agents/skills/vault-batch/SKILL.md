@@ -25,10 +25,11 @@ So the cost unit is the **call that touches the vault**, never the command.
 
 ## The rule
 
-**At most ONE `secret-tool lookup` per agent tool call.** Everything that
-needs vault material in that task goes inside the same `bash -c`, chained
-with `&&`. Commands that need no secrets (`rg`, `git log`, `shellcheck`,
-file reads) cost zero pop-ups and go in their own calls.
+**At most ONE vault unlock per agent tool call, and the lookup lives inside
+`mise run bao:auth` — never inline.** Everything that needs vault material in
+that task goes inside the same `bash -c`, chained with `&&`. Commands that need
+no secrets (`rg`, `git log`, `shellcheck`, file reads) cost zero pop-ups and go
+in their own calls.
 
 Reaching the vault is not part of that cost: the default is the declarative
 route (ADR-118), so no port-forward. Keep the export: bare `bao` outside mise
@@ -50,14 +51,16 @@ mise run gt:agent -- auth status # same child, same zero pop-ups
 ```
 
 Only when no live child exists (fresh machine, expired cache) batch into
-ONE call with ONE lookup — one prompt for the whole task, never one per
-command:
+ONE call with ONE unlock — one prompt for the whole task, never one per
+command. The lookup stays inside `mise run bao:auth`: an agent never writes
+`secret-tool lookup` in a command, because each inline lookup is a new D-Bus
+connection and a new KeePassXC Allow.
 
 ```sh
 bash -c '
 _prev_bao_addr="${BAO_ADDR:-__unset__}"
 export BAO_ADDR=https://bao.athanor.local        # bare bao needs it (own loopback default); mise-run lines ignore it and ride the [env] route default (ADR-118)
-export BAO_TOKEN="$(secret-tool lookup Title "openbao root token")"
+eval "$(mise run bao:auth)"                      # cache-first: root pop-up only when no 6h child is live; BAO_TOKEN scoped to this shell
 bao read -format=json secret/data/host/agent/gh | jq -r ".data.data | keys"   # names only, via route
 mise run gh:agent -- issue view 123 --json url                                # route default, resolves its own token, no extra prompt
 if [ "${_prev_bao_addr}" = "__unset__" ]; then unset BAO_ADDR; else export BAO_ADDR="${_prev_bao_addr}"; fi
@@ -67,9 +70,9 @@ unset _prev_bao_addr BAO_TOKEN VAULT_TOKEN; echo CLEANED'
 Notes that matter:
 
 - `eval "$(mise run bao:auth)"` works in non-interactive shells (raw stdout
-  since `fix/mise` #333) — one lookup, same cost. Prefer it when the whole
-  batch is `mise run` commands; prefer inline substitution when mixing raw
-  `bao read`/`curl` calls.
+  since `fix/mise` #333) — one lookup inside the wrapper, same cost for the
+  batch. Use it for both pure `mise run` batches and raw `bao read`/`curl`
+  calls; never replace it with an inline lookup.
 - Credential order is keyfile-only machine DB first (`keepassxc-cli show -s`,
   no D-Bus, no access prompt), then `secret-tool lookup` while that DB is
   unprovisioned — so today's pop-up means the machine DB is missing, not that

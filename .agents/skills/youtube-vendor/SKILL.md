@@ -30,10 +30,13 @@ Archivos bajo `/data/media/youtube/` + sidecars (`.info.json`, `.nfo`, subs, thu
 2. Previsualizá sin bajar: `ytdl-sub -c config.yaml view "<url>"` y dry-run con `ytdl-sub sub --dry-run subscriptions.yaml -m <nombre>` (ver `references/ytdl-sub-preset.md`).
 3. Ejecutá como Job one-off efímero (molde toolbox `mise/tasks/beets/run`: CronJob `suspend: true` → Job). Nunca podman en la workstation para el lane del cluster.
 4. Verificá archivos + `.info.json` + `.nfo` + naming `sYYYY.eMMDDHH` bajo `media/youtube/`.
-5. Dispará scan Jellyfin si existe; si no existe, reportá pendiente y seguí.
-6. Generá la nota inbox con el frontmatter del preset (ver references) y estado `draft`.
-7. Reportá: paths, `videoId`s, scan (ok/pendiente), nota creada, próximo paso de cura a los 30 días.
+5. Si (y sólo si) el output es audio-only y va a ABS: invocá la skill `audio-optimization` antes de crear el ítem o escanear. Aplica `opus40` por default; la convención `docs/conventions/audio-optimization.md` es SSOT de presets y procedimiento. El flujo de video/Jellyfin no cambia: no re-encodees audio ahí.
+6. Dispará scan Jellyfin si existe; si no existe, reportá pendiente y seguí.
+7. Generá la nota inbox con el frontmatter del preset (ver references) y estado `draft`.
+8. Reportá: paths, `videoId`s, scan (ok/pendiente), nota creada, próximo paso de cura a los 30 días.
 
 ## References
 
 - `references/ytdl-sub-preset.md` — preset mínimo, `subscriptions.yaml`, ejemplos `sub`/`view`, Job one-off, CNP egress, nota PKM.
+- `.agents/skills/audio-optimization/SKILL.md` — gate obligatorio de audio para ítems ABS.
+- `docs/conventions/audio-optimization.md` — presets SSOT, backup, guard y read-back.

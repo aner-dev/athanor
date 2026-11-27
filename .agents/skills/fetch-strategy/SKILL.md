@@ -3,8 +3,9 @@ name: fetch-strategy
 description: >
   Ordered internet-fetch fallback for agents (cache → direct primary-source
   fetch → local CRW (fastCRW) → private SearXNG → paid APIs last) with quota-guard
-  rules. Use when web_search hits a rate limit, a provider has no key, or a
-  research task needs resilient fetching without spending quota blindly.
+  rules. Use when web_search hits a rate limit, a provider has no key, a task
+  needs extracted content rather than links, or a research task needs resilient
+  fetching without spending quota blindly.
 license: Apache-2.0
 ---
 
@@ -18,6 +19,34 @@ operator's store (see Quota-guard), never in transcripts.
 it implements L0/L2/L3 below with budget-zero enforced in code (cache → CRW →
 SearXNG, paid path absent). Hand-rolled curl against the endpoints is the
 fallback for when the script cannot run.
+
+**Prefer `search --content` for anything you will read.** Plain `search` returns
+links; `search --content` returns the same envelope with each result's extracted
+markdown already inside, in one call (CRW `/v1/search` + `scrapeOptions`). It
+costs about the same as a plain search and saves one request per result you would
+otherwise have to scrape. Results are deduplicated by normalized URL, so
+`docs.example.com/en/stable/x` and `docs.example.com/en/v1.12/x` arrive once, not
+as two “different” pages. Both paths drop host-less URLs and fall back to links
+when CRW has no search backend configured.
+
+**Local-first, and say which one you used.** When a `fetch_local` tool is
+available (the extension that wraps `scripts/fetch.sh`), call it *before*
+`web_search`: the local stack has no per-account quota, so every search it
+answers is one that cannot rate-limit you later. Reach for `web_search` when the
+local stack is unavailable (no checkout in the cwd, containers down) or when it
+returned nothing usable for a query you can name. Either way, name the layer in
+your reply — "local (L3)" vs "Exa" — so the operator can see the routing without
+reading logs. The choice is measured: `scripts/agent-fetch-report.sh` aggregates
+`provider-choice.jsonl` into a local-vs-paid share, and a paid-first trend is the
+signal to tighten this rule (or to intercept the tool outright), never a guess.
+
+**Enforcement is opt-in and off by default.** When the operator sets
+`FETCH_LOCAL_ENFORCE=1`, the extension blocks `web_search` *only* while the local
+stack actually answers, and the block reason names `fetch_local` as the path to
+use. With the variable unset — or with the stack down — the paid path is
+untouched: the fallback must never disappear because a container is restarting.
+If a `web_search` call comes back blocked, do not retry it; call `fetch_local`
+with the same query.
 
 ## The chain
 

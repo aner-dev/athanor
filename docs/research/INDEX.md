@@ -1,6 +1,6 @@
 # Research Index — `athanor` homelab
 
-Snapshot `2026-11-04`. Statuses mirror each file's own header; source of truth
+Snapshot `2026-11-21`. Statuses mirror each file's own header; source of truth
 is the file itself, not this table. Rule: one row per doc, newest first within
 each section; incident chains stay together in timeline order with the verdict
 on one line. Engram mirror topic is noted where one exists (recovery path:
@@ -10,7 +10,30 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 
 | Doc | About |
 | --- | ----- |
+| [2026-11-26-probe-blindness-fallout-fixes](2026-11-26-probe-blindness-fallout-fixes.md) | Fixes catalogue for the blindness program (#1014: 45→3 blind probes) plus its EXTRA fallout (#1018: hubble-relay boot restarts, eso-webhook 673-loop from a 2160h cert lookahead, manager-`app` proven benign). Issue → fix → PR → proof per row, protected objects, explicit non-changes (AGENTS/skills/postmortem negatives), gaps closed. Sibling: the logs-pipeline catalogue below |
+| [2026-11-26-observability-logs-pipeline-fixes](2026-11-26-observability-logs-pipeline-fixes.md) | Fixes catalogue for the three stacked defects that kept the log pillar empty: the exporter host did not exist, then its path was doubled by `otlphttp`, then the collector could not traverse the host log tree as uid 65532. Defect → PR → proof per row, plus the probe defects found in the same lane (45 of 54 blind), the protected objects and the explicit non-changes |
+| [offsite-destination-roi](offsite-destination-roi.md) | Reference for the missing offsite leg: how a free tier actually works (rate not quota; only R2 and B2 are 10 GB forever — Infomaniak has none, IDrive's is killed by a 1 TB floor, Storj has no object lock), the full price curve from 7.6 GiB to 16 TB (100 GB = **$7.51/yr on B2**), where each provider stops being the answer, the three properties cloud has that local storage cannot reproduce (separated failure domain, separated administrative authority, availability during your own outage), the 16 TB NAS TCO and why it is **dominated** by Hetzner BX41 |
+| [storage-recoverability-taxonomy](storage-recoverability-taxonomy.md) | The five data categories the backup layer decides on (canonical / reconstructible / cache / substrate / orphan), the closed mechanism set, the four-question procedure, and what is normative (NIST RPO/RTO, ISO A.8.13/A.8.14, AWS REL09-BP01) versus folklore (3-2-1 is Krogh 2005; "Gartner tiers" do not exist — the numbered tiers are SHARE/IBM 1992) |
+| [crd-knowledge-homes](crd-knowledge-homes.md) | Where CRD knowledge actually lives: generated `schemas/**` (gate, 42 files), per-skill `assets/` snippets, prose contracts in `kinds/`; the pre-agent snippet-directory idea reviewed and rejected with four measured defects (892-line deprecated dump still present, tracked machine-local `.yamlls.json`, three drifted `.fields.txt` copies, two of sixteen groups documented) |
+| [kopia-engine-architecture](kopia-engine-architecture.md) | Kopia's four storage layers, client-side key envelope, CLI vs repository-server modes, how Velero composes it (embedded fork 0.16), the Velero-vs-Kopia hierarchy answer, the Longhorn-vs-Kopia snapshot vocabulary trap, the version-skew constraint |
+| [backup-plane-extension-roi](backup-plane-extension-roi.md) | ROI of kopiur (Rust operator, alpha v1alpha1, its own maintenance lease) and of a Kopia UI (server-served, delete-by-default, version-skewed) against this cluster; home-operations credibility = process, not durability; verdicts + flip conditions |
+| [x402-ows-integration](x402-ows-integration.md) | Facilitator vs outbound payer architecture, Base Sepolia testnet first, and the OWS signing boundary |
+| [agentic-contador-harness-reconciliation](agentic-contador-harness-reconciliation.md) | Engram/PKM/homelab/sysadmin reconciliation: self-service accountant goal, what exists, and the licensed-act boundary |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
+| [rss-domain-taxonomy](rss-domain-taxonomy.md) | RSS domain taxonomy, source lanes, YouTube caveats and config-as-code feed reconcile model |
+| [simplex-relay-workload-analysis](simplex-relay-workload-analysis.md) | Measured footprint of the SimpleX relay pair (`smp-server` + `xftp-server` v7.1.0): ~58 MB RSS and ~0 idle CPU for both, the sizing that fits the node's 240m request headroom, storage classes, the once-ever init ceremony, and three measured configuration traps (`--disable-web`, the 443 binds under non-root, the password embedded in the server address) |
+
+## Incident chain: ROMM restore drill and platform cascade (2026-11-23)
+
+Read in timeline order. Verdict: a single-node cordon broke CoreDNS/CSI, a Cilium identity mismatch blocked Longhorn's S3 upload, and Longhorn scheduled-space plus a `WaitForFirstConsumer` script bug blocked restore. All repaired; final drill PASS metadata-only.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-26 | [postmortem-2026-11-26-cordon-csi-outage](postmortem-2026-11-26-cordon-csi-outage.md) | **Twice corrected, now settled**: the node came up cordoned (safeoff `--drain`), nothing scheduled, CoreDNS sat `Pending` 30 min, DNS had no answer, Longhorn CSI went fatal and every PVC mount failed. Control case: the 11-24 boot without a cordon was fine. Fixed by the cordon change; node-local DNS explicitly withdrawn as a recommendation. |
+| 2026-11-23 | [postmortem-2026-11-23-romm-restore-drill](postmortem-2026-11-23-romm-restore-drill.md) | Cordon → CoreDNS/CSI outage → Cilium S3 ingress denial → Longhorn scheduled-space and drill sequencing blockers; protected snapshots and PVCs untouched. |
+| 2026-11-23 | [2026-11-23-platform-and-gitops-fixes](2026-11-23-platform-and-gitops-fixes.md) | Issue → fix → PR → proof map for PRs 820/821/822/827/829/831/834/839, protected objects and remaining blockers. |
+| 2026-11-23 | [harness-analysis-2026-11-23](harness-analysis-2026-11-23.md) | ODD continuity worked; verifier admission, helper probes, CI status, credential ceremonies and delivery size need sharper declarations. |
+| 2026-11-24 | [harness-extension-and-agentic-skills](harness-extension-and-agentic-skills.md) | Boundary map: harness owns routing/ODD/verification/memory; repo skills own domain HOW and gates; two skill trees and disk-only registry are the main drift risk. |
 
 ## Incident chain: Longhorn silent backup gap (2026-10-28 → 2026-11-18)
 
@@ -48,6 +71,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | `postmortem-2026-11-15-datapath-handoff.md` | Dos caídas de DNS cluster-wide y una del ingress causadas por enganchar proxies cuyo hand-off pod→L7 está roto; los tres valores de Cilium que no eran el fix; el lazo DNS→Flux→artefacto viejo; espacio de soluciones S1-S5 |
 | `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
 | `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |
+| `cilium-fqdn-egress-parked.md` | (2026-11-25) Parked con evidencia: G1/G2/G3 mergeados, hand-off probado hasta CoreDNS, reply fantasma; por qué el lab BPF se aparca (riesgos/límites), mapa de qué sigue roto vs qué funciona, y el diseño del forward-proxy (gost pilot en ddns-updater) como salida sin tocar Cilium |
 
 ## Incident chain: Komga double volume-entry stall (2026-11-17)
 
@@ -60,27 +84,50 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
-| [emu-config-as-code](../guides/emu-config-as-code.md) | 2026-11-19 · Guía operativa de la config de emulador como código (Slice B, S5-S6): perfil TOML en el repo (`config/arr-stack/emu/duckstation.toml`), applier idempotente con merge quirúrgico sobre `settings.ini`, backup one-time y readback (`scripts/emu-apply.py`, 0/2/3/4), `--check` como gate de drift, y el smoke end-to-end `scripts/emu-smoke.sh` (identidad del firmware OpenBIOS MIT → config aplicada → arranque bajo `xvfb-run` sin `No BIOS image found`, hueco nombrado y exit 4 si algo no pasa). Declara el 404 de la URL canónica del OpenBIOS y por qué el chequeo de arranque es evidencia negativa sin imagen de disco |
-| [sdrl-ps1-adapter](../guides/sdrl-ps1-adapter.md) | 2026-11-19 · Guía operativa del primer adapter de bytes-source (`sdrl_ps1_disc`, `ps1-own-media`): `SDRL_PS1_SOURCE_DIRS` + `SDRL_PS1_DAT`, identidad tamaño + CRC32, `.cue`/`.bin` → `.chd` con `.m3u` en orden de discos, `promote` sólo con `VERIFIED`; sin descarga de ROM ni BIOS, y el hardware (lectora Redump + discos propios) como dependencia pendiente |
-| [sdrl-n64-adapter](../guides/sdrl-n64-adapter.md) | 2026-11-19 · Guía operativa del segundo adapter de bytes-source (`sdrl_n64_cart`, `n64-own-cart`): `SDRL_N64_SOURCE_DIRS` (orden preservado) + `SDRL_N64_DAT`, tabla de byte-order `.z64`/`.v64`/`.n64` con *magic bytes* y normalización a `.z64` big-endian **antes** de verificar, identidad tamaño + CRC32 contra el set No-Intro BigEndian, `promote` sólo con `VERIFIED`; sin descarga de ROM ni BIOS, y el hardware (dumper + cartuchos propios) como dependencia pendiente |
-| [sdrl-ps2-adapter](../guides/sdrl-ps2-adapter.md) | 2026-11-19 · Guía operativa del tercer adapter de bytes-source (`sdrl_ps2_dvd`, `ps2-own-media`): `SDRL_PS2_SOURCE_DIRS` (orden preservado) + `SDRL_PS2_DAT`, **sólo** `.iso` de 2048 bytes por sector (un `.bin` de 2352 se rechaza en vez de re-sectorizarse), identidad tamaño + CRC32 contra el DAT Redump PS2 medida **antes** de `chdman createdvd`, `.m3u` en orden de discos, `promote` sólo con `VERIFIED`; sin descarga de ROM ni BIOS — la BIOS de PS2 queda fuera del corpus y el adapter no la produce — y el hardware (lectora de DVD + discos propios) como dependencia pendiente |
-| [sdrl-gc-adapter](../guides/sdrl-gc-adapter.md) | 2026-11-19 · Guía operativa del cuarto adapter de bytes-source (`sdrl_gc_disc`, `GameCubeDiscDriver`, `gc-own-media`): `SDRL_GC_SOURCE_DIRS` (orden preservado) + `SDRL_GC_DAT`, ISO 1:1 de CleanRip con `.bca` opcional **conservado fuera de la identidad**, identidad tamaño + CRC32 contra el DAT Redump GC medida **antes** de `dolphin-tool convert -f rvz -c zstd`, `dolphin-tool verify` para el contenedor, `.m3u` en orden de discos, `promote` sólo con `VERIFIED`; sin descarga de ROM ni BIOS — GameCube no pide archivo de arranque y el adapter no genera ninguna — y el hardware (Wii con HBC + CleanRip, o lectora de la lista Redump, + discos propios) como dependencia pendiente |
-| [sdrl-ingest-pipeline](../guides/sdrl-ingest-pipeline.md) | 2026-11-19 · Pipeline de ingest hasta la puerta de la bytes source: topología `incoming/`→`verified/`→`media/games`, escritor único (ADR-129 §2), seeding por hardlink, handoff a Enrichment por `inbox.jsonl`, perfiles de firmware por emulador (OpenBIOS MIT activo; PCSX2/shadPS4 de consola, RPCS3 de vendor). Contrato: [acquisition-sdrl](../conventions/acquisition-sdrl.md) |
-| [sdrl-ps3-adapter](../guides/sdrl-ps3-adapter.md) | 2026-11-19 · Guía operativa del quinto adapter de bytes-source (`sdrl_ps3_disc`, `PS3DiscDriver`, `ps3-own-media`): `SDRL_PS3_SOURCE_DIRS` (orden preservado) + `SDRL_PS3_DAT` + `SDRL_PS3_KEY_IDS` (**sólo identificadores de clave, nunca bytes**), **sólo** ISO ya descifrado (firma ISO9660 `CD001` en `0x8000`; un volcado cifrado se rechaza con el motivo de clave separada, y no hay descifrado implementado), identidad tamaño + CRC32 contra el DAT Redump PS3, sin paso de contenedor (el ISO es lo que abre RPCS3), `.m3u` en orden de discos, `promote` sólo con `VERIFIED`; sin descarga de ROM, firmware ni clave —la clave es un artefacto separado del operador y vive fuera del corpus— y el scope es el residual Clase B, porque 57,4 % de los notables de PS3 tienen build de PC y son Clase A/Proton |
-| [sdrl-bytes-source-adapters](sdrl-bytes-source-adapters.md) | 2026-11-19 · Plan de adapters de bytes-source posteriores al contrato (PS1, PS2, N64, GameCube, PS3): procedencia registrada (opcional), hardware, formato, DAT y modo de fallo por plataforma. Los adapters son dependencia del contrato, no de toda la infraestructura; los bytes reales esperan hardware/medios propios. Las cinco filas están implementadas; el hardware sigue pendiente |
-| [gamarr-evaluation](gamarr-evaluation.md) | Gamarr en Podman --network none: no toca archivos ajenos, escribe solo su DB; definicion precisa de cableado operativo |
-| [ps5-emulation-landscape](ps5-emulation-landscape.md) | PS5 emu curado: KytyPS5 vs AnyPS5 (relinker) vs SharpEmu, como leer trackers, rpcs5.com rechazada (checksum vacio) |
+| [ente-deployment-decisions](ente-deployment-decisions.md) | 2026-11-24 · Chart-vehicle trade-off matrix + every remaining Ente deployment point with evidence, owner, gate and PROVISIONAL/UNDECIDED status; app-template selected in ADR-149 |
+| [rabby-vendored-context](rabby-vendored-context.md) | 2026-11-24 · Curated Rabby/Ravi context: phone custody, copy/QR and receiver semantics, Base IDs, OWS wallet-name boundary, source pointers and explicit unknowns |
+| [manga-metadata-enrichment](manga-metadata-enrichment.md) | 2026-11-24 · Veredicto: tracking e identidad no necesitan texto de capítulo; MangaDex como candidato P0, orden de adaptadores [!], esquema P0/P1 propuesto y fases sin escritura en Komga ni P3/P4 |
+| [al-vuelo-capture](../conventions/al-vuelo-capture.md) | 2026-11-24 · Locator + voz→PKM: contrato con sha256, adapter Komga read-only por env, fallback a la pipeline de transcripción existente; cómic/manga = página + idea hablada, sin OCR/visión, sin fork ni canal inverso; guía y plan de tests en `odd/al-vuelo-capture-bridge/` |
+| [librarr-integration](librarr-integration.md) | 2026-11-24 · Books acquisition writer on the shared media claim: Prowlarr-only Torznab/Newznab registry via `LIBRARR_SOURCES_PATH`, no direct-source drivers or CSV import, ADR-133 writer/reader split, qBit hardlink contract and internal-only route |
+| [spoken-source-curation-retrieval](spoken-source-curation-retrieval.md) | 2026-11-23 · ASR transcript is derived source material, not private raw: source snapshots under `anexos/fuentes-audio/`, snippets → atomic notes → lookup; Qdrant/Engram plugin NO-GO and audiobook full-text implications |
+| [tor-http-connect-sidecar](tor-http-connect-sidecar.md) | 2026-11-22 · Design-only Tor daemon + gost HTTP CONNECT sidecar for a future Miniflux: anonymity from Tor `SocksPort` 9050, remote DNS, fail-closed/E1 leak gates, not a cluster-wide proxy |
+| Curated denied-source + egress decision (external) | 2026-11-22 · See XREF-001 in docs/research/external-research-index.md — docs-only verdict, ADR still Proposed, no purchase or credential; curated detail lives in the private lane |
+| [gost-egress-scope-decision](gost-egress-scope-decision.md) | 2026-11-22 · Decisión de alcance del HTTP proxy: intent original arr/media-only, por qué cluster-wide es pensable pero no autorizado, veredicto media-only, triggers, contrato estable y corrección v2→v3 |
+| [proxy-engine-map](proxy-engine-map.md) | 2026-11-22 · SSOT terminológica de proxies: dirección/capa por engine (gost v2, go-gost v3, tinyproxy, privoxy, HAProxy, Envoy, frp, rathole, Tor), consecuencia en CNP, sucesión v2→v3 y backlog derivado |
+| Curated ebook-backend evaluation (external) | 2026-11-22 · See XREF-002 in docs/research/external-research-index.md — downloader/manager bridge verdict, unvalidated PDF path, **no integration**; curated detail lives in the private lane |
+| [miniflux-rss-retention](miniflux-rss-retention.md) | 2026-11-22 · Veredicto: con defaults no hay noticias acumuladas durante años (archivado 60/180 d); sin wipe semanal/mensual — destructivo sin Barman/off-site — y medir crecimiento antes de decidir |
+| [homelab-functional-necessities-rationale](homelab-functional-necessities-rationale.md) | 2026-11-21 · SSOT del porqué: gaps funcionales/profesionales lifespan oriented; cada respuesta ligada a evidencia, no inventario |
+| [rss-reader-selection](rss-reader-selection.md) | 2026-11-21 · RSS/Atom como protocolo pull + veredicto Miniflux vs FreshRSS/CommaFeed: filtrado, privacidad, seguridad y K8s fit |
+| [rss-alternatives](rss-alternatives.md) | 2026-11-24 · Mobile/Headscale access, Capy Reader, FreshRSS y RSSGuard: Miniflux sigue siendo el servidor correcto; el gap real es DNS/TLS del teléfono, no el agregador |
+| [comics-manga-acquisition-lane](comics-manga-acquisition-lane.md) | 2026-11-20 · Planeamiento docs-only de la pipeline de adquisición cómics/manga: ejemplos verbatim del operador con `la broma inmortal Shoker` ambigua (G0), veredictos de Prowlarr/qBit-gluetun/Mylar3/Suwayomi/komf/comictagger/Komga, taxonomía `comics/` vs `manga/` desde la SSOT, compuertas G0–G3 con dueño humano y slices P1–P2 propuestos (sin proveedor, VPN, manifiesto ni cluster) |
+| [tankarr-manga-pilot](tankarr-manga-pilot.md) | 2026-11-20 · Piloto semántico de Tankarr `v0.16.0` contra `20th Century Boys`: negative control y fixture de 249 capítulos pasan (2 tests, exit 0); veredicto **semántica PASS / deployment NOT READY** — chart OCI, UID/GID 568, PVCs, auth/secreto y gates provider/VPN siguen bloqueantes |
+| [abs-audio-optimization-engine](abs-audio-optimization-engine.md) | 2026-11-20 · Research T1: ¿reinventamos la optimización de audio? El encoder ya existe (`ffmpeg`/`libopus`); `abopus` aporta la política de Opus 24-32k mono y `ffmpeg-skill` la disciplina probe→dry-run→verify, pero ninguno cubre ABX + backup + API de ABS. Veredicto: capa propia delgada, sin dependency nueva; Opus 32k mono candidato con AAC-LC 64k mono como fallback |
+| [ci-throughput-decisions](ci-throughput-decisions.md) | 2026-11-19 · Decisión de la ronda: triggers primero (skip-ci/path gate), concurrencia ya cubierta por el default de Forgejo, caché condicional a baseline (servidor interno + PVC → vendor action → gha-cache-server → RustFS/R2), capacity 3 solo con 48 h de métricas |
+| [ci-provider-reanalysis](ci-provider-reanalysis.md) | 2026-11-19 · Reanálisis de GitHub Actions / providers externos: costo hosted ≈ USD 0.10/PR no es el bloqueo; lo son checkout vendoreado, secret boundary, registry, gate plumbing y política mirror-only. Forgejo sigue autoritativo; revisar solo con espera de cola medida |
+| [emu-config-as-code](emu-config-as-code.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [sdrl-ps1-adapter](sdrl-ps1-adapter.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [sdrl-n64-adapter](sdrl-n64-adapter.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [sdrl-ps2-adapter](sdrl-ps2-adapter.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [sdrl-gc-adapter](sdrl-gc-adapter.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [sdrl-ingest-pipeline](sdrl-ingest-pipeline.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [sdrl-ps3-adapter](sdrl-ps3-adapter.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [sdrl-bytes-source-adapters](sdrl-bytes-source-adapters.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [romarr-odd-gaps](romarr-odd-gaps.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [romarr-evaluation](romarr-evaluation.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [romarr-torrent-sources](romarr-torrent-sources.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [gamarr-evaluation](gamarr-evaluation.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [ps5-emulation-landscape](ps5-emulation-landscape.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
 | [gpu-post-operations](gpu-post-operations.md) | Runbook diferido: baseline pre-GPU, criterios de aceptacion por plataforma, migracion (carve-out, hardware-limits, contencion) |
-| [emulator-bios-and-media-prep](emulator-bios-and-media-prep.md) | BIOS por emulador (quien la pide, como verificar por CLI), CHD/RVZ/CSO con comandos exactos, multi-disco .m3u |
-| [emulator-shader-pipeline-cache](emulator-shader-pipeline-cache.md) | Stutter de shaders: PSO inmutable, palancas Mesa/DXVK/emuladores, checklist de 7 pasos, mitos |
-| [videogames-pc-integration](videogames-pc-integration.md) | PC games full: 5 planos, fuentes L2 (4 propuestas R7), L5 corpus abierto + lane rechazada, storage corregido por intent |
-| [windows-compat-raven-rust](windows-compat-raven-rust.md) | Raven (R, C++, pre-alpha sin release) y Rust sin reemplazo de Wine: veredicto curiosidad |
-| [joystick-sensors-hall-tmr](joystick-sensors-hall-tmr.md) | Potenciometro vs Hall vs TMR: fisica, timeline, tabla gamepadla, mitos, recomendacion de compra |
-| [linux-gaming-wine](linux-gaming-wine.md) | Wine/Proton y stack Linux para PC games: por caso, limite DAT/RomM, gaps por medir |
-| [videogames-ecosystem-reference](videogames-ecosystem-reference.md) | Ecosystem reference: 2 semilla + 12 indie + 7 creadores + 6 rechazo; §5 tabla 3 mandos lista para ficha |
-| [videogames-controllers](videogames-controllers.md) | Mandos arr-stack 2026-11-18: A1 Ultimate 2C ROI, A2 Ultimate 2 TMR + DualSense optima, B originales por titulo; extiende lane §6 |
+| [emulator-bios-and-media-prep](emulator-bios-and-media-prep.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [emulator-shader-pipeline-cache](emulator-shader-pipeline-cache.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [videogames-pc-integration](videogames-pc-integration.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [windows-compat-raven-rust](windows-compat-raven-rust.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [joystick-sensors-hall-tmr](joystick-sensors-hall-tmr.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [linux-gaming-wine](linux-gaming-wine.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [videogames-ecosystem-reference](videogames-ecosystem-reference.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
+| [videogames-controllers](videogames-controllers.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
 | [youtube-egress-privacy](youtube-egress-privacy.md) | 2026-11-18 · Egress para ytdl-sub: directo residencial por default, proxy gluetun opt-in, Tor descartado; con trigger de revisión |
-| [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 |
+| [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 · cierre 2026-11-24: veredicto NO integrar Papra ahora (ver §10) |
 | [factura-e-study-strategy](factura-e-study-strategy.md) | 2026-11-17 · Orden de estudio Factura E (CUIT → PV E → MiPyME → prueba) y filtro de tutorial: ningún video ni link profundo se afirma sin verificar |
 | [post-job-operations](post-job-operations.md) | 2026-11-17 · Checklist del día que se firma la oferta: alta de monotributo, punto de venta E y primer vault; roles en git, valores fuera |
 | [homelab-dashboard](homelab-dashboard.md) | Homepage Fase 1, arr-dashboard DEFER con trigger; SparkBox descartado (appliance, no chart) |
@@ -89,6 +136,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [droiddesk-edge](droiddesk-edge.md) | DroidDesk (Linux-on-Android, inverse of Waydroid) encuadrado contra el plan ZeroClaw móvil: S8 edge-executor headless + S9 cero secretos en el teléfono, docs-only |
 | [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |
 | [postmortem-2026-11-18-gh-cli-popups](postmortem-2026-11-18-gh-cli-popups.md) | 2026-11-18 · Cada `gh` pedía Allow con el hijo 6h live: el harness estaba bien, los ejemplos lo esquivaban (`secret-tool` inline = un Allow por comando); fix doctrinal T1–T3 + proof live cero diálogos. Engram topic: `gh-cli-popups-2026-11-18` |
+| [postmortem-2026-11-22-gh-popup-recurrence](postmortem-2026-11-22-gh-popup-recurrence.md) | **Doc Steel** · Por qué el pop-up sobrevivió a cuatro fixes: el merge llegó al repo pero no al lector (96/161 worktrees sin S12, 5 skills globales con `gh` bare, sin fallo cerrado); suite de superficie, guard exit 97 y doctor de lanes. Engram topic: `gh-popup/root-cause` |
 | [soulseek-ui](soulseek-ui.md) | ¿Nicotine+ es la mejor UI de Soulseek? Verdict: Nicotine+ desktop, slskd server/web |
 | [bitmagnet](bitmagnet.md) | Bitmagnet as Prowlarr indexer — verdict DEFER, with trigger |
 | [floci-vs-opencloud](floci-vs-opencloud.md) | floci vs OpenCloud for a selfhosted cloud in the homelab |
@@ -96,6 +144,8 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [data-eng-narrative](data-eng-narrative.md) | — |
 | [linkedin-alternatives-roi-geo](linkedin-alternatives-roi-geo.md) | — |
 | [mutt-wizard-analysis](mutt-wizard-analysis.md) | — |
+| [ernie-5.5-flash-preview-worker-analysis](ernie-5.5-flash-preview-worker-analysis.md) | ERNIE 5.5 Flash as an ODD worker: agentic-strong, general-knowledge-weak; reasoning starves the answer at low `max_tokens`; blocked on the Baidu ZDR precedent |
+| [openrouter-non-chat-models](openrouter-non-chat-models.md) | Image/TTS/video models cannot enter `/model` — separate pi model class, codemode-only; what OpenRouter serves and what it costs |
 | [observability-demand-audit](observability-demand-audit.md) | — |
 | [observability-logs-traces-rationale](observability-logs-traces-rationale.md) | — |
 | [pimalaya-delta-analysis](pimalaya-delta-analysis.md) | — |

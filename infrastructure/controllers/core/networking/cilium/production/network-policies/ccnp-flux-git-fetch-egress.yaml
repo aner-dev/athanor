@@ -1,5 +1,8 @@
 # Allows the Flux source-controller to fetch git over SSH from the Forgejo
-# backend. Companion to the ingress allow on forgejo-server-app-cnp
+# backend, and (additively) to reach the in-cluster TLS bridge on :8443 for
+# the OCI registry's advertised Bearer realm
+# (odd/tasks/forgejo-registry-in-cluster-bridge.md S1/S3).
+# Companion to the ingress allow on forgejo-server-app-cnp
 # (flux-system/source-controller -> :2222): Cilium enforces both directions,
 # and ccnp-infra-controllers only lets flux-system pods egress to host and
 # kube-apiserver, so without this rule every pod->Forgejo-backend SYN times
@@ -13,7 +16,9 @@ metadata:
 spec:
   description: >-
     Egress for Flux source-controller git fetch (SSH :2222) to the Forgejo
-    backend. Break-glass companion of the layer-02 fetch repair (2026-10-29):
+    backend, plus OCI registry/Bearer-realm traffic (:8443) to the in-cluster
+    TLS bridge (odd/tasks/forgejo-registry-in-cluster-bridge.md S1/S3).
+    Break-glass companion of the layer-02 fetch repair (2026-10-29):
     without it the source-controller cannot reach any Forgejo backend path.
   endpointSelector:
     matchLabels:
@@ -26,4 +31,23 @@ spec:
       toPorts:
         - ports:
             - port: "2222"
+              protocol: TCP
+
+    # S1/S3 (odd/tasks/forgejo-registry-in-cluster-bridge.md, L2/L3): the OCI
+    # realm URL advertised by Forgejo's ROOT_URL resolves through hostAliases
+    # to the pinned bridge Service (10.43.250.10 -> authelia-in-cluster-issuer).
+    # A pod-to-VIP flow to the public name times out on this datapath
+    # (docs/conventions/in-cluster-client-endpoints.md), and the bridge Service
+    # DNATs to a pod, so the peer must be the pod identity, not the ClusterIP
+    # (ADR-081 Gate B/C, ADR-086 Tier 0: app name + namespace; Gate A exact
+    # values). Port 8443 is the nginx listener after DNAT, never Service 443.
+    # The :2222 lane above stays unchanged: GitRepository over SSH is a
+    # different leg and must keep working.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: authelia-in-cluster-issuer
+            k8s:io.kubernetes.pod.namespace: authelia
+      toPorts:
+        - ports:
+            - port: "8443"
               protocol: TCP

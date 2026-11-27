@@ -71,10 +71,17 @@ spec:
               capabilities:
                 drop:
                   - ALL
+            # PID 1 reaper: the v13 image ships dumb-init, but overriding the
+            # image entrypoint with `sh -ec ... exec forgejo-runner` made the
+            # daemon itself PID 1, so reparented git children were never
+            # reaped (446+ defunct git, NSpid 1). Keep dumb-init as PID 1 and
+            # let `exec` below replace sh with the runner as its child.
             command:
+              - /usr/bin/dumb-init
+              - --
+            args:
               - sh
               - -ec
-            args:
               - |
                 # Daemon + job labels use the Gateway :443 lane (Envoy deny
                 # fixed 2026-10-27 by dropping the ingress `toPorts` pin).
@@ -126,7 +133,10 @@ spec:
               # liveness is the daemon process itself exiting non-zero.
             resources:
               requests:
-                cpu: 300m # See docs/conventions/hardware-limits.md: capacity 2, lightweight daemon
+                # 300m -> 150m: p95 130.7m over 7d (measured 2026-11-26) is the
+                # busiest of the 11 replicas that served this window, rounded up
+                # to the next 50m (T3 of odd/tasks/cpu-request-rightsizing.md).
+                cpu: 150m
                 memory: 384Mi # Jobs run outside the pod via podman socket
               limits:
                 cpu: 1000m
@@ -168,6 +178,14 @@ spec:
               # the otel-collector namespace (networking/cnp.yaml).
               - name: OTLP_ENDPOINT
                 value: http://otel-collector-agents.otel-collector.svc.cluster.local:4318
+              # Canary image (odd/tasks/runner-canary.md): the exact CI job
+              # image, so the canary exercises the real start path (same
+              # registry, same pull-through, same layers). Coupling: this
+              # digest MUST move together with the debian-slim label below
+              # (same pin, same bump) — a rotted digest pages athanor-ci
+              # with a pull failure that looks like a dead daemon.
+              - name: CANARY_IMAGE
+                value: forgejo.athanor.local/athanor/ci/debian-runner@sha256:db03dacebe6d71bf4d70e49a0bdd4a915e5847e161e2df816570bd7d5065d7bc
               - name: SAMPLE_INTERVAL_SECONDS
                 value: "15"
               - name: PYTHONDONTWRITEBYTECODE
@@ -218,6 +236,9 @@ spec:
                 - "ubuntu-noble:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070"
                 - "alpine-latest:docker://forgejo.athanor.local/athanor/ci/alpine-runner@sha256:1af954b263c7f6ec166379b5147e608183282f6be17fb78a1001a3a2e937995e"
                 - "debian-slim:docker://forgejo.athanor.local/athanor/ci/debian-runner@sha256:db03dacebe6d71bf4d70e49a0bdd4a915e5847e161e2df816570bd7d5065d7bc"
+                # ocr-slim: ocr v1.14.4 + glue (tools/ocr-forgejo/Dockerfile), pilot lane.
+                # First live use is a post-merge PR (label lands with this lane).
+                - "ocr-slim:docker://forgejo.athanor.local/athanor/ci/ocr-forgejo@sha256:6bfa3b8f97a5191751cbba81ef549aed3d387d660579767519f3357caebbf73d"
                 - "wolfi-base:docker://forgejo.athanor.local/athanor/ci/wolfi-base@sha256:10b4d2f998d05003b57748e857ebbaadad49647d3e67588666688882090bd3e6"
                 - "gpu-latest:docker://forgejo.athanor.local/athanor/ci/gpu-runner@<digest>"
 
@@ -238,7 +259,15 @@ spec:
               # attempts. ClusterIP is stable for the Service lifetime; if the
               # blocky Service is ever recreated with a new ClusterIP, re-pin
               # here (same coupling class as the runner image digests below).
-              options: "--dns=10.43.174.174"
+              # Log driver (measured 2026-11-27, runner outage runs 1700-1704):
+              # host conmon 2.2.1 is built WITHOUT journald support, so the
+              # podman default (journald) fails every job-container start with
+              # `conmon failed: exit status 1`. Pin k8s-file (podman logs keep
+              # working, files under the user runroot). Revisit only if conmon
+              # gains journald or the daemon default changes (suspected: podman
+              # 6.2.1 flipped the default vs 6.2.0, which is why Nov-26 CI was
+              # green with the same conmon binary).
+              options: "--dns=10.43.174.174 --log-driver=k8s-file"
 
 
             cache:

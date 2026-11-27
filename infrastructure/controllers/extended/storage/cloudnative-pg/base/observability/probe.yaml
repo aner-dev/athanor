@@ -9,7 +9,12 @@ metadata:
     athanor.io/probe: "blackbox"
 spec:
   jobName: "blackbox-cnpg-controller-manager"
-  module: http_2xx
+  module: tcp_connect # the webhook port accepts TLS; an http_2xx GET / answers
+  # 400 over plain HTTP and 404 over TLS (measured 2026-11-26 from the blackbox
+  # netns: the path is webhook-only, no GET ever 2xx). tcp_connect asserts the
+  # honest question: the webhook listener accepts connections. Proven 1 in ~1 ms
+  # from the blackbox netns before this edit (member lane :9443 already allows
+  # it), so this fix flips 0 → 1 with no lane work.
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http
@@ -17,12 +22,13 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target: `role: service` + `tcp_connect` do not compose (service
+  # discovery builds `http://<svc>:<port>/`, which tcp_connect rejects locally).
+  # One target, the webhook Service port (→ targetPort webhook-server :9443 on
+  # the operator pod, already covered by the blackbox-cnp member lane).
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "cnpg-system"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: "cloudnative-pg"
+    staticConfig:
+      targets:
+        - "cnpg-webhook-service.cnpg-system.svc:443"
+      labels:
+        service: "cloudnative-pg"

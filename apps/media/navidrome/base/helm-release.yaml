@@ -52,13 +52,17 @@ spec:
               # ND_MUSICFOLDER=/music, ND_DATAFOLDER=/data, ND_PORT=4533 and
               # ND_CONFIGFILE=/data/navidrome.toml — repeated here on purpose
               # so the contract is readable in one place and a future image
-              # default change cannot silently move the paths.
+              # default change cannot silently move the paths. The override
+              # below points at the ConfigMap instead: /data/navidrome.toml
+              # is operator-managed legacy and is NO LONGER READ.
               - name: ND_MUSICFOLDER
                 value: /music
               - name: ND_DATAFOLDER
                 value: /data
               - name: ND_CONFIGFILE
-                value: /data/navidrome.toml
+                # GitOps SSOT from configmap-navidrome-config.yaml, mounted
+                # read-only at this exact path (see persistence.config).
+                value: /etc/navidrome/navidrome.toml
               - name: ND_PORT
                 value: "4533"
               # S4: v1 scans ONCE at startup and never again — Lidarr is not
@@ -177,6 +181,8 @@ spec:
               # VictoriaMetrics after a week of real load. Transcoding is
               # available in the image (ffmpeg) but v1 clients stream
               # original FLAC, so the ceiling is modest.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
               requests:
                 cpu: 100m
                 memory: 256Mi
@@ -197,7 +203,8 @@ spec:
 
     persistence:
       # /data is Navidrome's ENTIRE state: navidrome.db (sqlite, WAL/SHM),
-      # the scan cache, artwork/transcode cache and navidrome.toml. Losing it
+      # the scan cache and artwork/transcode cache, plus the legacy
+      # operator-managed navidrome.toml that is no longer read. Losing it
       # loses playlists, starred tracks and playcounts — those are NOT
       # regenerable from the files (S4/T3).
       data:
@@ -234,6 +241,35 @@ spec:
         globalMounts:
           - path: /music
             subPath: media/music
+            readOnly: true
+      # GitOps SSOT for navidrome.toml (S1). The headplane mold: a ConfigMap
+      # persistence entry mounted read-only at a file path via subPath, so
+      # readOnlyRootFilesystem stays intact and no chart patch is needed.
+      config:
+        type: configMap
+        name: navidrome-config
+        globalMounts:
+          - path: /etc/navidrome/navidrome.toml
+            subPath: navidrome.toml
+            readOnly: true
+      # Pansofia .nsp smart playlists (S1, S5). The mount MUST live inside
+      # MusicFolder, because PlaylistsPath is a glob evaluated against it — a
+      # top-level /playlists is invisible to the scanner.
+      #
+      # PRECONDITION (ops, PVC content): `media/music/playlists` MUST already
+      # exist and be owned 568:568. The earlier CrashLoop was NOT the nesting:
+      # it was kubelet's `mkdirat /music/playlists: read-only file system`,
+      # because it had to CREATE the mountpoint inside the read-only subPath.
+      # Create the directory once (it is plain PVC content, not a manifest),
+      # and the nested mount works. Verified live 2026-11-25: three .nsp
+      # imported as three smart playlists.
+      #
+      # Read-only is correct: .nsp are imported, never written.
+      playlists:
+        type: configMap
+        name: navidrome-pansofia-playlists
+        globalMounts:
+          - path: /music/playlists
             readOnly: true
       # readOnlyRootFilesystem above: the binary lives in /app and writes
       # nothing there, but ffmpeg-based transcoding uses /tmp for scratch.

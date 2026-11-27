@@ -23,6 +23,8 @@ spec:
   # is READER ONLY. No acquisition (Mylar3/Suwayomi), no enrichment
   # (komf/comictagger) — both are phase 2 and deliberately absent here:
   # `docs/research/manga-comics-lane.md`.
+  # Ebooks slice (odd/tasks/komga-ebooks-library.md): REUSES this release.
+  # No second HelmRelease, no CNP/HTTPRoute change, no conversion logic.
   values:
     global:
       fullnameOverride: komga
@@ -138,11 +140,13 @@ spec:
                 drop: ["ALL"]
             resources:
               # Pequeño tier, exactly as docs/conventions/hardware-limits.md
-              # defines it (200m/256Mi requests, 500m/512Mi limits) — a JVM
+              # defines it (256Mi requests, 500m/512Mi limits) — a JVM
               # web reader over a local filesystem, no transcoding.
-              # Verify after 48h of real load before moving a single number.
+              # CPU request re-sized from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md); memory and both limits
+              # keep the Pequeño values.
               requests:
-                cpu: 200m # Ver docs/conventions/hardware-limits.md: Pequeño, 2.5% of 8000m disponible
+                cpu: 100m # p95 74.6m over 7d (measured 2026-11-26), rounded up to 100m = S2 floor for an always-on HTTP app
                 memory: 256Mi # Ver docs/conventions/hardware-limits.md: <1% de 28GB disponible
               limits:
                 cpu: 500m # Ver docs/conventions/hardware-limits.md: 6.25% de 8000m disponible
@@ -186,30 +190,38 @@ spec:
           recurring-job-group.longhorn.io/komga: enabled
         globalMounts:
           - path: /config
-      # S1: the libraries are PRODUCER-OWNED media, mounted READ-ONLY through
-      # subPaths (navidrome mold; storage-management.md Q2). Komga is a
-      # consumer: it must never write there, which would also break the *arr
-      # hardlink contract (D2) and let a reader delete library files.
+      # S1 + ebooks slice: the libraries are PRODUCER-OWNED media, mounted
+      # READ-ONLY through subPaths (navidrome mold; storage-management.md Q2).
+      # Komga is a consumer: it must never write there, which would also break
+      # the *arr hardlink contract (D2) and let a reader delete library files.
       #
       # Library roots are declared in the Komga UI (docs/libraries: no
-      # library can share any part of another library's path), so these two
-      # mounts are exactly the two siblings the operator will register:
+      # library can share any part of another library's path), so these three
+      # non-overlapping roots are exactly what the operator registers:
       #   comics -> /data/media/comics
       #   manga  -> /data/media/manga
-      # PRECONDITION (T0, human/ops): `media/comics` and `media/manga` MUST
-      # exist inside the claim, owned 568:568, BEFORE the first start — qBit's
-      # `init-data-dirs` only creates `torrents/{incomplete,complete}` and
-      # `media`, and a missing dir makes the kubelet create it root:root for
-      # the subPath bind (unreadable for uid 568). Seeding is a human/ops step,
-      # never a manifest one: no init container here, because writing/chowning
-      # the library is the PRODUCER's job, not the reader's (lidarr's
-      # init-media-music is the writer-side counterexample).
+      #   ebooks -> /data/media/books/ebooks  (ADR-130: EPUB working, PDF archival)
+      # Only that `ebooks` root folder is mounted, never `media/books` itself:
+      # books is the L3d writer's kind (Chaptarr), and a wider mount would also
+      # expose every other root folder the writer creates there.
+      # PRECONDITION (T0, human/ops): `media/comics`, `media/manga` and
+      # `media/books/ebooks` MUST exist inside the claim, owned 568:568, BEFORE
+      # the first start — qBit's `init-data-dirs` only creates
+      # `torrents/{incomplete,complete}` and `media`, and a missing dir makes
+      # the kubelet create it root:root for the subPath bind (unreadable for
+      # uid 568). Seeding is a human/ops step, never a manifest one: no init
+      # container here, because writing/chowning the library is the PRODUCER's
+      # job, not the reader's (lidarr's init-media-music is the writer-side
+      # counterexample). Chaptarr's `init-media-books` seeds `media/books`; the
+      # `ebooks` root folder is still the writer/operator's step.
       # FIX 2026-11-17 (komga-pod-stall): ONE entry for the shared claim.
       # Two entries referencing the same PVC wedged volume setup with
       # `failed to process volumes=[comics]: context deadline exceeded`
       # (3 pods + 1 throwaway across a reboot; live throwaways proved
-      # 1-entry+2-subPath-mounts starts in seconds while 2-entries stalls).
-      # Single entry + two subPath mounts keeps both UI library roots.
+      # 1-entry+N-subPath-mounts starts in seconds while 2-entries stalls).
+      # Single entry + three subPath mounts keeps all three UI library roots.
+      # This slice APPENDS the third subPath to that same entry; it never adds
+      # a second `media-library` entry for `books/ebooks`.
       media-library:
         existingClaim: qbittorrent-data
         globalMounts:
@@ -218,6 +230,9 @@ spec:
             readOnly: true
           - path: /data/media/manga
             subPath: media/manga
+            readOnly: true
+          - path: /data/media/books/ebooks
+            subPath: media/books/ebooks
             readOnly: true
       # readOnlyRootFilesystem above: a JVM always needs a writable scratch
       # dir. An emptyDir keeps the rootfs immutable without gambling on it.

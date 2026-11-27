@@ -3,6 +3,10 @@ kind: Kustomization
 
 resources:
   - ../base
+  # T2 (ADR-136): workload-owned public wildcard so headscale terminates
+  # TLS itself. `dnsNames` is an env-identity list (§3) — whole document
+  # lives in the overlay. Same ClusterIssuer/DNS as the kube-system Gateway
+  # cert; additive, no secret is copied between namespaces.
+  - ./security/certificate-headscale-tls.yaml
   # T2: Longhorn RecurringJobs live in longhorn-system (own overlay — base's
   # namespace pin would rewrite them; see storage/kustomization.yaml).
-  - ../storage

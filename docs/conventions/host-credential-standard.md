@@ -125,8 +125,11 @@ and they exec the child CLI with the credential in its environment.
   `mise run bao:auth`. A second KeePassXC entry consulted by an agent flow is
   the defect, not the workaround.
 - Any agent command whose credential resolution ends in the OS keyring.
-- `gh auth token` and `gt auth token` — both print the secret. Diagnose auth
-  with `gh auth status` (names only) or `mise run gt:doctor`.
+- `gh auth token` and `gt auth token` — both print the secret. Agents
+  diagnose `gh` with `mise run gh:whoami` (names only) and `gt` with
+  `mise run gt:doctor`. `gh auth status` stays documented as a **human-only**
+  diagnostic on the human profile: it reads the OS keyring and costs one
+  KeePassXC Allow per command, so an agent shell never runs it.
 - **`gt auth status` from an agent flow.** It prints no value, but it resolves
   every stored credential to report validity, so it reads the Secret Service
   once per account (measured 2026-11-05: with an unreachable D-Bus session bus
@@ -191,6 +194,7 @@ docs or a review: a human who wants a hard stop removes the capability.
 | `secret/data/host/agent/gt` | `forgejo_admin_token` (the `gt` CLI credential for account `forgejo_admin`; UI-issued token `gt-agents` (Forgejo UI, all-repos access, scopes `all` — human-issued exception, never minteable; rotated 2026-11-10 over `agent-gt-seed` via `host:seed --rotate`)), `forgejo_agent_seed_token` (UI-issued token carrying `write:admin` for the `/admin` runner routes; selected via `GT_AGENT_TOKEN_PROPERTY=forgejo_agent_seed_token`), `forgejo_registry_token` (the registry PAT `podman login` uses) | `scripts/gt-harness.sh`, `mise run podman:login` |
 | `secret/data/host/agent/desec` | `desec_management_token` (human-minted once with `perm_manage_tokens`; agents look it up for token ceremony, never for DNS writes — workload tokens stay in `k8s/*`) | `curl` against `https://desec.io/api/v1` per `.agents/skills/desec-io/SKILL.md` |
 | `secret/data/host/agent/ntfy-reader` | `token` (the `agent-reader` ntfy access token, `ro` on the four alert topics; CLI-issued in the ntfy pod, never in git) | `mise run ntfy:agent` (attended, report-only reads of the four alert topics; runbook: `docs/guides/agent-ntfy-reader.md`) |
+| `secret/data/host/agent/komga` | `email` (admin identity for the first-run claim), `password` (randomly generated, seeded once via `host:seed`) | `scripts/komga-bootstrap.sh` via `mise run komga:bootstrap` — claim + library declaration over the internal API, read with the 6h session child, no ESO projection (ADR-111 D6) |
 
 The `write:admin` on the stored credential is a human-issued exception, not a ceiling line: it is never minteable (the wrapper refuses the admin group structurally for every `--scope`), and it is strictly more powerful than anything the wrapper can create — the safe direction. Rationale and API evidence: lifecycle doc admin-route section, ADR-111 D3.
 
@@ -213,6 +217,7 @@ the wrapper, because those are converged from the contract (D6).
 mise run cluster:bao-session           # mint/reuse the 6h read-only child (names only)
 mise run gh:whoami                       # profile, host, account — no values
 mise run gt:doctor                       # :443 health + gt auth status — no values
+mise run creds:doctor                    # name stale lanes / skills that still teach the keyring path
 mise run gt:agent -- issue list --limit 1
 mise run podman:login                    # succeeds without a secret-tool read
 mise run host:mint -- status             # ceilings, vault gate, granted ⊆ ceiling

@@ -68,3 +68,16 @@ El repo declaraba 38 RecurringJobs por app y el cluster mostraba jobs agendados 
 - Firing 03:10 post-merge (veredicto real de cobertura) + aceptación ADR-131.
 - Retiro de los 19 pares legacy (duplican gasto S3 en `renewable`) + 22 orphans `Released` (345 GiB, DO-NOT-LABEL hasta dueño).
 - Reboot físico con `safe-poweroff.sh` en ventana diurna (veredicto al cierre del lane).
+
+## 9. Post-merge reboot proof (2026-11-20)
+
+El último ítem pendiente de §8 (reboot físico) se cerró con un loop live post-merge. Salieron dos bugs del script, ambos por asumir comportamiento multi-nodo en un clúster de un solo nodo:
+
+| Bug | Síntoma medido | Fix |
+|---|---|---|
+| Evicción con `--drain` | PDBs `blocky` (`maxUnavailable: 1`) e `instance-manager` (`minAvailable: 1`) nunca se pueden satisfacer sin otro nodo: 3 min de loop → `STOPPED (host still up)` | En single-node se omite la evicción; `--drain` solo aplica donde existe un destino |
+| Wait de detach pre-stop | Los 29 volúmenes siguen `attached` hasta que para k3s; el wait consumió 180 s → `STOPPED (host still up)` | En single-node se omite el wait; el detach se verifica post-boot, no antes |
+
+Tres intentos en el mismo host: (1) loop de PDB, 3 min, host arriba; (2) detach-wait, 180 s, host arriba; (3) con ambos fixes: pasos 1-3 limpios, `doas rc-service k3s stop` tardó 3m6s, `doas reboot`, nodo `Ready`, 29 volúmenes `attached healthy`. Post-boot: **0 corrupciones reales**, 1 `faulted` = orphan preexistente `pvc-2ac3eeb9…` (`Released`, geocode/nominatim); 18 labels de clase + 4 class jobs + 7 snapshots intactos. El baseline en `/tmp` se perdió con el reboot: el rule de `$HOME` está en el [TIL](../til/2026-11-20-longhorn-single-node-no-drain.md); el procedimiento operador, en la [guía](../guides/safe-poweroff-human-guide.md) §Failure playbook.
+
+**Veredicto:** el shutdown ordenado funciona en este host. La hipótesis de corrupción por apagado sin orden sigue siendo el riesgo que motivó el fix, pero los dos intentos bloqueados fueron bugs del script, no daño de Longhorn; el ciclo limpio no perdió datos de volúmenes. (el firing 03:10 sigue pendiente, §8). Regla normativa: [host-shutdown-standard](../conventions/host-shutdown-standard.md) — `safeoff`, nunca `doas poweroff` crudo.

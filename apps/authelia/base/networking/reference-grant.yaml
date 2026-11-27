@@ -74,6 +74,10 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: headplane
+    # Miniflux (feat/miniflux): internal RSS UI protected at the edge.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: miniflux
     # DNS admin UI (T5): the blocky route lives in its own namespace.
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
@@ -84,6 +88,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: tiles
+    # ADR-140: Vaultwarden no longer uses the edge ExternalAuth backendRef;
+    # native OIDC uses the in-cluster issuer instead, so this consumer entry was
+    # removed. Re-add it only if a route here attaches an Authelia filter again.
   to:
     - group: ""
       kind: Service

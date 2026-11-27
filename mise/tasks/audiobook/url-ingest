@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#MISE description="Ingest YouTube URLs into Audiobookshelf with source-copy audio by default, metadata and read-back"
+#USAGE arg "<url>..." help="One or more YouTube URLs."
+#USAGE flag "--library <name>" help="ABS library exact name (default: audiobooks)."
+#USAGE flag "--collection <name>" help="Collection inside the library (default: AMA Audiolibros)."
+#USAGE flag "--url <url>" help="ABS base URL override (default: ABS_URL or https://audiobookshelf.athanor.local)."
+#USAGE flag "--apply" help="Perform download, encode, upload, metadata and scan. Default is dry-run."
+#USAGE flag "--json" help="Emit only machine-readable JSON."
+#USAGE flag "--audio-mode <source|encode>" help="source copies YouTube bytes unchanged (default); encode uses opus40."
+#
+# WHAT THIS IS
+# The URL-ingress sibling of `mise run audiobook:ingest`. It reuses the repo's
+# yt-dlp -> opus40 -> ABS upload -> spoken-library metadata harness and verifies
+# the result by exact title/item read-back. It never creates a library, never
+# runs provider match, and never writes P3/P4 vault content.
+#
+# CREDENTIALS (host plane only, env-only, never argv or logs)
+#   ABS_API_KEY  preferred; OpenBao secret/host/agent/abs key abs_api_key
+#   ABS_TOKEN    legacy fallback
+#   ABS_URL      optional base URL override
+#
+# EXIT CODES
+#   0  plan printed / apply verified
+#   1  operational failure (source, encode, upload, metadata or read-back)
+#   2  usage error
+#
+# Normative source: odd/tasks/audiobook-url-ingest.md.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/audiobook-url-ingest.py" "$@"

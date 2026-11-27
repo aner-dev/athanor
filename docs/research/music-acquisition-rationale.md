@@ -9,7 +9,7 @@ Biblioteca polímata FLAC granular (obra por obra), tags como contrato hacia Nav
 
 ## 1. Decisiones
 
-- **D1 — Dos carriles, un solo import.** Torrent (grueso bien semillado: prog/pop/soul + clásica común) + Soulseek (cola larga demand-bound: clásica rara). Todo converge al import de Lidarr. Por qué: ningún carril cubre todo; RuTracker+IA tienen gap real en nicho y Soulseek es su complemento natural, no su reemplazo.
+- **D1 — Dos carriles, un solo import.** Torrent (grueso bien semillado: prog/pop/soul + clásica común) + Soulseek (cola larga demand-bound: clásica rara). Todo converge al import de Lidarr. Por qué: ningún carril cubre todo; las fuentes públicas y de archivo tienen un gap real en nicho y Soulseek es su complemento natural, no su reemplazo.
 - **D2 — Lidarr mueve, no decide metadata clásica.** Prowlarr = plano de configuración (indexers, sin DC). Lidarr = wanted + grab + import + rename. Beets = dueño de work/parentwork/composer/lyrics post-import. Valida el split del skill `arr-music` con evidencia externa.
 - **D3 — Tag-writing policy (recomendación): Lidarr `Never`, Beets escribe después.** Motivo: escribir tags reescribe in place y corrompe la copia en seeding (wiki). Scrub OFF. Gate FLAC (`flac -t` + anti-upscale/fake) entre descarga e import, nunca después.
 - **D4 — soulseek corre sobre el plano VPN existente.** slskd reusa gluetun (`integration.vpn` + port forwarding) — red propia no; puerto de escucha estático con forward real. Sin VPN no hay descargas (ética), aunque los manifests puedan existir idle.

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+#MISE description="Interactively ingest a host audiobook into the ABS library via a throwaway pod"
+#USAGE arg "[path]" help="Optional host audio file or directory. Without it, pick from ~/Downloads and cwd."
+#USAGE flag "--title <text>" help="Book title (prompted interactively when omitted)."
+#USAGE flag "--author <text>" help="Book author (prompted interactively when omitted)."
+#USAGE flag "--source-id <id>" help="Manual provenance id (default: manual:<sha12>)."
+#USAGE flag "--license <text>" help="Rights note stored in the sidecar (default: local-manual)."
+#USAGE flag "--library <name>" help="ABS library exact name (default: audiobooks). Never created here."
+#USAGE flag "--url <url>" help="ABS base URL override (default: ABS_URL or https://audiobookshelf.athanor.local)."
+#USAGE flag "--timeout <seconds>" help="Seconds to wait for ABS item read-back (default: 60)."
+#USAGE flag "--dry-run" help="Print the plan and exit; nothing is written."
+#USAGE flag "--yes" help="Non-interactive automation: requires path, title and author. No prompts."
+#USAGE flag "--json" help="Emit only machine-readable JSON (plan or result)."
+#
+# WHAT THIS IS
+# The ergonomic front door for manual audiobook acquisition. The host path is an
+# INGRESS, not a second library root: bytes cross into qbittorrent-data through a
+# throwaway pod, the existing hardlink importer writes into /data/media/audiobooks,
+# ABS is scanned and the item is verified by exact title before success.
+#
+# DEFAULT UX
+#   mise run audiobook:ingest                      # picker + prompts + confirm
+#   mise run audiobook:ingest ~/Downloads/book.m4b # prompt only missing identity
+#   mise run audiobook:ingest <path> --yes --json   # scripts, zero prompts
+#
+# CREDENTIALS (host plane only, env-only, never argv or logs)
+#   ABS_API_KEY   preferred; read from OpenBao secret/host/agent/abs (key abs_api_key)
+#   ABS_TOKEN     legacy fallback; prefer ABS_API_KEY
+#   ABS_URL       optional base URL override
+#
+# EXIT CODES
+#   0  plan printed / write verified / cancelled by operator
+#   1  operational failure (importer, ABS scan/verify, cluster command); staged pod kept
+#   2  usage error (no source, missing identity with --yes, unsupported extension)
+#
+# Normative source: docs/guides/audiobook-manual-ingest.md.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/audiobook-manual-ingest.py" "$@"

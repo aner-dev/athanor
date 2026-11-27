@@ -1,0 +1,69 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: headscale-haproxy-cnp
+  namespace: headscale-system
+spec:
+  description: >-
+    ADR-137 TLS-front policy: public :443 ingress to the TCP-mode HAProxy,
+    opaque egress to headscale:8080 only. No DNS lane (inherited from
+    ccnp-global-dns-egress) and no per-workload metrics lane.
+  # Gate B: app.kubernetes.io/name is on the Cilium label whitelist and is
+  # pinned on the pods by extraSelectorLabels in helm-release.yaml.
+  # Gate C: workload identity, exact match (Gate A), namespaced CNP.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "haproxy"
+  ingress:
+    # Public edge (ADR-137): the Cloudflare tunnel terminates at the CF edge,
+    # and a pod dialing a ClusterIP can be evaluated as identity `world` on
+    # this datapath (docs/til/2026-11-13-clusterip-evaluated-as-world.md).
+    # L4 only: TLS is terminated HERE, so no Envoy/L7 parser may see the
+    # decrypted TS2021 stream. Separate rule from `ingress` per cilium#19956.
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # LAN path through the external Gateway (fromEntities: ingress is the
+    # Cilium-native peer for remapped Gateway traffic). Kept as a separate
+    # ORed rule; the tunnel route itself is owned outside this slice.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # Tunnel client as its own peer, for the case where its pod identity is
+    # preserved end-to-end. Tier 0 (app name + namespace), Gate A matchLabels,
+    # Gate C short lane. This is the cloudflared pod that currently dials the
+    # tailnet control plane (headscale CNP L5 precedent).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cloudflared"
+            k8s:io.kubernetes.pod.namespace: "portfolio-site"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # :8404 stats is intentionally NOT granted to the observability namespace:
+    # kubelet probes bypass CNP evaluation, no ServiceMonitor/VMAgent scrape
+    # exists for this new port, and ADR-081 keeps reachability in the CCNP
+    # gate. Add a namespace-scoped lane here only when a real scraper lands.
+  egress:
+    # DNS inherited via ccnp-global-dns-egress (ADR-037): no per-workload :53.
+    # Tier 0 peer: app.kubernetes.io/name + namespace, both on the Cilium
+    # whitelist. Port is the headscale container port (CNP sees post-DNAT).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "headscale"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # NOTE (outside this edit surface): the headscale-side CNP also needs an
+    # L4-only ingress lane for app.kubernetes.io/name=haproxy on :8080. Its
+    # current ingress+world :8080 rule carries rules.http, which would apply
+    # an HTTP parser to the decrypted TS2021 stream.

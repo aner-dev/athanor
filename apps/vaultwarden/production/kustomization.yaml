@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Production overlay (docs/conventions/kustomize-overlays.md §3): base stays
+# env-agnostic; instance identity belongs here. The parent owns the internal
+# HTTPRoute, so DOMAIN must match its hostname exactly, including the scheme:
+# Vaultwarden 1.37.5 defaults to http://localhost and breaks origin-bound
+# behaviour (WebAuthn, absolute links) when this is unset.
+resources:
+  - ../base
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      version: v2
+      kind: HelmRelease
+      namespace: vaultwarden
+      name: vaultwarden
+    patch: |-
+      - op: add
+        path: /spec/values/controllers/vaultwarden/containers/vaultwarden/env/-
+        value:
+          name: DOMAIN
+          value: "https://vaultwarden.athanor.local"
+      # Measured 2026-11-22: gateway-to-pod verdicts carry remote ID host with
+      # source 10.42.61.59, the cilium_host interface address on this node.
+      # Vaultwarden otherwise defaults to X-Real-IP and every client shares
+      # the gateway's rate-limit/audit identity. Accept X-Forwarded-For only
+      # from that exact /32 — never 'all' and never the spoofable 'local'.
+      - op: add
+        path: /spec/values/controllers/vaultwarden/containers/vaultwarden/env/-
+        value:
+          name: IP_HEADER
+          value: X-Forwarded-For
+      - op: add
+        path: /spec/values/controllers/vaultwarden/containers/vaultwarden/env/-
+        value:
+          name: IP_HEADER_TRUSTED_PROXIES
+          value: "10.42.61.59/32"

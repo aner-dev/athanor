@@ -60,7 +60,7 @@ Se declara "GPU integrada" solo si **todas** las filas pasan. Los números son o
 | **GameCube/Wii** | RE4 GC, mismo pueblo | 60 fps con 1% low ≥ 50; el stutter de primera visita desaparece en la 2ª corrida |
 | **PS1** | FF7/Xenogears | 60 fps estables con upscale 6x; sin regresión |
 | **PC (Proton)** | RDR2 o GoW 2018 | 1080p medio ≥ 60 fps, o el tier que fije `gpu-16gb-pilot.md` |
-| **PS4** | *(opcional)* Bloodborne | > 720p con fps estables; si no, sigue siendo "un caso", no una plataforma |
+| **PS4** | *(opcional)* un título exclusivo | > 720p con fps estables; si no, sigue siendo "un caso", no una plataforma |
 | **PS5** | *(opcional)* Demon's Souls | Solo con la nota de que el caso jugable vive en forks de un autor; no diseñar biblioteca sobre eso |
 
 Si una fila falla, **no se revierte la compra**: se registra el desvío en §5 y se ajusta el techo documentado. El error a evitar es declarar "PS3 viable" sin haber corrido un título del catálogo medio.

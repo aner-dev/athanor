@@ -1,0 +1,122 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gost
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # S2/S4: gost publishes container images only — no Helm chart — so the
+  # chartless vehicle applies: the shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  values:
+    global:
+      fullnameOverride: gost
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: gost
+
+    controllers:
+      gost:
+        type: deployment
+        replicas: 1
+        # Stateless forward proxy: no volume to deadlock on, so a surge pod
+        # is harmless — but Recreate keeps the single listener set trivially
+        # auditable (one pod, two ports, always).
+        strategy: Recreate
+
+        containers:
+          gost:
+            image:
+              repository: docker.io/gogost/gost
+              tag: 3.3.3
+              digest: sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67
+            # One pod, two listeners: HTTP CONNECT proxy for metadata APIs
+            # (lidarr, beets) + SOCKS5 for the Tor/Forgejo future. Single
+            # auto-detect listener would be nicer, but v2's explicit pair is
+            # the documented stable shape — no clever flags.
+            args:
+              - -L
+              - http://:8888
+              - -L
+              - socks5://:1080
+            # Nano class (docs/conventions/hardware-limits.md): the proxy
+            # forwards sockets and keeps nothing — no cache, no queue, no
+            # resident index. Request = limit ceiling of the class, so it is
+            # the first thing the node evicts under pressure.
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 568
+              runAsGroup: 568
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            # Probes are TCP connects against the real listeners (a proxy has
+            # no HTTP health endpoint of its own): the kernel accepting the
+            # handshake proves the listener is up. Kubelet probes bypass CNP
+            # evaluation, so no probe lane in the CNP.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8888
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 1080
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+
+    service:
+      main:
+        controller: gost
+        type: ClusterIP
+        ports:
+          http:
+            port: 8888
+            protocol: TCP
+          socks5:
+            port: 1080
+            protocol: TCP
+
+    # No persistence: provably stateless (no config file, no cache dir, no
+    # state — listeners + in-memory forwarding only). Omitted on purpose.
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

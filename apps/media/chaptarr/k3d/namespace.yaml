@@ -1,0 +1,15 @@
+# K3D-ONLY fixture. Mirrors the binding-relevant labels of
+# apps/media/base/namespace.yaml (the live family Namespace) so this standalone
+# overlay does not depend on the full live tree. Never wired into live topology.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: media
+  labels:
+    athanor.io/network-zone: "apps"
+    athanor.io/metrics-scrape: "true"
+    trust.athanor.io/root-ca: "true"
+    pod-security.kubernetes.io/enforce: "privileged"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"

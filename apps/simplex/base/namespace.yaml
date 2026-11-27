@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: simplex
+  labels:
+    # Apps zone: no Gateway attachment label on purpose. The relay pair is raw
+    # TCP on a VIP (odd/tasks/smp-relay-pilot.md S5) — any HTTPRoute/Envoy lane
+    # would terminate TLS and break the client-pinned fingerprint.
+    athanor.io/network-zone: "apps"
+    # Scrape capability, and it is a DIFFERENT plane from the pod label. Two
+    # selectors gate the probe, and each reads a different key:
+    #   - ingress side: `ccnp-metrics-target-ingress` selects the NAMESPACE on
+    #     this key (long-lane `io.cilium.k8s.namespace.labels.…/metrics-scrape`),
+    #     so without it the connect dies locally in ~0.1 ms and probe_success
+    #     stays 0 against a healthy relay;
+    #   - egress side: the scraper's policy grants egress to PODS labelled
+    #     `athanor.io/scrape-target: pod` (set in both HelmReleases).
+    # Both are required. Measured 2026-11-26: pod label alone gave 0; the pair
+    # gives 1.
+    athanor.io/metrics-scrape: "true"
+    reloader.stakater.com/auto: "true"
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "odd/tasks/smp-relay-pilot.md T3"

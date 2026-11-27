@@ -37,7 +37,7 @@ re-proposed every session.
 | **G1 — Binding exists** | Does a Prowlarr indexer definition exist for it today? | Look it up in `github.com/Prowlarr/Indexers/definitions/v11/*.yml` or the native C# set under `Prowlarr/src/NzbDrone.Core/Indexers/Definitions/`. No file **and** no history → cannot be added, full stop. Prowlarr expresses removal by deleting the file. |
 | **G2 — Binding is alive** | Was that definition touched in the last ~12 months, and does it work without new infrastructure? | Last-commit date on the definition file. If the site bot-checks (Cloudflare/403), it needs FlareSolverr or a proxy — admissible **only** if the operator accepts that extra moving part. |
 | **G3 — Seed obligation is satisfiable** | Can you keep this membership with the disk you actually have and no seedbox? | Read the tracker's own rules page: minimum ratio, HnR window, minimum seed time, freeleech share, bonus points, whether partial seeding is allowed. A regime you cannot satisfy is a future ban, not a membership. |
-| **G4 — It closes a named coverage-gap** | Name the release or artefact you cannot get today and this provider gets you. | The name must be concrete ("the Kleiber 1975 Beethoven 7th in 24/96"), not a category ("more music"). No name → no admission. |
+| **G4 — It closes a named coverage-gap** | Name the release or artefact you cannot get today and this provider gets you. | The name must be concrete (a specific release or artefact the operator names), not a category ("more music"). No name → no admission. |
 | **G5 — Domains are enumerable** | Can every active domain be written into the CNP as `toFQDNs`? | Count the `links:` in the definition. If a domain set rotates non-enumerably, it needs a documented per-provider exception — never a world lane (`odd/tasks/prowlarr.md` S8). |
 
 G5 is what keeps the security policy honest: each admitted provider adds its
@@ -70,13 +70,13 @@ Providers are admitted **as a set**, not as a leaderboard. Target shapes:
 
 ### Music-first (classical FLAC → Navidrome) — current focus
 
-- **1 classical/lossless anchor.** The realistic public option is RuTracker
-  (semi-private; open registration; stated ratio > 0.3 with a stay-on-torrent
-  rule; dedicated classical section). Private lossless trackers (Redacted,
-  Orpheus, DICMusic, LosslessClub) are interview/invite economies whose rules
-  are member-only — an agent **cannot** verify their thresholds from outside,
-  so it must not present them as "easy": it presents them as "requires an
-  invitation you must already hold".
+- **1 classical/lossless anchor.** The realistic public option is a
+  semi-private lossless tracker with open registration, a stated ratio and
+  stay-on-torrent rule, and a dedicated classical section. Private lossless
+  trackers are interview/invite economies whose rules are member-only — an
+  agent **cannot** verify their thresholds from outside, so it must not present
+  them as "easy": it presents them as "requires an invitation you must already
+  hold".
 - **0–1 public archive.** Internet Archive carries public-domain classical in
   FLAC (78rpm collection: ~220k FLAC items; `unlockedrecordings`: ~23k) and is
   free of ratio obligations entirely.
@@ -111,7 +111,7 @@ enters in five shapes, and only the first two are the tracker's own:
 |---|---|---|---|
 | **Free membership** | The normal case: invite/application/open signup + ratio | 0 | Always preferred |
 | **Donation / VIP** | Immunity from the ratio auto-ban, invites, upload credit | TorrentLeech VIP documented as "immunity to the auto-ban because of low ratio"; TL ratio threshold 0.4 after 6 GB downloaded (tracker wiki) | Only if G3 fails structurally and G4 is strong |
-| **Paid entry** | Immediate access without invite hunting | IPTorrents: "one-time $10 USD contribution" incl. 1 month VIP + 2 invites (tracker signup page) | Rarely — an open-signup period is free |
+| **Paid entry** | Immediate access without invite hunting | A private tracker's one-time contribution tier, including a trial VIP period and invites (tracker signup page) | Rarely — an open-signup period is free |
 | **Seedbox rental** | Upload capacity you don't have at home | ~£12–23/month (user-reported, not a vendor quote — verify before budgeting) | Almost never on a single home node; it outsources your disk problem |
 | **Usenet** (out of scope) | No ratio at all | Indexer subscription + provider block/monthly | Only if a slice adopts Usenet as a protocol |
 

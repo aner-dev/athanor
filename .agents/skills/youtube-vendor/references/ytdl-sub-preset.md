@@ -94,3 +94,23 @@ fija la regla llega con ella, no antes).
 - Registrar `media/youtube/` en `docs/guides/arr-stack-topology.md` + ADR-114
   (hoy lista `{movies,tv,music,comics,manga,games}`, §Layout canónico).
 - Jellyfin L4: al desplegarlo, agregar el scan real al paso 5 de la skill.
+
+## Sidecars para Audiobookshelf
+
+El mismo batch de vendoreo deja, al lado del audio, los sidecars que ABS consume
+en el scan local: `.nfo` con título/autores/series/colecciones, `cover.jpg` (el
+`-thumb.jpg` que produce ytdl-sub se copia con ese nombre canónico porque ABS
+prefiere una portada local), `.info.json` con `source_url`/`videoId` y
+`metadata.json` con el descriptor `title.json` normalizado. `metadata.json` lo
+escribe el paso de vendoreo desde el descriptor declarativo; ytdl-sub entrega
+`.nfo`, `.info.json` y el thumb, pero no genera ese JSON por sí solo.
+
+La identidad P0 no es la ruta: `source_url`/`videoId` se mapean al `identity.p0`
+declarado (`canal:<videoId>`, o ISBN/OLID cuando existen) y esa misma clave viaja
+al frontmatter `identidad` de la nota PKM. Autores, series y colecciones son P1
+y pueden vivir en el sidecar/ABS; la crítica, el diario de escucha y cualquier
+transcripción son P3/P4 y quedan en el vault: nunca se copian a la biblioteca.
+
+Tras el batch, el scan se dispara con `POST /api/libraries/<id>/scan` usando el
+token del host-plane. No hay clicks en la UI: la UI queda reservada al setup
+inicial, igual que en `spoken-library`.

@@ -322,6 +322,30 @@ jobs:
     tier: synthetic
     required: true
     notes: "healthy today"
+  - job: blackbox-ntfy-tls
+    target: probe/ntfy/ntfy-tls-probe
+    kind: probe
+    namespace: ntfy
+    source: apps/observability/ntfy/base/observability/probe-tls.yaml
+    tier: synthetic
+    required: true
+    notes: "the TLS half of the ntfy lane, split out of blackbox-ntfy on 2026-11-26: :8443 is TLS-only, so http_2xx read 400 there forever and poisoned the shared job. module http_2xx_internal_tls against a static https target; blackbox-ntfy keeps the plaintext availability signal (scrape-contract section 7)"
+  - job: blackbox-simplex-smp
+    target: probe/simplex/simplex-smp-probe
+    kind: probe
+    namespace: simplex
+    source: apps/simplex/base/observability/probe-smp.yaml
+    tier: synthetic
+    required: true
+    notes: "tcp_connect against the SMP VIP Service. staticConfig, never role: service: the service-discovery shape hands blackbox http://svc:port/ and tcp_connect scores that 0 in ~70us (measured 2026-11-26). Proven both directions: scale the Deployment to 0 -> probe_success 0 and the down alert fires; restore -> 1 and it resolves."
+  - job: blackbox-simplex-xftp
+    target: probe/simplex/simplex-xftp-probe
+    kind: probe
+    namespace: simplex
+    source: apps/simplex/base/observability/probe-xftp.yaml
+    tier: synthetic
+    required: true
+    notes: "same shape and same proof as blackbox-simplex-smp, for the file relay on 8443"
   - job: blackbox-flux
     target: probe/flux-system/flux-control-plane-probe
     kind: probe
@@ -354,6 +378,22 @@ jobs:
     tier: synthetic
     required: true
     notes: "T3.6: now targets the chart-owned operator Service instead of a lane label no Service carries"
+  - job: blackbox-victorialogs
+    target: probe/victorialogs/victorialogs-probe
+    kind: probe
+    namespace: victorialogs
+    source: apps/observability/victorialogs/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T1 census 2026-11-26: the probe, its Service and its pod were all live while the job had neither an inventory row nor a down rule - the inverse breach of the same contract (a probe that reads 0 is repaired or retired, never left unwatched). http_2xx over role service discovery against the victoria-logs-single Service"
+  - job: blackbox-victoriatraces
+    target: probe/victoriatraces/victoriatraces-probe
+    kind: probe
+    namespace: victoriatraces
+    source: apps/observability/victoriatraces/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T1 census 2026-11-26: same inverse breach as blackbox-victorialogs - live VMProbe, no inventory row, no down rule. http_2xx over role service discovery against the vt-single Service"
   - job: blackbox-probe-standard
     target: probe/victoriametrics/general-http-prober
     kind: probe
@@ -370,6 +410,14 @@ jobs:
     tier: synthetic
     required: true
     notes: "feat/authelia: the retirement condition of the identity-plane TLS bridge, measured - static target on the internal Gateway VIP 192.168.100.241 with Host/SNI auth.athanor.local (module auth_vip_tls_host). Red is the expected state today; the positive rule AuthVipHandoffWorking reads the flip"
+  - job: ente-api
+    target: probe/ente/ente-api-probe
+    kind: probe
+    namespace: ente
+    source: apps/ente/base/observability/probe-api.yaml
+    tier: synthetic
+    required: true
+    notes: "T6 CLIENT path: static target https://ente-api.athanor.local/ping (DNS -> internal Gateway :443 -> ente-api HTTPRoute -> Service ente:8080 -> Museum -> CNPG). /ping is the healthy route; / answers 404 by design. First Gateway-hop probe from a pod: severity is provisional (warning) until the first green measurement, and it needs the blackbox egress lane to the Gateway VIP 192.168.100.241:443"
   - job: blackbox-global-http-2xx
     target: probe/blackbox-exporter/global-internal-http-probe
     kind: probe

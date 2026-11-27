@@ -24,11 +24,11 @@ The missing artifact is a machine-readable statement of **shape** that can be re
 
 | Concern | Content | Home |
 | :--- | :--- | :--- |
-| **K1 shape** | namespace, path, property names, generator, rotation class, target Secret and keys | **git**: `secrets/contract.yaml`, one file |
+| **K1 shape** | namespace, path, property names, generator, rotation class, target Secret and keys | **git**: `contracts/contract.yaml`, one file |
 | **K2 material** | the values | **OpenBao only** |
 | **K3 projection** | `ExternalSecret` manifests | git, derived from K1 |
 
-`secrets/contract.yaml` is the normative shape. `docs/conventions/external-secrets-contract.md` defines its schema and the rules below. Converge (`mise run bao:converge`) and audit (`mise run bao:audit`) read the contract; neither owns a private copy of the shape.
+`contracts/contract.yaml` is the normative shape. `docs/conventions/external-secrets-contract.md` defines its schema and the rules below. Converge (`mise run bao:converge`) and audit (`mise run bao:audit`) read the contract; neither owns a private copy of the shape.
 
 ### 2. Naming
 

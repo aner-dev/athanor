@@ -71,6 +71,9 @@ spec:
                 add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
                 drop: ["ALL"]
             resources:
+              # Nano tier per docs/conventions/hardware-limits.md: ephemeral
+              # init task (mkdir/chown); 10m = 0.125% of the workload CPU
+              # budget, 32Mi = 0.11% of the 28Gi RAM budget.
               requests:
                 cpu: 10m
                 memory: 32Mi
@@ -178,8 +181,13 @@ spec:
               # Middle tier, same as Lidarr: idle manager + a first library
               # scan over xfs. Tune from VictoriaMetrics after the VPN month,
               # when imports actually run (container_cpu_usage_seconds / RSS).
+              # Memory keeps the Mediano tier (512Mi <2% of the RAM budget).
+              # CPU request re-sized from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md): the 200m "Pequeno CPU"
+              # first pass was ~11x the p95 of the busiest replica in the window.
+              # requests-only: scheduling changes, the 2000m ceiling does not.
               requests:
-                cpu: 200m
+                cpu: 100m # p95 17.6m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
                 memory: 512Mi
               limits:
                 cpu: 2000m

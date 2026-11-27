@@ -71,7 +71,20 @@ jobs:
           # (not a deepen loop: back-to-back fetches race the shallow file
           # on a fast-moving main) — depth 400 covers days of trunk movement.
           git fetch --no-tags --depth=400 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-          git merge-base "origin/${BASE_REF}" HEAD >/dev/null
+          # The checkout is depth-1 with no parents: merge-base also needs
+          # the HEAD side deepened. Same depth, same route, explicit fail
+          # message (silent set -e deaths cost a full CI cycle to diagnose).
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          if [ -n "$PR_NUMBER" ]; then
+            git fetch --no-tags --depth=400 origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head" || {
+              echo "::error::ocr semaforo: could not deepen PR head (offline? auth stripped?)" >&2
+              exit 1
+            }
+          fi
+          git merge-base "origin/${BASE_REF}" HEAD >/dev/null || {
+            echo "::error::ocr semaforo: no merge base after deep fetch (base=$BASE_REF). Investigate, do not silently skip." >&2
+            exit 1
+          }
           ./scripts/classify-ocr-review.sh --base "origin/$BASE_REF" --head HEAD > /tmp/semaforo.env
           cat /tmp/semaforo.env
           CLASS="$(grep '^class=' /tmp/semaforo.env | cut -d= -f2)"

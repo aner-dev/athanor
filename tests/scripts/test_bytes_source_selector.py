@@ -6,11 +6,13 @@ byte of copyrighted media, tracker name, magnet URI or domain is involved.
 Runner: `python3 -m unittest discover -s tests/scripts -v`
 """
 
+import importlib.util
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -45,6 +47,16 @@ FORBIDDEN_OUTPUT = (
     ".local",
     ".com",
 )
+
+
+def load_selector_api():
+    """Load the script as a library without changing sys.path."""
+    spec = importlib.util.spec_from_file_location("bytes_source_selector_api", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses resolves postponed annotations through sys.modules.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def policy_fixture(*, enabled=ENABLED_BY_DEFAULT, version=1, include_magnet=True) -> dict:
@@ -282,6 +294,121 @@ class OutputContractTests(SelectorFixture):
         )
         self.assertEqual(before_default, after_default)
         self.assertEqual(["policy.json"], sorted(p.name for p in self.tmp.iterdir()))
+
+
+class CandidateApiTests(SelectorFixture):
+    """The selector must also hand a structured candidate to a writer."""
+
+    DAT_ID = "redump-ps1-2026-02-14"
+
+    def setUp(self):
+        super().setUp()
+        self.api = load_selector_api()
+
+    def build(self, source_class="own_media", **kwargs):
+        options = {"dat_id": self.DAT_ID}
+        options.update(kwargs)
+        return self.api.build_candidate(
+            self.api.load_policy(self.policy),
+            "Resident Evil 1",
+            source_class,
+            **options,
+        )
+
+    def test_build_candidate_returns_a_structured_object(self):
+        candidate = self.build()
+
+        self.assertIsInstance(candidate, self.api.SourceCandidate)
+        self.assertEqual("Resident Evil 1", candidate.title)
+        self.assertEqual("PS1", candidate.platform)
+        self.assertEqual("own_media", candidate.source_class)
+        self.assertEqual(self.DAT_ID, candidate.dat_id)
+        self.assertEqual("sdrl_dats.verify_file", candidate.verifier_ref)
+        self.assertEqual("manifest.jsonl", candidate.manifest_ref)
+
+    def test_candidate_identity_is_dat_identity_not_index_category(self):
+        candidate = self.build()
+        fields = asdict(candidate)
+
+        self.assertEqual(
+            {
+                "title",
+                "platform",
+                "source_class",
+                "dat_id",
+                "verifier_ref",
+                "manifest_ref",
+            },
+            set(fields),
+        )
+        self.assertEqual(self.DAT_ID, fields["dat_id"])
+        self.assertNotIn("category", fields)
+        self.assertFalse(hasattr(candidate, "category"))
+        with self.assertRaises(TypeError):
+            self.api.build_candidate(
+                self.api.load_policy(self.policy),
+                "Resident Evil 1",
+                "own_media",
+                category="Console/PS3",
+                dat_id=self.DAT_ID,
+            )
+        with self.assertRaises(TypeError):
+            self.api.build_candidate(
+                self.api.load_policy(self.policy),
+                "Resident Evil 1",
+                "own_media",
+            )
+
+    def test_candidate_rejects_empty_identity_and_refs(self):
+        for kwargs in (
+            {"dat_id": ""},
+            {"verifier_ref": ""},
+            {"manifest_ref": ""},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(self.api.CandidateError):
+                    self.build(**kwargs)
+
+    def test_disabled_class_cannot_produce_a_candidate(self):
+        with self.assertRaises(self.api.DisabledClass):
+            self.build("torrent")
+
+    def test_unknown_title_or_class_cannot_produce_a_candidate(self):
+        policy = self.api.load_policy(self.policy)
+        with self.assertRaises(self.api.SelectionError):
+            self.api.build_candidate(policy, "Resident Evil 4", "own_media", dat_id=self.DAT_ID)
+        with self.assertRaises(self.api.SelectionError):
+            self.api.build_candidate(policy, "Resident Evil 1", "made-up", dat_id=self.DAT_ID)
+
+    def test_candidate_build_is_pure_and_names_no_source_or_download_details(self):
+        before_policy = self.policy.read_bytes()
+        before_files = sorted(path.name for path in self.tmp.iterdir())
+
+        candidate = self.build()
+        payload = json.dumps(asdict(candidate))
+
+        self.assert_forbidden_absent(payload)
+        self.assertFalse(hasattr(candidate, "endpoint"))
+        self.assertFalse(hasattr(candidate, "url"))
+        self.assertEqual(before_policy, self.policy.read_bytes())
+        self.assertEqual(before_files, sorted(path.name for path in self.tmp.iterdir()))
+
+    def test_cli_output_contract_survives_the_candidate_api(self):
+        before_json = self.run_cli("--title", "Resident Evil 1", "--policy", self.policy).stdout
+        candidate = self.build()
+        after_json = self.run_cli("--title", "Resident Evil 1", "--policy", self.policy).stdout
+        text = self.run_cli(
+            "--title", "Resident Evil 1", "--policy", self.policy, "--format", "text"
+        ).stdout
+
+        self.assertEqual(before_json, after_json)
+        report = json.loads(after_json)
+        self.assertEqual(candidate.title, report["title"])
+        self.assertEqual(candidate.platform, report["platform"])
+        self.assertIsNone(report["selected_class"])
+        self.assertIn("Title: Resident Evil 1", text)
+        self.assertIn("Selected class: none", text)
+        self.assert_forbidden_absent(after_json + text)
 
 
 if __name__ == "__main__":

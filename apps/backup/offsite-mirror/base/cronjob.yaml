@@ -174,6 +174,7 @@ spec:
                   exec /etc/cloud-transport/cloud-transport.sh copy \
                     rustfs:athanor-backups \
                     "athanor_b2:athanor-offsite-backups/${prefix}/"
+                    "--immutable=false"  # the source is a live Kopia repo: --immutable reads source changes as violations and aborts the copy
               env:
                 # rclone must resolve from the seeded copy, and bash from the
                 # image's own /usr/local/bin.
@@ -301,7 +302,7 @@ spec:
                   memory: 256Mi
                 limits:
                   cpu: 500m
-                  memory: 512Mi
+                  memory: 1Gi
               volumeMounts:
                 # No source mount: the source is the RustFS S3 API, reached over
                 # the network with the `rustfs` remote. Nothing on this pod's

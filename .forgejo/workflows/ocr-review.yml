@@ -120,14 +120,17 @@ jobs:
         # p95 <= +10min; only then may continue-on-error be reconsidered.
         continue-on-error: true
         env:
-          # Backend (T1c/T1d): secrets OCR_BOT_TOKEN + Go key land as action
-          # secrets set by the operator; image label + digest in the runner.
-          # Model default confirmed by bake-off (T2); single model only.
+          # Backend: OCR_BOT_TOKEN + OCR_GATEWAY_KEY are repo action secrets
+          # (operator-owned, human-set). Single model until the bake-off
+          # names a winner; Go endpoint is OpenAI-protocol.
+          FORGEJO_API_URL: https://forgejo.athanor.local/api/v1
+          FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
+          OCR_BOT_LOGIN: ocr-bot
           OCR_LLM_MODEL: glm-5.3-flash
+          OCR_LLM_URL: https://opencode.ai/inference/go/openai/v1
+          OCR_LLM_TOKEN: ${{ secrets.OCR_GATEWAY_KEY }}
+          OCR_LLM_PROTOCOL: openai
+          OCR_USE_ANTHROPIC: "false"
           OCR_CONCURRENCY: 1
           OCR_EXTRA_ARGS: --effort ${{ steps.semaforo.outputs.effort }}
-        run: |
-          set -euo pipefail
-          echo "::notice::ocr review class=${{ steps.semaforo.outputs.class }} effort=${{ steps.semaforo.outputs.effort }} (backend: T1c/T1d)"
-          # Live invocation once backend lands:
-          # ocr-forgejo-review --from "origin/${{ github.base_ref }}" --to "${{ github.sha }}"
+        run: ocr-forgejo-review

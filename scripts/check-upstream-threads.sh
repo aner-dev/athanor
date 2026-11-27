@@ -46,10 +46,11 @@
 #   from a worktree, never in-cluster (a CronJob would couple the alert to the
 #   thing being watched, and these sources are external anyway). The push goes
 #   to EXTERNAL ntfy topics (pattern `homelab-upstream-<source>`), so the alert
-#   path never crosses the Gateway or the cluster it is adjacent to. The topic
-#   strings are capabilities: they live in the installed cron environment
-#   (`NTFY_URL` / `NTFY_URL_FORGEJO`), never in this repo, never in the state
-#   file, never in a log line.
+#   path never crosses the Gateway or the cluster it is adjacent to. On that
+#   relay plane (no auth, non-sensitive payloads) the topic name is a rotatable
+#   identifier, not a capability: the standard's owner ruling lets an agent mint
+#   it, and it lives in a 0600 runtime env file on this host. Either way the
+#   values never enter this repo, the state file, or a log line.
 #
 # Usage:
 #   ./scripts/check-upstream-threads.sh          # verbose human report
@@ -63,10 +64,15 @@
 # Automation (weekly workstation cron, Monday 11:00 house slot; versioned
 # template in scripts/cron/upstream-threads.cron — install that file to
 # /etc/cron.d/upstream-threads, never paste the line):
-#   0 11 * * 1 aner NTFY_URL=https://ntfy.sh/<homelab-upstream-github topic> NTFY_URL_FORGEJO=https://ntfy.sh/<homelab-upstream-forgejo topic> /home/aner/workspaces/homelab/scripts/check-upstream-threads.sh --cron >> /home/aner/.local/state/upstream-threads.log 2>&1
+#   0 11 * * 1 aner sh -c 'set -a; f="${XDG_STATE_HOME:-$HOME/.local/state}/upstream-threads.env"; if [ -r "$f" ]; then . "$f"; else echo "ERROR: endpoints file not readable: $f" >&2; fi; exec /home/aner/workspaces/homelab/scripts/check-upstream-threads.sh --cron' >> /home/aner/.local/state/upstream-threads.log 2>&1
+#   The entry carries the PATH of ${XDG_STATE_HOME:-~/.local/state}/
+#   upstream-threads.env (0600), never the URLs; `set -a` is what exports the
+#   sourced values to this process. Mint shape and the status-code-only
+#   verification are in the template's header.
 #   Both topic URLs are REQUIRED in --cron mode when the watch list has rows
 #   for that source (the script exits 2 without them): a scheduled run with
-#   nowhere to push is the exact failure watchers exist to prevent.
+#   nowhere to push is the exact failure watchers exist to prevent, and the
+#   guards below are the fail-loud mechanism when the env file is absent.
 #   This watcher SUPERSEDES a standalone gh-notify-push cron entry — do not run
 #   both (they share the gh-notify dedupe state, so whichever runs first
 #   consumes the notification and the other topic stays silent).

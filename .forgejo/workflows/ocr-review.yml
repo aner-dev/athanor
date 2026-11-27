@@ -41,13 +41,19 @@ jobs:
       - name: Checkout head for classification
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
         with:
-          persist-credentials: false
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
 
       - name: Checkout head (retry on infra flake)
         if: failure()
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
         with:
-          persist-credentials: false
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
 
       - name: Classify diff (semaforo)
         id: semaforo
@@ -55,10 +61,14 @@ jobs:
           # SSOT: docs/conventions/ocr-review-activation.md.
           # In-step classifier (git diff + case on prefixes) on purpose:
           # on.pull_request.paths is buggy/unverified on this Forgejo.
+          # Shallow single-ref checkouts lack origin/<base>, so fetch it
+          # first (depth-50 covers the diff; same Forgejo route checkout
+          # already uses, no new egress).
           set -euo pipefail
-          BASE="origin/${{ github.base_ref }}"
-          if [ -z "${{ github.base_ref }}" ]; then BASE="origin/main"; fi
-          ./scripts/classify-ocr-review.sh --base "$BASE" --head HEAD > /tmp/semaforo.env
+          BASE_REF="${{ github.base_ref }}"
+          if [ -z "$BASE_REF" ]; then BASE_REF="main"; fi
+          git fetch --no-tags --depth=50 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          ./scripts/classify-ocr-review.sh --base "origin/$BASE_REF" --head HEAD > /tmp/semaforo.env
           cat /tmp/semaforo.env
           CLASS="$(grep '^class=' /tmp/semaforo.env | cut -d= -f2)"
           EFFORT="$(grep '^effort=' /tmp/semaforo.env | cut -d= -f2)"

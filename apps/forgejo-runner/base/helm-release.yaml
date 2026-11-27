@@ -248,7 +248,15 @@ spec:
               # attempts. ClusterIP is stable for the Service lifetime; if the
               # blocky Service is ever recreated with a new ClusterIP, re-pin
               # here (same coupling class as the runner image digests below).
-              options: "--dns=10.43.174.174"
+              # Log driver (measured 2026-11-27, runner outage runs 1700-1704):
+              # host conmon 2.2.1 is built WITHOUT journald support, so the
+              # podman default (journald) fails every job-container start with
+              # `conmon failed: exit status 1`. Pin k8s-file (podman logs keep
+              # working, files under the user runroot). Revisit only if conmon
+              # gains journald or the daemon default changes (suspected: podman
+              # 6.2.1 flipped the default vs 6.2.0, which is why Nov-26 CI was
+              # green with the same conmon binary).
+              options: "--dns=10.43.174.174 --log-driver=k8s-file"
 
 
             cache:

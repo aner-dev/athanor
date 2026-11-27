@@ -15,9 +15,8 @@ name: OCR review (SIGNAL pilot)
 
 on:
   pull_request:
-    types: [opened, reopened]
-  issue_comment:
-    types: [created]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
 
 concurrency:
   # Same idiom as pr-gate (2026-11-27: the github.issue.number variant
@@ -94,14 +93,6 @@ jobs:
             *,review:deep,*) CLASS="red"; EFFORT="high" ;;
             *,review:skip,*) CLASS="green" ;;
           esac
-          # /ocr full forces deep; plain /ocr forces light on any PR.
-          if [ "${{ github.event_name }}" = "issue_comment" ]; then
-            BODY="${{ github.event.comment.body }}"
-            case "$BODY" in
-              "/ocr full"*) CLASS="red"; EFFORT="high" ;;
-              "/ocr"*) if [ "$CLASS" = "green" ]; then CLASS="yellow"; EFFORT="low"; fi ;;
-            esac
-          fi
           echo "class=$CLASS" >> "$FORGEJO_OUTPUT"
           echo "effort=$EFFORT" >> "$FORGEJO_OUTPUT"
           echo "semaforo: class=$CLASS effort=$EFFORT labels=[$LABELS]"

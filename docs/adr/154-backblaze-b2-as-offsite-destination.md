@@ -105,6 +105,13 @@ lifecycle rule or a console action" as the sanctioned human deletion path — he
 prunes expired dated prefixes with the pruner key (d3), which is T11's human-operation half
 without the rule nobody reviews.
 
+> **Correction 2026-11-27 (crypt flip): one scoped exception to the `--b2-hard-delete`
+> ban.** The pre-flip plaintext prefixes must be destroyed, not hidden — a hide leaves
+> readable plaintext billed in the bucket. The purge uses the human-held pruner key with
+> `rclone purge --b2-hard-delete`, human-executed, once, with `shape` green (zero plaintext
+> prefixes) as its exit criterion. The ban stands for the transport itself; this is the
+> single migration exception, not a second deletion path.
+
 **d5 — Retention is N=7 dated prefixes.**
 
 The destination peak is `S × (N + 1)` for a source of size `S` — 65.3 GB at today's 7.6 GiB

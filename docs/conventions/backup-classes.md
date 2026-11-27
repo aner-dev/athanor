@@ -23,7 +23,7 @@ mechanism, and a new class is an amendment to this page — never an ad-hoc labe
 | `C1`–`C7` | this page | the class a dataset belongs to |
 | `B1`–`B12` | this page §3 | the rules about classes and offsite legs |
 | `R1`–`R10` | `backup-lanes.md` §2 | the rules about a lane (declaration, one byte one lane, restore proof) |
-| `T1`–`T12` | `docs/conventions/cloud-storage-transport.md` §2 | rules about `rclone` as transport, including the dated-prefix layout (T5) and the `S × (N + 1)` byte formula this page's §6 uses. `rclone` is never a backup plane (ADR-082) |
+| `T1`–`T14` | `docs/conventions/cloud-storage-transport.md` §2 | rules about `rclone` as transport, including the dated-prefix layout (T5), the `S × (N + 1)` byte formula this page's §6 uses, and the crypt layer that makes the destination ciphertext-only (T13/T14, §9). `rclone` is never a backup plane (ADR-082) |
 
 ## 2. The closed class list
 
@@ -60,7 +60,7 @@ Conflating them is how a copy gets counted twice or not at all:
 | --- | --- | --- |
 | **Mechanism** — what produces the artefact | the class (§2) | the workload's R1 verdict |
 | **Destination** — which bucket receives it | ADR-047's four-bucket taxonomy | the lane manifest (`s3://athanor-backups/<app>/`, …) |
-| **Transport** — how a bucket's *output* leaves the cluster | `docs/conventions/cloud-storage-transport.md` (T1–T12) | the remote name and its scoped credential |
+| **Transport** — how a bucket's *output* leaves the cluster | `docs/conventions/cloud-storage-transport.md` (T1–T14) | the remote name and its scoped credential |
 
 A bucket is a shared destination: C1, C4 and C5 all write into `athanor-backups`. The
 offsite leg **replicates a plane's output**; it is not a second lane over the same byte and

@@ -1,6 +1,6 @@
 # Cloud provider × protocol matrix: what a "verified" copy actually costs
 
-**Status:** reference (research) — evidence, not a rule. The binding rules are T1–T12 in
+**Status:** reference (research) — evidence, not a rule. The binding rules are T1–T14 in
 `docs/conventions/cloud-storage-transport.md`; this page only says what each remote can and
 cannot deliver to them.
 
@@ -53,7 +53,7 @@ mature backend; `Tier2` = runnable, but the rung-1 signal is missing, flaky or u
 | **`mega`** | MEGA API | **Tier2** | **none — no hashes and no modtimes** | **no** | no capability scoping — the account password *is* the credential | **rung 1 is size-only**; MEGA also documents **login blocking under heavy use**, so a scheduled read-back risks auth throttling (§3.5) |
 | **`internxt`** | Internxt API | **Tier2** | **none** | **no** (`ModTimeNotSupported`) | no capability scoping | **rung 1 is size-only**; and rclone access is gated behind the paid Ultimate plan (help-centre article, 2026-01), so the "free tier" reading is stale at best (§3.6) |
 | **`protondrive`** | Proton Drive API | **Tier4** | *unverified* — experimental backend | *unverified* | no capability scoping — **account password** auth | fails T3 twice over: nothing can be scoped, and a full account password is what would sit in the cluster |
-| **`crypt`** (a layer over any of the above) | rclone crypt | — | hashes are **not stored for crypt** (<https://rclone.org/crypt/>), so a crypt-level `check` does **not** compare plaintext | inherited | inherited | **one rung, not two**: the verb that compares plaintext hashes is `cryptcheck`, which `scripts/cloud-transport.sh` refuses (`:65`, refused set at `cloud-storage-transport.md` `:91`) — a crypt leg lives on rung 2 alone (§3.7) |
+| **`crypt`** (a layer over any of the above) | rclone crypt | — | hashes are **not stored for crypt** (<https://rclone.org/crypt/>), so a crypt-level `check` does **not** compare plaintext — it compares sizes | inherited | inherited | **one rung that reads bytes**: the verb that compares plaintext hashes is `cryptcheck`, which `scripts/cloud-transport.sh` refuses (`:65`, refused set at `cloud-storage-transport.md` `:91`). Implemented as T13/T14 (`scripts/offsite-crypt.sh`): rung 1 is size-only and self-labelled, rung 2 is the only content proof (§3.7) |
 
 ## 3. What each row changes, in prose
 
@@ -140,9 +140,18 @@ not the same claim as "the plaintext survived". The verb that compares plaintext
 small surface `cloud-storage-transport.md` `:91` lists.
 
 The consequence is structural, not a preference: **a crypt leg has only rung 2**
-(`check --one-way --download`), which re-reads remote bytes. There is no cheap weekly rung to
-schedule, so the quarterly read-back is the *only* verification that leg ever gets — budget it
-accordingly and do not report a crypt `check` as if it were T7 rung 1.
+(`check --one-way --download`), which re-reads remote bytes. There is no cheap hash rung to
+schedule, so do not report a crypt `check` as if it were T7 rung 1.
+
+**Now implemented, and the terminology is fixed by the rules.** The cluster's offsite bucket runs
+exactly this layer (`scripts/offsite-crypt.sh`, T13/T14 in `cloud-storage-transport.md` §9), and the
+measured reading is narrower than "hashes of the encrypted stream": rclone stores **no hash of the
+plaintext** for a crypt remote, so a `check --one-way` through it compares **sizes only** — a
+presence signal, which §9.2 calls *rung 1, ciphertext only* and never "verified". Content proof is
+rung 2, byte-capped before it reads, weekly on the latest prefix and quarterly as a single-object
+decrypt drill on a fresh device rather than a full-history comparison: `check` pairs two snapshots,
+and the destination holds snapshots while the source holds one moving state, so an old prefix
+compared with today's source turns every legitimate change into a false red.
 
 ## 4. Findings (ids local to this page)
 

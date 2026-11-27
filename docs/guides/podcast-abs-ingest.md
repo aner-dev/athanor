@@ -42,7 +42,9 @@ these podcast-specific rules:
 
 The committed `podcast-shawn-ryan-trial` spec is a clearly marked trial: its
 audio path is a placeholder and it is intended for `--check`/`--dry-run`, not
-for a live apply.
+for a live apply. Trial audio lives on the operator's host (`~/.cache/...`
+expands to the invoking user's home); the lane fails closed with a clear
+error when the file is absent.
 
 ## ABS 2.38 finding and podcast fallback
 

@@ -164,7 +164,9 @@ def load_spec(spec_dir: Path, slug: str, schema_path: Path) -> dict:
 def _audio_path(value, repo_root: Path) -> Path:
     if not isinstance(value, str) or not value.strip():
         raise IngestError("paths entries must be non-empty strings")
-    raw = Path(value)
+    # Tilde expands to the invoking user's home so trial specs can point
+    # at host-local audio without hard-coding one machine's username.
+    raw = Path(value).expanduser()
     if ".." in raw.parts:
         raise IngestError("paths must not contain '..' segments")
     if raw.is_absolute():
@@ -226,8 +228,11 @@ def podcast_genres(spec: dict, contract: dict) -> list[str]:
 
 def desired_media(spec: dict, contract: dict) -> dict:
     metadata = spec["metadata"]
+    skipped = REFERENCE.review_fields(metadata)
     result = {}
     for field in MEDIA_FIELDS:
+        if field in skipped:
+            continue
         value = metadata.get(field)
         if field == "genres":
             value = podcast_genres(spec, contract)
@@ -346,7 +351,7 @@ def readback(client, library_id: str, item_id: str, language: str) -> tuple[int,
     files = detail.get("libraryFiles") or ((detail.get("media") or {}).get("audioFiles") or [])
     if not files:
         raise IngestError("readback failed: no libraryFiles for the uploaded item")
-    return len(matches), len(files), metadata["language"]
+    return len(matches), len(files), metadata.get("language")
 
 
 def apply_spec(spec: dict, contract: dict, client) -> None:
@@ -381,7 +386,11 @@ def apply_spec(spec: dict, contract: dict, client) -> None:
     print(f"apply: metadata={len(delta)}", flush=True)
     print(f"apply: genres={len(desired['genres'])}", flush=True)
 
-    items, files, language = readback(client, library_id, item_id, contract["language"])
+    # Verify what was written: review-marked fields are deliberately absent
+    # from the payload, so the readback expectation is the filtered
+    # desired metadata, not the declared contract language.
+    items, files, language = readback(client, library_id, item_id,
+                                     desired.get("language"))
     print(f"apply: readback items={items} files={files} language={language}", flush=True)
 
 

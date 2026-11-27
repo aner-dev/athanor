@@ -397,6 +397,14 @@ class PodcastIngestContractTests(unittest.TestCase):
         self.assert_rejected(spec, message="schema violation: $.provenance[0].retrieved_at: required")
 
     # 5. single podcasts library, never a per-language library.
+    def test_audio_path_expands_tilde_to_the_invoking_home(self):
+        module = load_module()
+        resolved = module._audio_path(
+            "~/.cache/podcast-knowledge-ingest/en-shawn.webm", Path("/repo"))
+        self.assertEqual(
+            resolved,
+            Path.home() / ".cache" / "podcast-knowledge-ingest" / "en-shawn.webm")
+
     def test_non_podcast_library_is_a_usage_error_without_a_client(self):
         self.write_spec()
         code, out, err, factory = self.invoke(
@@ -552,6 +560,22 @@ class PodcastIngestContractTests(unittest.TestCase):
         self.assertEqual(len(patches), 1)
         self.assertEqual(patches[0][2]["metadata"]["genres"],
                          ["interview", f"show:{SHOW}", "philosophy", "language:en"])
+
+    def test_apply_omits_review_marked_fields_from_metadata_patch(self):
+        spec = dict(self.spec)
+        spec["metadata"] = dict(
+            self.spec["metadata"], language="und",
+            _review_required={"language": True})
+        spec["collections"] = [f"show:{SHOW}", "language:und"]
+        self.write_spec(spec)
+        code, out, err, factory = self.invoke(self.argv("--apply"))
+        self.assertEqual((code, err), (0, ""), err)
+        patches = [call for call in factory.client.calls if call[0] == "PATCH"]
+        self.assertEqual(len(patches), 1)
+        self.assertNotIn("language", patches[0][2]["metadata"])
+        self.assertEqual(patches[0][2]["metadata"]["genres"],
+                         [f"show:{SHOW}", "language:und"])
+        self.assertIn("apply: metadata=7\n", out)
 
     def test_apply_with_materialized_genres_makes_no_redundant_patch(self):
         self.write_spec()

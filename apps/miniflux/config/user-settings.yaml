@@ -1,0 +1,13 @@
+# Declarative Miniflux per-user settings. The UI is a consumer, not the SSOT.
+# Theme is a per-user API setting (PUT /v1/users/{userID}); Miniflux 2.3.5 has
+# no global default-theme environment variable.
+version: 1
+base_url: https://miniflux.athanor.local
+canonical_user: authelia
+stylesheet_path: apps/miniflux/assets/sky-blue.css
+custom_js_path: apps/miniflux/assets/lightweight-highlighter.js
+users:
+  - username: authelia
+    theme: dark_serif
+  - username: admin
+    theme: dark_serif

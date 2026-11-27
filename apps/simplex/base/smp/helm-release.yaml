@@ -1,0 +1,242 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: simplex-smp
+  namespace: simplex
+spec:
+  targetNamespace: simplex
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    global:
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic name
+      # the CNP endpointSelector and the Service selector read.
+      nameOverride: smp
+      fullnameOverride: smp
+    defaultPodOptions:
+      priorityClassName: app-ephemeral
+      # Scrape opt-in at the POD level: `ccnp-metrics-target-ingress` selects the
+      # NAMESPACE on `athanor.io/metrics-scrape: "true"` and the scraper's egress
+      # matches this POD key on `athanor.io/scrape-target`. Both halves are
+      # required - with either one missing the probe is dropped or denied and
+      # probe_success stays 0 against a perfectly healthy relay (measured
+      # 2026-11-26, four layers deep). The earlier claim here that the
+      # namespace-level key was dead was wrong: it is the ingress half.
+      labels:
+        athanor.io/scrape-target: "pod"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      smp:
+        type: deployment
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          # No reloader: the queue password is baked into the ini at init, so a
+          # Secret change must NOT restart the pod (manual rotation class).
+          athanor.io/rotation-class: "manual"
+        initContainers:
+          # init-once, ATOMIC. `smp-server init` mints the offline CA, the server
+          # certificate and /etc/opt/simplex/smp-server.ini. Clients pin the CA
+          # fingerprint, so a second init CHANGES it and strands every client
+          # (S7). Three properties this script must hold, each one a defect the
+          # independent verifier found in the first draft:
+          #   - completeness, not presence: an ini without certs is a half-run,
+          #     not an initialised server. It is wiped (no client can have been
+          #     issued anything yet) and re-initialised, instead of wedging the
+          #     volume forever.
+          #   - an empty password is refused before init runs: kubelet fails
+          #     closed on a missing Secret, but an EMPTY value passes `set -u`.
+          #   - the port rewrite is asserted: a silent no-op sed would leave
+          #     `port = 5223,443` and a non-root pod cannot bind 443.
+          # --disable-web is mandatory: without it `start` builds a static site
+          # and dies with "no HTTPS credentials" (measured, exit 1).
+          #
+          # No resources block on purpose: pod requests are
+          # sum(app containers) + max(init containers), so a 25m init request
+          # would silently double the measured 25m/daemon footprint.
+          init-once:
+            image:
+              repository: docker.io/simplexchat/smp-server
+              tag: v7.1.0
+              digest: sha256:d84f2cca92fc0ce68028cd9a9f67c3176d06e35f7c3a2a3f2911be9428f82434
+            command:
+              - /bin/sh
+              - -c
+            args:
+              - |
+                set -eu
+                E=/etc/opt/simplex
+                if [ -s "$E/smp-server.ini" ] && [ -s "$E/ca.crt" ] && [ -s "$E/server.crt" ] && [ -s "$E/server.key" ]; then
+                  echo "init-once: complete state present, skipping init"
+                  exit 0
+                fi
+                if [ -e "$E/smp-server.ini" ] || [ -e "$E/ca.crt" ] || [ -e "$E/server.crt" ]; then
+                  echo "init-once: PARTIAL state (no client was ever issued an identity) - wiping and re-initialising" >&2
+                  find "$E" -mindepth 1 -delete 2>/dev/null || true
+                  find /var/opt/simplex -mindepth 1 -delete 2>/dev/null || true
+                fi
+                if [ -z "${SMP_QUEUE_PASSWORD:-}" ]; then
+                  echo "init-once: SMP_QUEUE_PASSWORD is empty or unset - refusing to create an open relay" >&2
+                  exit 1
+                fi
+                smp-server init --ip 192.168.100.246 --password "$SMP_QUEUE_PASSWORD" --disable-web -y
+                sed -i 's/^port = 5223,443$/port = 5223/' "$E/smp-server.ini"
+                grep -qx 'port = 5223' "$E/smp-server.ini" || {
+                  echo "init-once: port rewrite did not apply - the generated ini changed shape upstream" >&2
+                  exit 1
+                }
+                for f in smp-server.ini ca.crt ca.key server.crt server.key fingerprint; do
+                  [ -s "$E/$f" ] || { echo "init-once: missing $f after init" >&2; exit 1; }
+                done
+                echo "init-once: initialised"
+            env:
+              # Named contract (T4): the queue-creation password. It lands
+              # inside the generated ini on the PVC — expected, the PVC is
+              # treated as sensitive.
+              - name: SMP_QUEUE_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: simplex-secrets
+                    key: queue_password
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+        containers:
+          smp:
+            image:
+              repository: docker.io/simplexchat/smp-server
+              tag: v7.1.0
+              digest: sha256:d84f2cca92fc0ce68028cd9a9f67c3176d06e35f7c3a2a3f2911be9428f82434
+            # The image ENTRYPOINT is a wrapper that requires $ADDR and derives
+            # the 443 listener; bypass it and run the daemon directly.
+            command:
+              - /usr/local/bin/smp-server
+            args:
+              - start
+            # `start` reads the queue password from the ini, not from the
+            # environment: no password env is provided here on purpose, so a
+            # rotation cannot look like it took effect.
+            #
+            # Colour control was tried here and MEASURED INEFFECTIVE
+            # (2026-11-26): with NO_COLOR=1 + TERM=dumb on the pod, a container
+            # born after the change still wrote `\u001b[0;0m\u001b[1;32m` as the
+            # first bytes of its log line. The daemon ignores both conventions,
+            # so the env was removed rather than left in place looking load-
+            # bearing. The strip now lives once, in the OTel collector's
+            # transform processor, for every workload.
+            ports:
+              - name: smp
+                containerPort: 5223
+                protocol: TCP
+            probes:
+              # tcpSocket, not httpGet: the daemon speaks no HTTP (the web
+              # frontend is disabled). Measured: uid 1000 on a read-only rootfs
+              # binds [::]:5223 once the ini carries the single port.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 5223
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 5223
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            # Measured idle 28.7 MB RSS / ~0 CPU; 25m is the request that fits
+            # the node's ~240m headroom with both daemons (section 3 of
+            # docs/research/simplex-relay-workload-analysis.md).
+            resources:
+              requests:
+                cpu: 25m
+                memory: 64Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+            securityContext:
+              # true is proof-backed: smp-server init + start both completed as
+              # uid 1000 under --read-only with --cap-drop ALL and only the two
+              # PVC paths writable (2026-11-26, podman proof).
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    service:
+      smp:
+        controller: smp
+        type: LoadBalancer
+        # Cilium LB IPAM static request inside athanor-lan-lb-pool (.240-.254);
+        # .246 verified free. No NodePorts, no route: raw TCP on the VIP.
+        annotations:
+          lbipam.cilium.io/ips: "192.168.100.246"
+        labels:
+          athanor.io/l2-announced: "true"
+        # LB-only entrypoint per docs/conventions/lb-over-nodeport.md: nothing
+        # on the node's high ports reaches this relay.
+        allocateLoadBalancerNodePorts: false
+        externalTrafficPolicy: Cluster
+        ports:
+          smp:
+            port: 5223
+            targetPort: 5223
+            protocol: TCP
+          # 443 as a SECOND name for the same TLS listener. Every SimpleX
+          # client builds its contact links as https://<host>/a#<id> with NO
+          # port, i.e. it assumes the SMP endpoint answers on 443 - that is how
+          # smp19.simplex.im is reachable and why a link pointing at our :5223
+          # relay is rejected as an invalid address. Measured 2026-11-26: the
+          # app refuses both our address and our one-time invitation while
+          # accepting a public relay's, and the only difference is the port.
+          web:
+            port: 443
+            targetPort: 5223
+            protocol: TCP
+    # app-template 5.3.0: persistence lives at values top level.
+    # TWO claims, no subPath. A subPath on a fresh PVC is the defect the
+    # verifier caught: the kubelet creates the missing directory as root:root,
+    # so a uid-1000 daemon cannot write into it and the pod sits in
+    # Init:CrashLoopBackOff while the mounts themselves look fine. Two claims
+    # cost one extra object and delete the whole failure class.
+    persistence:
+      # Config + both certificates + the CA certificate. Irreplaceable together
+      # with the fingerprint: losing it means re-onboarding every client.
+      # No `keep` annotation here — the data claim below owns retention, and a
+      # kept config volume is exactly the CA residue the verifier flagged.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        globalMounts:
+          - path: /etc/opt/simplex
+      # The append-only store log: every queue of every contact. longhorn-strict-local
+      # per docs/guides/storage-management.md:24 (stateful single-node file state).
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 5Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        globalMounts:
+          - path: /var/opt/simplex

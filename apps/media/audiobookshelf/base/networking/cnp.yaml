@@ -4,7 +4,7 @@ metadata:
   name: audiobookshelf-cnp
   namespace: media
 spec:
-  description: "Audiobookshelf (spoken-pkm-pipeline T7): ingress on 3333 from the internal gateway and from the media family (future transcription Job reads the API); no egress beyond the cluster-wide DNS baseline, because v1 enables no external metadata provider and no podcast RSS download."
+  description: "Audiobookshelf (spoken-pkm-pipeline T7): ingress on 3333 from the internal gateway and from the media family (future transcription Job reads the API); one egress lane to the in-cluster OIDC issuer proxy for the server-side JWKS + token legs, with DNS from the cluster-wide baseline and no world egress, because v1 enables no external metadata provider and no podcast RSS download."
   # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
   # app.kubernetes.io/name=audiobookshelf is carried by the pods and by
   # nothing else in this namespace, so this selector cannot widen.
@@ -35,9 +35,22 @@ spec:
         - ports:
             - port: "3333"
               protocol: TCP
-  # EGRESS: intentionally absent. The cluster-wide baseline already applies
-  # default-deny egress (ccnp-global-zero-trust-baseline) and the only egress
-  # this pod needs — DNS — is granted cluster-wide by ccnp-coredns
-  # (ADR-081 corollary 5: never duplicated per app). Enabling a metadata
-  # provider or RSS auto-download is a deliberate future authorization that
-  # adds its own egress lanes.
+  # EGRESS: exactly ONE lane, the in-cluster OIDC issuer proxy. ABS makes two
+  # server-side legs at login (the JWKS fetch and the token exchange against
+  # `auth.athanor.local`, which this pod resolves to the pinned ClusterIP
+  # 10.43.250.10 via `hostAliases`); without this lane the login hangs until
+  # ABS's own timeout and reports a provider error that reads like an Authelia
+  # bug. DNS is still NOT here: the cluster-wide baseline applies default-deny
+  # egress (ccnp-global-zero-trust-baseline) and grants DNS for every namespace
+  # through ccnp-coredns (ADR-081 corollary 5: never duplicated per app).
+  # Enabling an external metadata provider or RSS auto-download is still a
+  # separate, deliberate authorization that adds its own world/CIDR lanes.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP

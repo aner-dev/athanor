@@ -1,0 +1,51 @@
+# ADR-137/138: HAProxy cfg for the tailnet TLS front. Owned here (not smuggled
+# through HelmRelease `configMaps`) so the config and its CNP/HelmRelease peers
+# can be reviewed together. No labels: ADR-045 puts labels in the Kustomization.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headscale-haproxy-config
+  namespace: headscale-system
+data:
+  haproxy.cfg: |
+    # Opaque TLS-in-TCP front for vpn.athanor.fyi. Nothing here parses HTTP:
+    # TS2021's `Upgrade: tailscale-control-protocol` must survive byte-for-byte.
+    global
+        maxconn 4096
+        # Long-lived control connections, no payload parser (VPS edge precedent:
+        # hosts/vps-edge/haproxy.cfg.template).
+        tune.bufsize 32768
+        # Public wildcard: TLS 1.2+ only. No log directive by design.
+        ssl-default-bind-options no-sslv3 no-tlsv10 no-tlsv11
+
+    defaults
+        mode tcp
+        timeout connect 5s
+        timeout client 1h
+        timeout server 1h
+        timeout tunnel 1h
+        timeout check 5s
+        retries 3
+
+    frontend tailnet_tls
+        mode tcp
+        # Built by the initContainer from Secret headscale-server-tls.
+        bind :443 ssl crt /etc/haproxy/certs/vpn.pem
+        default_backend headscale_plain
+
+    backend headscale_plain
+        mode tcp
+        # Plain HTTP/TCP inside the cluster; headscale owns :8080 and keeps
+        # gRPC :50443 plaintext for the operator. No TLS, no L7 rules, no
+        # PROXY protocol.
+        server headscale headscale:8080 check inter 5s rise 2 fall 3
+
+    # HTTP admin listener, separate from the TCP data path. Kubelet liveness
+    # and readiness probe /stats here; :8404 is not published on the Service.
+    listen stats
+        mode http
+        bind :8404
+        stats enable
+        stats uri /stats
+        stats refresh 10s
+        stats show-legends

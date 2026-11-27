@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:_r9d4Mq0keE",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": [
+    "/audiobooks/Cómo Alcanzar el Conocimiento de los Mundos Superiores/_r9d4Mq0keE.opus"
+  ],
+  "metadata": {
+    "title": "Cómo Alcanzar el Conocimiento de los Mundos Superiores",
+    "authors": [
+      "Rudolf Steiner"
+    ],
+    "narrators": [
+      "AMA Audiolibros"
+    ],
+    "series": [],
+    "genres": [
+      "audiolibro en español",
+      "rudolf steiner",
+      "cómo alcanzar el conocimiento de los mundos superiores",
+      "ama audiolibros",
+      "artur mas",
+      "espiritualidad",
+      "desarrollo espiritual",
+      "filosofía esotérica",
+      "crecimiento personal",
+      "misticismo",
+      "mundos superiores",
+      "guía espiritual",
+      "meditación",
+      "conocimiento superior",
+      "audiolibros completos",
+      "conciencia elevada",
+      "how to know higher worlds",
+      "spirituality",
+      "spiritual development",
+      "anthroposophy",
+      "esoteric philosophy",
+      "mysticism",
+      "spiritual guide",
+      "spiritual philosophy"
+    ],
+    "description": "Si te gusta nuestro canal puedes ser miembro INICIADO. Solo tienes que UNIRTE en YouTube y podrás disfrutar del acceso anticipado a nuestros audiolibros y de la insignia OJO DE HORUS que aparecerá junto a tu nombre en tus comentarios. Pulsa el botón UNIRME o UNIRSE y sigue las instrucciones. Audiolibro en Spotify: Audiolibro en Apple Music: Audiolibro en Google Play: Audiolibro en Storytel: ÍNDICE [00:00:00] Títulos [00:00:18] Introducción [00:05:41] Prólogos [00:05:43] Prologo condensado de la tercera edición [00:14:53] Prologo condensado de la sexta edición de 1914 [00:17:35] Prologo condensado de la ultima edición del autor de 1918 [00:18:22] Capítulo 1: Cómo se Adquiere el Conocimiento d",
+    "isbn": null,
+    "language": "es",
+    "_review_required": {
+      "description": true,
+      "series": true,
+      "isbn": true
+    }
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/como-alcanzar-el-conocimiento-de-los-mundos-superiores/cover.jpg",
+    "provenance": "yt-dlp source thumbnail converted to JPEG from https://www.youtube.com/watch?v=_r9d4Mq0keE"
+  },
+  "collections": [
+    "AMA Audiolibros"
+  ],
+  "pkm": {
+    "note": "como-alcanzar-el-conocimiento-de-los-mundos-superiores.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "https://www.youtube.com/watch?v=_r9d4Mq0keE",
+      "retrieved_at": "2026-11-20",
+      "sha256": "56339d55c0b1fccf44ac5f5692fbd4b80ce9da4fb12c282ec5699934873fd4fc",
+      "role": "source-dump",
+      "source_title": "Rudolf Steiner - Cómo Alcanzar el Conocimiento de los Mundos Superiores (Un Camino de Iniciación)",
+      "cover_sha256": "034fe3b86175ac396791a6e5462b8f92893181ae05cdd5c2023cce9ffebcb61a"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=_r9d4Mq0keE",
+      "retrieved_at": "2026-11-20",
+      "role": "audio-optimization",
+      "preset": "opus40",
+      "one_pass": true,
+      "source_dump_sha256": "56339d55c0b1fccf44ac5f5692fbd4b80ce9da4fb12c282ec5699934873fd4fc",
+      "output_sha256": "824931968c96ff63a126bad73c20dd12cd0efe64dc4ceeaa86f906c5269e2e40",
+      "before_bytes": 430758956,
+      "after_bytes": 136086852
+    }
+  ],
+  "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
+  "abs_item_id": "c66e2478-f883-4a47-913b-97185203ed92"
+}

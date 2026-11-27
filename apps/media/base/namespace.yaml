@@ -21,6 +21,14 @@ metadata:
     # No athanor.io/gateway label: the only Gateway workloads in this
     # namespace are internal-only HTTPRoutes (prowlarr, qui — never external).
     # No athanor.io/s3-client: no S3 lane here.
+    # Internal CA trust (ADR-070, label-gated): trust-manager's Bundle
+    # `athanor-homelab-root-ca-bundle` selects namespaces by this label
+    # (infrastructure/controllers/extended/security/trust-manager/base/
+    # bundle-athanor-root-ca.yaml, namespaceSelector), so the Secret (key
+    # `ca.crt`) materializes in `media` and the Audiobookshelf pod mounts it
+    # for NODE_EXTRA_CA_CERTS — its OIDC legs are made BY THE POD against
+    # `auth.athanor.local` over HTTPS.
+    trust.athanor.io/root-ca: "true"
     # --- 2. Pod Security Standards Admission (PSS) ---
     # enforce MUST be privileged (ADR-117, capability-class privileged):
     # PSS levels are namespace-wide and one container sets the level for

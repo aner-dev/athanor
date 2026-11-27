@@ -49,14 +49,14 @@ Presupuesto del nodo: 8000m / 28Gi de workloads, caps 7000m / 24Gi, headroom hoy
 | --- | --- | --- | --- | --- |
 | Synapse (monolito) | 250m / 512Mi | 1000m / 2Gi | — | mínimo de la familia: 1GB RAM / 2 cores (**VERIFIED**, docs de Synapse) |
 | Redis (caché del monolith, opcional) | 50m / 64Mi | 200m / 256Mi | — | sólo si aparece contención; el monolito arranca sin Redis |
-| CNPG Postgres (Synapse) | 100m / 256Mi | 500m / 1Gi | 10Gi + 5Gi WAL | molde `apps/linkding/base/storage/database-postgres.yaml:8-9,38-44`, clase `longhorn-postgres` |
+| CNPG Postgres (Synapse) | 100m / 256Mi | 500m / 1Gi | 10Gi + 5Gi WAL | molde `apps/linkding/base/storage/database-postgres.yaml:8-9,38-44`, clase `longhorn-strict-local` (ADR-145) |
 | Media store (adjuntos/avatares) | — (PVC del pod Synapse) | — | 20Gi | `longhorn-media-retain`: contenido **irreemplazable** (`docs/guides/storage-management.md:23`) |
 | **Total** | **~400m / ~830Mi** | **~1.7 vCPU / ~3.5Gi** | **~35Gi** | 5.7% del headroom de CPU, 3.2% del de RAM |
 
 Notas de sizing:
 - **VERIFIED**: Synapse exige **PostgreSQL 14+** (SQLite sólo para tests). CNPG ya corre `postgresql:16.1` (`apps/linkding/base/storage/database-postgres.yaml:8`), así que no hay versión nueva que introducir.
 - Storage del media store es lo único que crece sin techo: 20Gi es estimación inicial para uso familiar/equipo chico; el techo real lo pone `media_retention` (S4), no el disco.
-- **INFERRED**: `longhorn-postgres` hoy no lo usa ningún clúster vivo (drift documentado en `docs/guides/storage-management.md:268-289`: los tres CNPG viven en `longhorn-strict-local`). Matrix sería el primer consumidor *correcto* de la clase — beneficio lateral, no un costo.
+- **INFERRED / corrección 2026-11-24 (ADR-145)**: `longhorn-postgres` está retirado y ya no es una meta de converge: los CNPG usan `longhorn-strict-local`, Matrix no sería su primer consumidor y la supuesta migración `strict-local` → `longhorn-postgres` quedó sin efecto. La única drift live conocida son las PVCs de Miniflux todavía enlazadas físicamente a la clase eliminada, hasta un cutover backup/restore (guía §5.8).
 - Workers de Synapse (federation sender, media repo, pushers) **sólo** si la federación se vuelve pesada: cada worker agrega 100m/256Mi y un proceso más que actualizar. No se justifican para un homeserver de familia/equipo.
 
 ## 3. S3 — Complejidad
@@ -153,7 +153,7 @@ Rechazos: **host sin k8s** (pierde GitOps/CNP/ESO/Barman/inventario, y queda com
 1. **Decisiones previas al primer archivo** (bloqueantes):
    - `server_name` definitivo (inmutable después) y si **federamos** o no. Sin federación: no hay `8448`, no hay DNS público, no hay `well-known/server` — mucho menos superficie.
    - Autenticación delante: ¿`internal-gateway` + Authelia como el resto, o login propio de Synapse? (**OPEN**: Element Web detrás de Authelia tiene fricción de redirects; decidir antes de escribir el `HTTPRoute`.)
-2. **`apps/matrix/base/`** — a plan, nothing authored yet: namespace.yaml, repository-helm.yaml (chart ESS pinneado como `OCIRepository`, molde `apps/forgejo/base/helm-release.yaml:9-12`), helm-release.yaml (Synapse, `strategy: Recreate` — single writer, molde `apps/forgejo/base/helm-release.yaml:16-31`), a storage/database-postgres.yaml (CNPG 16, 10Gi + 5Gi WAL, clase `longhorn-postgres`), a storage/pvc.yaml (20Gi `longhorn-media-retain`), networking/cnp.yaml, networking/route-http.yaml, security/external-secret.yaml, observability/alert-rules.yaml + scrape-service.yaml.
+2. **`apps/matrix/base/`** — a plan, nothing authored yet: namespace.yaml, repository-helm.yaml (chart ESS pinneado como `OCIRepository`, molde `apps/forgejo/base/helm-release.yaml:9-12`), helm-release.yaml (Synapse, `strategy: Recreate` — single writer, molde `apps/forgejo/base/helm-release.yaml:16-31`), a storage/database-postgres.yaml (CNPG 16, 10Gi + 5Gi WAL, clase `longhorn-strict-local` según ADR-145), a storage/pvc.yaml (20Gi `longhorn-media-retain`), networking/cnp.yaml, networking/route-http.yaml, security/external-secret.yaml, observability/alert-rules.yaml + scrape-service.yaml.
 3. **`apps/matrix/production/`**: sólo las cuatro categorías de `docs/conventions/kustomize-overlays.md:10-33` — hostname, tamaños, `server_name`/config de instancia, labels de entorno. Nada de forma.
 4. **Secretos**: payload nuevo en `contracts/contract.yaml` (`k8s/matrix/synapse`: DB password, `macaroon_secret_key`, `registration_shared_secret`, `form_secret`) → `mise run bao:converge` → `mise run bao:audit`. Nunca SOPS bajo `apps/`.
 5. **Backup**: `barmanObjectStore` a `s3://athanor-backups/matrix/` (§5.5 mínimo) + restore probado **antes** de invitar al primer usuario. El media store va a snapshots Longhorn, nunca a grupos de snapshot de DB (`docs/guides/storage-management.md:141`, exclusión §5.3).

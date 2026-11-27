@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Transcribe a local podcast audio file with faster-whisper (CPU int8) into a repo-local Markdown transcript"
+#USAGE arg "<spec>" help="Title spec path (metadata.language drives the Whisper language)."
+#USAGE arg "<audio>" help="Local audio file; no ABS token or network call is made."
+#USAGE arg "<out-md>" help="Timestamped Markdown output path."
+#USAGE flag "--out-vtt <path>" help="Optional WebVTT derivative (ABS 2.38 serves it as a raw file only)."
+#USAGE flag "--model <base|small>" help="Whisper model (default: base)."
+#USAGE flag "--whisper-module <module>" help="Importable WhisperModel module (default: faster_whisper)."
+#
+# Thin pass-through front door. No credential is read and no vault path is
+# baked in: the human authorizes any destination directory separately.
+# Normative guide: docs/guides/podcast-transcribe-vault.md.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/podcast-transcribe.py" "$@"

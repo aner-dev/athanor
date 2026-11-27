@@ -10,6 +10,8 @@ spec:
   priorityClassName: "app-stateful"
   inheritedMetadata:
     labels:
+      # ADR-145: keep CNPG volumes out of Velero filesystem backups.
+      velero.io/exclude-from-backup: "true"
       # --- Standard Identity ---
       app.kubernetes.io/name: linkding
       app.kubernetes.io/instance: linkding-db

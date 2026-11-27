@@ -21,9 +21,11 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # 1b. WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
-    # parallel Gateway route rule — ingress+world allows the Envoy 8->2 upstream
-    # pair on the UI port. Additive only; the envoy-pin above stays intact.
+    # ADR-137 (2026-11-22): rules.http REMOVED. The HAProxy TLS front now
+    # forwards the decrypted TS2021 stream to :8080; an http rule here would
+    # make Cilium parse it and reintroduce the upgrade rejection. Headplane's
+    # own pod-to-pod lane is rule 1c below, so this L4-only world/ingress
+    # grant is sufficient for the Gateway UI path.
     - fromEntities:
         - ingress
         - world
@@ -31,9 +33,6 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-          rules:
-            http:
-              - {}
     # 1c. Headplane console (namespace headplane) -> :8080 API. Found missing live
     # 2026-10-28 (console logged "Headscale unreachable at boot" + restart):
     # the Envoy/world lanes never cover pod-to-pod (cluster entity) traffic
@@ -42,6 +41,37 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: "headplane"
             k8s:io.kubernetes.pod.namespace: "headplane"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # vpn.athanor.fyi off-LAN control plane (fix/vpn-fyi-road Fase 1, 2026-11-19):
+    # cloudflared dials headscale DIRECTLY (http://headscale:8080, Host:
+    # vpn.athanor.fyi). The public TLS is terminated at the Cloudflare edge,
+    # so no in-cluster TLS or Gateway L7 is needed. This bypasses the Gateway
+    # Envoy whose downstream proxy hung the SYN from pod netns (hubble:
+    # `to-proxy FORWARDED`, 3x SYN, no SYN-ACK — even with the CNP allow live).
+    # Peer form: Tier 0 (app name + namespace), Gate A matchLabels (exact),
+    # Gate C short (singleton workload peer). Hubble measured the gap:
+    # `policy-verdict:none EGRESS DENIED` from cloudflared identity
+    # (ID:86667) -> headscale-sample-0:8080 (ID:82368).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cloudflared"
+            k8s:io.kubernetes.pod.namespace: "portfolio-site"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # ADR-137/138: HAProxy TLS front -> headscale plaintext :8080. The
+    # decrypted TS2021 stream is opaque: NO rules.http here, or Cilium would
+    # try to parse it and reintroduce the upgrade rejection this lane fixes.
+    # Tier 0 (app name + namespace), Gate A matchLabels (exact), Gate C short
+    # (singleton workload peer).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "haproxy"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
       toPorts:
         - ports:
             - port: "8080"

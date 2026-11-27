@@ -76,9 +76,13 @@ spec:
       # latency-sensitive web frontends (apps/headplane, apps/media) — throttling
       # the identity plane is worse than a short burst. Memory limit follows the
       # tier: 512Mi.
+      # CPU request 200m → 100m: p99 0.2m over 48h (measured 2026-11-26), so the
+      # 200m tier figure was ~1000x the measured tail. 100m is the request floor
+      # (never request == limit), and the CPU ceiling stays deliberately absent
+      # for the reason above.
       resources:
         requests:
-          cpu: 200m  # hardware-limits.md: Pequeño = 200m (2.5% of the 8 allocatable hilos)
+          cpu: 100m  # p99 0.2m over 48h (measured 2026-11-26); 100m floor, no CPU limit
           memory: 256Mi  # hardware-limits.md: Pequeño = 256Mi (<1% of the 28GB allocatable)
         limits:
           memory: 512Mi  # hardware-limits.md: Pequeño = 512Mi (<2% of the 28GB allocatable)
@@ -306,6 +310,10 @@ spec:
               # not a session cookie, so a one_factor answer here is drift (found by
               # tests/scripts/test-identity-plane-coverage.sh).
               - "rustfs.athanor.local"
+              # s3.athanor.local is the same machine surface as rustfs.athanor.local,
+              # addressed by the endpoint Museum hands to clients in presigned URLs:
+              # no cookie can exist on that path (ADR-149).
+              - "s3.athanor.local"
               - "vpn.athanor.local"
             policy: "bypass"
           # 2. The external plane (*.athanor.fyi + apex) is out of scope: public
@@ -383,6 +391,16 @@ spec:
               key:
                 path: "/secrets/authelia-secrets/oidc_issuer_private_key"
           enforce_pkce: "public_clients_only"
+          # ADR-119 / S2, S5 (odd/tasks/miniflux-authelia-sso.md): Miniflux maps
+          # its admin group from the `groups` claim, so the per-client policy
+          # must put it in BOTH token types. Direct string arrays are the shape
+          # accepted by the chart's values.schema.json at the 0.11.22 pin.
+          claims_policies:
+            miniflux_groups:
+              id_token:
+                - groups
+              access_token:
+                - groups
           clients:
             - client_id: "grafana"
               client_name: "Grafana"
@@ -408,6 +426,126 @@ spec:
                 # The auth source is created by the chart as "Authelia", and
                 # Forgejo routes the callback under that name.
                 - "https://forgejo.athanor.local/user/oauth2/Authelia/callback"
+            # ADR-119 / S2 (odd/tasks/miniflux-authelia-sso.md): Miniflux's native
+            # OIDC client. One dedicated secret, never a shared client, so a
+            # compromised app cannot impersonate another at the token endpoint.
+            - client_id: "miniflux"
+              client_name: "Miniflux"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_miniflux_secret"
+              public: false
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              claims_policy: "miniflux_groups"
+              scopes:
+                - "openid"
+                - "profile"
+                - "email"
+                - "groups"
+              redirect_uris:
+                - "https://miniflux.athanor.local/oauth2/oidc/callback"
+            # Jellyfin (odd/tasks/jellyfin-sso.md T1, S1/S3): a native
+            # client. The consumer is the community SSO-Auth plugin
+            # (MaxRink/jellyfin-plugin-sso v6.1.0.0, vendored in
+            # apps/media/jellyfin/base/plugins/), configured from a seed XML —
+            # see apps/media/jellyfin/README.md "SSO".
+            - client_id: "jellyfin"
+              client_name: "Jellyfin"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_jellyfin_secret"
+              public: false
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              # NOT optional for this client, unlike the two above: the chart's
+              # helper renders the confidential-client default
+              # `client_secret_basic`, and the plugin posts the credentials in the
+              # token-request body unless its `UseClientSecretBasic` toggle is
+              # set (SSO-Auth OidConfig). Posting in the body is the narrower
+              # choice here: it needs no Basic-auth header path at all.
+              #
+              # Key name and value verified against the CHART PIN, not assumed:
+              # authelia-0.11.22 values.schema.json
+              # (configMap.identity_providers.oidc.clients.items, `enum:
+              # [client_secret_basic, client_secret_post, client_secret_jwt,
+              # private_key_jwt, none]`) and the renderer
+              # templates/files/configuration.oidc.client.yaml, which emits
+              # `endpoint_auth_method` default `client_secret_basic` for a
+              # non-public client. A wrong key fails the release (that subtree is
+              # additionalProperties: false) instead of silently doing nothing.
+              token_endpoint_auth_method: "client_secret_post"
+              redirect_uris:
+                # Case-sensitive path, and the plugin derives it from the START
+                # url the browser hit (SSO-Auth SSOController.cs:556-570):
+                #   /sso/OID/start/<provider>  -> /sso/OID/redirect/<provider>
+                #   /sso/OID/p/<provider>      -> /sso/OID/r/<provider>
+                # Both are real routes on the callback side
+                # (SSOController.cs:106-107), so both are registered: pinning
+                # only one turns the other start path into
+                # `invalid_redirect_uri` at Authelia — a dead login that looks
+                # like a plugin bug. `<provider>` is the plugin's provider KEY,
+                # which must stay lowercase `authelia` for this exact reason.
+                - "https://jellyfin.athanor.local/sso/OID/redirect/authelia"
+                - "https://jellyfin.athanor.local/sso/OID/r/authelia"
+            - client_id: "audiobookshelf"
+              client_name: "Audiobookshelf"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_audiobookshelf_secret"
+              public: false
+              # ABS always sends PKCE, and the mobile hop REQUIRES caller-supplied
+              # S256 (server/auth/OidcAuthStrategy.js `generatePkce`, tag v2.38.0:
+              # the web branch generates its own verifier, the mobile branch
+              # rejects any method other than S256). Requiring S256 here therefore
+              # costs the app nothing and turns its behaviour into an enforced
+              # contract. `require_pkce`/`pkce_challenge_method` are per-client
+              # keys (provider docs @ 4.39); the global `enforce_pkce` above only
+              # covers public clients and stays untouched.
+              require_pkce: true
+              pkce_challenge_method: "S256"
+              authorization_policy: "one_factor"
+              # Same S1 contract as grafana/forgejo: the user already proved
+              # identity at the portal, a per-app consent prompt breaks
+              # "one login opens them all".
+              consent_mode: "implicit"
+              redirect_uris:
+                # Browser flow, mobile hop, and the scheme ABS whitelists in
+                # `authOpenIDMobileRedirectURIs`. All three are the upstream
+                # OIDC guide's set; the third is not an https URL and the
+                # coverage check reads the host out of the second one.
+                - "https://audiobookshelf.athanor.local/auth/openid/callback"
+                - "https://audiobookshelf.athanor.local/auth/openid/mobile-redirect"
+                - "audiobookshelf://oauth"
+            # Vaultwarden native OIDC (odd/tasks/vaultwarden-authelia-sso.md T2,
+            # S2/S3/S5/S6): the web vault creates its own session after Authelia
+            # authenticates it, so the edge ExternalAuth filter is removed from
+            # its HTTPRoute (ADR-119: one identity decision). Vaultwarden still
+            # needs the user's master password to derive the vault decryption
+            # key; SSO replaces only the email/password step (S3).
+            - client_id: "vaultwarden"
+              client_name: "Vaultwarden"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_vaultwarden_secret"
+              public: false
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              # Vaultwarden's OIDC integration pins S256 PKCE, offline_access
+              # for refresh, and client_secret_basic at the token endpoint.
+              # These are stated explicitly so a chart default change cannot
+              # silently alter the registered client contract.
+              require_pkce: true
+              pkce_challenge_method: "S256"
+              redirect_uris:
+                - "https://vaultwarden.athanor.local/identity/connect/oidc-signin"
+              scopes:
+                - "openid"
+                - "offline_access"
+                - "profile"
+                - "email"
+              response_types:
+                - "code"
+              grant_types:
+                - "authorization_code"
+                - "refresh_token"
+              token_endpoint_auth_method: "client_secret_basic"
 
       # Kept at chart defaults (INFO logs, no /metrics endpoint): a scrape
       # contract is a separate decision (namespace has no

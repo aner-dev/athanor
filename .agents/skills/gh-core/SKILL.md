@@ -123,7 +123,7 @@ choice, not an agent's.
 ## Choosing a credential class
 
 ```sh
-scripts/gh-harness.sh issue-new --profile human ...        # the human's C1
+scripts/gh-harness.sh issue-new --profile human ...        # human-only: the C1 keyring path, never an agent invocation
 scripts/gh-harness.sh issue-new --credential c1a ...        # the agent's C1a
 mise run gh:agent -- api user                              # any gh command, agent credential
 ```

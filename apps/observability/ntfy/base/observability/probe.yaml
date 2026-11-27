@@ -17,13 +17,15 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target, not `role: service` (measured 2026-11-26, scrape-contract §7).
+  # Service discovery makes vmagent build one probe target per Service port as
+  # `http://<svc>:<port>/`, and ntfy's second port :8443 is TLS-only: the shared
+  # http_2xx module answers 400 there, so that series could never be 1 and it
+  # poisoned the job. This probe now names the ONE plaintext target it can
+  # answer for; the TLS port has its own job (`blackbox-ntfy-tls`,
+  # probe-tls.yaml) with the module that matches the protocol. The Service name
+  # is stable, so static is not a loss.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "ntfy"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: "ntfy"
-            athanor.io/probe: "blackbox"
+    staticConfig:
+      targets:
+        - "http://ntfy.ntfy.svc:8080/"

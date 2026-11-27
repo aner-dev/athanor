@@ -64,6 +64,10 @@ spec:
     podLabels:
       athanor.io/role: "operator"
       athanor.io/network-zone: "infra"
+      # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+      # reaches pods carrying athanor.io/scrape-target; without it the probe
+      # is 0 in 5 s (policy drop) against a healthy target.
+      athanor.io/scrape-target: "pod"
 
     securityContext:
       runAsNonRoot: true
@@ -77,6 +81,7 @@ spec:
           - ALL
       readOnlyRootFilesystem: true
 
+    # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
     resources:
       requests:
         cpu: 10m
@@ -96,6 +101,7 @@ spec:
         athanor.io/role: "operator"
         athanor.io/network-zone: "infra"
 
+      # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
       resources:
         requests:
           cpu: 10m
@@ -124,6 +130,7 @@ spec:
       serviceAccount:
         create: true
         automountServiceAccountToken: true
+      # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
       resources:
         requests:
           cpu: 10m

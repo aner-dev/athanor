@@ -12,7 +12,13 @@ namespace: media
 
 resources:
   - helm-release.yaml
+  - configmap-navidrome-config.yaml
+  - configmap-pansofia-playlists.yaml
   - networking
+  # No kustomization.yaml in provisioning/ in this slice: reference the two
+  # files directly so the base's namespace/label transformers still apply.
+  - provisioning/cronjob-client-password.yaml
+  - provisioning/external-secret-client.yaml
   # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
   # that must keep their source namespace `longhorn-system`. It is wired
   # pin-free from production/kustomization.yaml instead (pin-escape rule).

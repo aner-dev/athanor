@@ -8,8 +8,9 @@ spec:
     Jellyfin (S2, L4 reader-only slice): ingress on 8096 from the internal
     Gateway (both listeners: http:80 for Roku, websecure:443 for browsers) and
     from the media family (the seam for the phase-2 watch-state exporter);
-    egress only to the metadata/image plane Jellyfin itself needs (TMDb API +
-    TMDb image CDN). DNS is inherited from ccnp-global-dns-egress and is never
+    egress to the metadata/image plane Jellyfin itself needs (TMDb API + TMDb
+    image CDN) and to the in-cluster OIDC issuer bridge on 8443 for the SSO
+    server-side legs. DNS is inherited from ccnp-global-dns-egress and is never
     opened per workload.
   # Identity via global.nameOverride (ADR-085 B) + extraSelectorLabels
   # (mechanism A) + the base Kustomization labels (ADR-045): the namespace-
@@ -80,14 +81,40 @@ spec:
     #     server request is made against it.
     #   www.omdbapi.com — only reached when an OMDb API key is configured in
     #     the UI; this slice configures none. Adding one is a new lane here.
-    #   repo.jellyfin.org — the plugin catalogue. No plugin is installed in
-    #     this slice, so the Plugins page fails closed with an error instead of
-    #     pulling code. Installing a plugin is a new authorization and its own
-    #     lane.
+    #   repo.jellyfin.org — the plugin catalogue. The SSO plugin this slice
+    #     installs is VENDORED in git (base/plugins/, rendered into ConfigMap
+    #     `jellyfin-plugin-seed`) and dropped into /config/plugins by the
+    #     `seed-sso-plugin` init container, so the catalogue is still never
+    #     dialled and no plugin repository is registered. Installing any plugin
+    #     FROM the catalogue stays a new authorization and its own lane.
     - toFQDNs:
         - matchName: "api.themoviedb.org"
         - matchName: "image.tmdb.org"
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    # SSO (odd/tasks/jellyfin-sso.md T1/T2): the two server-side OIDC legs —
+    # discovery + token exchange — call `https://auth.athanor.local`, which
+    # hostAliases (helm-release.yaml, defaultPodOptions) resolves to the
+    # in-cluster TLS bridge. Identity lane, not an address lane: the bridge has
+    # pods behind its Service, so the flow is DNAT'd and evaluated post-DNAT.
+    # The port is the CONTAINER port 8443, not the Service port 443 — Cilium
+    # matches toPorts after translation, so the Service port would match
+    # nothing (the same note in apps/observability/grafana/base/networking/
+    # cnp.yaml:112-125, which is the mold for this lane). Both mandatory keys:
+    # a bare fromEndpoints resolves against THIS policy's namespace and would
+    # match nothing (ADR-040).
+    #
+    # No lane is needed for the BROWSER leg: the browser talks to the Gateway
+    # (jellyfin.athanor.local) and to `auth.athanor.local` directly, never to
+    # this pod. Without this lane the token exchange hits POLICY_DENIED and the
+    # login fails closed with a generic OAuth error — honest, and a dead login.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "8443"
               protocol: TCP

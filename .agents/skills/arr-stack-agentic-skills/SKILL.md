@@ -87,7 +87,7 @@ Una fila por pedido. "Dueño" es el archivo que hay que leer; la columna de fron
 | ¿Qué labels lleva el namespace `media`? | `docs/guides/namespace-label-contract.md` | La guía es la cara corta; la skill `namespace-contract` (`.opencode/skills/namespace-contract/SKILL.md`) posee el HOW — ver §Los dos stores |
 | ¿Puede reconciliar esto? ¿GO / NO-GO? | `.agents/skills/pre-deployment-audit/SKILL.md` | Corre sobre lo ya autorado y agrega el veredicto por gate; no arregla |
 | ¿Está observado este workload? | `.agents/skills/observability-audit/SKILL.md` | Las apps de medios no suelen exponer `/metrics`: la ausencia se declara, no se inventa un scrape |
-| ¿El plano de métricas está mintiendo (target DOWN, regla muda)? | `.agents/skills/observability/SKILL.md` y `.agents/skills/observability-query/SKILL.md` | Las dos cargadas; `victoriametrics-ops` (`.opencode/skills/victoriametrics-ops/SKILL.md`) cubre el HOW del plano y también se carga — ver §Los dos stores |
+| ¿El plano de métricas está mintiendo (target DOWN, regla muda)? | `.agents/skills/observability/SKILL.md` y `.agents/skills/observability-query/SKILL.md` | Las dos cargadas; `victoriametrics-ops` (`.agents/skills/victoriametrics-ops/SKILL.md`) cubre el HOW del plano y también se carga — ver §Los dos stores |
 | ¿Dónde vive el secreto de la app? | `.agents/skills/bao-operator/SKILL.md` + `docs/conventions/external-secrets-contract.md` | Nombres y refs, nunca valores; SOPS jamás bajo `apps/` |
 | ¿Se valida antes del merge sin tocar el cluster vivo? | `.agents/skills/k3d-local-dev/SKILL.md` | Ciclo desechable; el cluster vivo sigue siendo de un solo writer |
 

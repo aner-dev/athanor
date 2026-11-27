@@ -11,6 +11,13 @@
 #   reassigns pool addresses. The bound ClusterRole is read-only list on
 #   services + gateways: no secret access, no writes.
 # - No resource-level labels: ADR-045, the kustomization owns them.
+# - failedJobsHistoryLimit: 1 (was 3) — odd/tasks/arp-watchdog-boot-grace.md S4.
+#   At one run every 5 minutes, 3 retained failures meant ~20 hours of `Error`
+#   pods in `kubectl get pods -n kube-system` for a single incident, which is
+#   noise, not history. One kept failure is enough to debug the last one.
+# - The boot grace below removes the main SOURCE of those failures: the daily
+#   safeoff reboot takes ~6 minutes, so runs inside the first 900s now print a
+#   GRACE line and exit 0 instead of page-flapping red while nothing listens yet.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -21,7 +28,7 @@ spec:
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 120
   successfulJobsHistoryLimit: 1
-  failedJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
       backoffLimit: 1
@@ -61,6 +68,16 @@ spec:
               env:
                 - name: INTERFACE
                   value: "eth0"
+                # Boot grace: seconds after node boot during which the sweep is
+                # deferred (the script prints GRACE: with the remaining seconds
+                # and exits 0). 900 is the same calibration the datapath VMRule
+                # already uses — time() - max(node_boot_time_seconds) < 900, i.e.
+                # 2.5x the measured 6-minute healthy boot path — so the two
+                # post-boot suppressions cannot drift apart. The script's own
+                # default is the same value; declaring it here keeps the grace
+                # an operational value instead of a hidden one. 0 disables it.
+                - name: BOOT_GRACE
+                  value: "900"
                 # In-cluster ntfy, athanor-flux topic (the house Flux-alerts
                 # topic; the provisioned token is scoped to publish there —
                 # verified 2026-10-29: 200 on athanor-flux, 403 on

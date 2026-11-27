@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vaultwarden
+  labels:
+    # Capability plane (docs/guides/namespace-label-contract.md §2).
+    # apps is the locked zone for human-facing workloads.
+    athanor.io/network-zone: "apps"
+    # The HTTPRoute parent is the internal gateway (ADR-134 Option A).
+    # The internal gateway's allowedRoutes is All; this label documents the
+    # attachment intent, it does not itself admit a route.
+    athanor.io/gateway: internal
+    # Native OIDC (ADR-140): the pod mounts the trust-manager CA bundle to
+    # validate the in-cluster Authelia issuer during discovery and token exchange.
+    trust.athanor.io/root-ca: "true"
+    # Platform admission plane (same guide §1), not a capability grant.
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+    # NO athanor.io/metrics-scrape: no /metrics endpoint is verifiable in
+    # vaultwarden/server:1.37.5 (upstream exposes /alive only). NO
+    # athanor.io/s3-client: the RustFS backup lane is owned by Longhorn's
+    # defaultBackupStore in longhorn-system, not by this namespace.
+  annotations:
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "docs/adr/134-vaultwarden-exposure-options.md; odd/tasks/vaultwarden-integration.md T7"

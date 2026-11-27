@@ -1,0 +1,51 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: x402-facilitator-reconcile
+  namespace: finance-hub
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: reconcile
+              image: docker.io/curlimages/curl@sha256:ed154ad601683a2a85f8634398a6fbefd64d624df7b8432bbad512f8b8bfbf93
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  base="http://x402-facilitator-testnet:8080"
+                  curl -fsS "$base/health" >/dev/null
+                  curl -fsS "$base/supported" >/dev/null
+                  curl -fsS "$base/metrics" >/dev/null
+                  echo "x402-reconcile: PASS"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # Efímero (docs/conventions/hardware-limits.md, doctrina de
+                # tarea esporádica): tres GET a la API y exit, segundos de vida
+                # por corrida, sin estado ni cache. 10m/32Mi = 0.125% de CPU y
+                # 0.11% del budget 8000m/28Gi; por debajo del Nano nominal
+                # porque no hay nada que crezca entre requests.
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi

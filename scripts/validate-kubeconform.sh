@@ -2,9 +2,11 @@
 set -euo pipefail
 
 # Layer 3: kubeconform schema validation (strict, read-only).
-# Redesign: render each overlay ONCE, concatenate into one bundle with explicit
-# --- separators, single kubeconform invocation. Eliminates double kustomize
-# build and N process startups (the measured bottleneck: ~16s/overlay).
+# Redesign: render each overlay ONCE, write one FILE per overlay, validate the
+# whole set in a single kubeconform invocation. Eliminates double kustomize
+# build and N process startups (the measured bottleneck: ~16s/overlay). One
+# concatenated stream would also be one process, but a line-based splitter cuts
+# documents mid-scalar — see the BUNDLE_DIR comment below.
 # On bundle FAIL, phase 2 re-runs per-overlay (cache-warm) to attribute culprits.
 # Never pipes to apply. No --dry-run here (layer 6, server-side).
 #
@@ -82,8 +84,21 @@ strip_sops() {
   '
 }
 
-BUNDLE="$(mktemp)"
-trap 'rm -f "$BUNDLE"' EXIT
+# One file per overlay, validated in a SINGLE kubeconform call.
+#
+# Why not one concatenated bundle (the previous shape): kubeconform splits a
+# stream with its own line-based scanner, so a document containing `---` inside
+# a block scalar (a shell script or embedded YAML in a ConfigMap) is cut in half
+# and the damage is reported against whatever documents happen to FOLLOW it.
+# That is why the failures named jellyfin resources while every overlay passed
+# on its own (`FAIL overlays: 0 | PASS overlays: 293`), and why the blamed
+# resources changed with the find() order. Passing the same concatenation as a
+# FILE argument does not help either: it is the concatenation, not stdin, that a
+# line-based splitter cannot survive. Separate files keep every document tree
+# intact and give exact attribution for free, in one kubeconform invocation.
+BUNDLE_DIR="$(mktemp -d)"
+trap 'rm -rf "$BUNDLE_DIR"' EXIT
+BUNDLE_FILES=()
 
 RENDERED=()
 BUILD_FAILED=0
@@ -97,9 +112,9 @@ while IFS= read -r -d '' kust; do
     continue
   fi
   if out="$(kustomize build "$dir" 2>/dev/null)"; then
-    [ "$FIRST" = "1" ] || printf '\n---\n' >> "$BUNDLE"
-    FIRST=0
-    printf '%s\n' "$out" | strip_sops >> "$BUNDLE"
+    f="$BUNDLE_DIR/$(printf '%03d' "${#RENDERED[@]}")-$(printf '%s' "$dir" | tr '/' '_').yaml"
+    printf '%s\n' "$out" | strip_sops > "$f"
+    BUNDLE_FILES+=("$f")
     RENDERED+=("$dir")
   else
     echo "SKIP (kustomize build fails, see layer 2): $dir"
@@ -108,9 +123,17 @@ while IFS= read -r -d '' kust; do
 done < <(find "${ROOTS[@]}" -path '*/charts/*' -prune -o -path '*/templates/*' -prune -o -type f -name 'kustomization.yaml' -print0 2>/dev/null)
 
 echo "---"
-echo "Rendered ${#RENDERED[@]} overlays into one bundle."
+# The first sentence of this line is a PINNED STRING, not decoration:
+# tests/scripts/test-validate-kubeconform-sops.sh cases (a) and (b) assert it
+# verbatim (grep -F) to prove the script reached validation with a rendered
+# fixture, and that test is a GATE step in pr-gate.yaml's render job. Appending
+# text after it is safe; rewording it is not — doing so turns the GATE red on
+# main for every open PR (measured 2026-11-26 on PRs #1011 and #1016).
+# "one bundle" names the SET of per-overlay files handed to a single kubeconform
+# invocation; the concatenation was the defect, never the single pass.
+echo "Rendered ${#RENDERED[@]} overlays into one bundle. One file per overlay, one kubeconform invocation."
 
-if kubeconform "${KUBECONFORM_FLAGS[@]}" < "$BUNDLE"; then
+if kubeconform "${KUBECONFORM_FLAGS[@]}" ${BUNDLE_FILES[@]+"${BUNDLE_FILES[@]}"}; then
   echo "PASS: ${#RENDERED[@]} overlays | SKIP (build): $BUILD_FAILED | SKIP (empty): $EMPTY"
   exit 0
 fi

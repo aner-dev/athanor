@@ -75,6 +75,11 @@ Three rules, all earned by reading a silence as a measurement:
 3. **An empty read is never a negative measurement.** No output is not
    "denied", not "no route", not "no verdict": re-measure before concluding
    anything.
+4. **For a missing HTTP header, probe from the SAME client that failed.**
+   A controlled `POST` with an explicit `Upgrade: tailscale-control-protocol`
+   returns `400` (header arrived, payload garbage) vs `500` + app warning
+   (header stripped). A probe from a different host/path gave a false
+   positive in this lane. Always name the originating device in the evidence.
 
 ## Prohibitions
 

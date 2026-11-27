@@ -26,6 +26,17 @@ re-decide the WHAT: genuine unknowns go back to the parent as open questions.
   YAML is written. No trace → STOP, do not author. A selector on a
   non-participating key is valid YAML that matches NOTHING, silently,
   under default-deny.
+- **Identity allowlist before selector.** A pod label is not necessarily a
+  Cilium identity label. Read `cilium-config` `labels` and the source endpoint
+  identity (`cilium endpoint get <id>`) before relying on a selector. On
+  2026-11-23 `longhorn.io/component` existed on the pod but was absent from
+  identity, so the rule compiled and matched nothing. Use the narrowest
+  identity-visible label; namespace name is acceptable when it is the only
+  matching identity label, but egress must remain separately constrained.
+- **Prove from the failing consumer.** Host TCP probes and component readiness
+  are not ingress proof. For a denied flow, use Hubble from the source pod to
+  the destination port and require `EGRESS ALLOWED`, `INGRESS ALLOWED`, and
+  `FORWARDED` (or a known application response such as a 403 challenge).
 - **No per-workload DNS lane.** DNS egress is inherited from
   `ccnp-global-dns-egress`. A workload CNP never opens `:53` itself
   (exception: declared public-view DNS, ADR-081 corollary 5 — cite it).
@@ -201,3 +212,10 @@ unmeasured "better" claims.
 - `docs/guides/gateway-49297-world-workaround.md:11-24` — T11 8→2
   proof; risk table `:38-50`.
 - `tests/network/zero-trust-smoke.sh` + `docs/conventions/netshoot-probe-standard.md:61`.
+- `references/analysis-checklist.md` — analysis surface: flow inventory per
+  peer, port table, CCNP exemption check, present-back template.
+- `references/cnp-schema.md` — authoring surface: naming/placement, the only
+  sanctioned label keys, Gate A/B/C tables, prohibitions.
+- `references/cnp-review-mode.md` — review-mode protocol: mandatory live CCNP
+  baseline (and the hard stop when it is missing), inline validation steps, the
+  CRITICAL/HIGH/MEDIUM severity ladder, and the L7/Envoy enforcement check.

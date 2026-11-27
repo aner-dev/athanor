@@ -56,6 +56,23 @@ spec:
   extraArgs:
     snapshotAuthKey: "$(VM_SNAPSHOT_AUTH_KEY)"
     dedup.minScrapeInterval: 30s
+    # QUERY-QUEUE TUNING (odd/tasks/vmsingle-queue.md T2/S3).
+    # The live pod's `--previous` log showed `maxConcurrentRequests=2` and
+    # alert queries not starting within the 10s queue budget, followed by
+    # slow-query lines of 5-11s (2026-11-19). Two independent defaults put it
+    # there: VictoriaMetrics derives its CPU budget from the cgroup quota
+    # (1 CPU at the old 1000m limit), so the effective default landed at 2,
+    # and vmalert fans ~40 rules into a 30s window, so a 2-slot engine queues
+    # by construction. Declaring the flag removes the dependency on the
+    # quota->GOMAXPROCS arithmetic: the value is now the same whatever the
+    # limit rounds to.
+    #   8   = half of VM's own ceiling (min(16, 2*CPUs) at 2 cores), sized so
+    #         one 30-60s alert fan-out drains instead of queueing.
+    #   30s = one group interval: a query that waits a full cycle still
+    #         resolves. The 10s default drops it, which is what resurfaced as
+    #         vmalert evaluation errors on the alerting plane.
+    search.maxConcurrentRequests: "8"
+    search.maxQueueDuration: 30s
 
   # --- SECURE CREDENTIALS INJECTION ---
   extraEnvs:
@@ -88,25 +105,50 @@ spec:
   #
   # Sized from the tier table in docs/conventions/hardware-limits.md, named
   # per field because the pair is deliberately NOT one tier:
-  #   CPU request    500m   = "Mediano" request
-  #   CPU limit     1000m   = "Mediano" limit ("Grande" limit would be 2000m)
-  #   mem request      1Gi   = "Grande" request
-  #   mem limit     2048Mi   = "Grande" limit
+  #   CPU request    100m   = S4/T4 (2026-11-26), was "Mediano" 500m. The 500m
+  #                           was never a usage measurement: the 2026-11-19
+  #                           evidence is a QUEUE, not a CPU shortage (the pod
+  #                           was not throttled, it was waiting), and the measured
+  #                           7d p95 is 39.9m, so the 100m HTTP-daemon floor covers
+  #                           it while the 2000m limit still admits the fan-out
+  #                           burst that the 8-concurrent-requests flag allows.
+  #   CPU limit     2000m   = "Grande" limit (was "Mediano" 1000m)
+  #   mem request   1536Mi   = "Grande" request + 50% (was 1Gi)
+  #   mem limit       3Gi    = "Grande" limit + 50% (was 2048Mi)
   # Memory goes one tier up because a 3M-retention TSDB holds its index in
   # memory and must survive a snapshot/restore cycle.
   #
-  # Why the memory REQUEST is 1Gi and not 512Mi: under node memory pressure
-  # kubelet ranks eviction by (1) usage exceeding requests, (2) Pod Priority,
-  # (3) usage relative to requests. A pod that routinely runs above its
-  # request sits in the first bucket and is evicted BEFORE any pod that stays
-  # under its requests, whatever its PriorityClass says - priority only orders
-  # inside that bucket. Request 512Mi against a 2Gi limit put this TSDB in the
-  # first bucket by construction; 1Gi keeps the expected working set below the
-  # request, where the priority actually applies.
+  # MEASURED HEADROOM (2026-11-19, odd/tasks/vmsingle-queue.md S2 - inherited,
+  # not re-measured here): live working set 640Mi.
+  #   old: 640Mi vs 1024Mi request = 38% headroom. A query flood that adds
+  #        ~400Mi of per-query buffers crosses the request and puts the TSDB
+  #        in kubelet's FIRST eviction bucket on a node under memory pressure,
+  #        which is the observed restart signature (exit 255, no OOMKilled).
+  #   new: 640Mi vs 1536Mi request = 58% headroom, so the flood stays under
+  #        the request and the infra-operations priority actually orders the
+  #        pod instead of being bypassed. 3Gi limit = 9.4% of the 32Gi node
+  #        (budget 28Gi), and 640Mi is 21% of it.
+  # CPU limit 2000m is the other half of the queue fix: 8 in-flight scans on
+  # a 1-core quota serialize back into a queue, so the limit has to admit the
+  # concurrency the flag now allows. It stays a LIMIT above a 100m request
+  # (T4), so an idle TSDB reserves 100m instead of 500m and only a query flood
+  # can burst to two cores.
+  #
+  # Why the memory REQUEST tracks the peak and not the average: under node
+  # memory pressure kubelet ranks eviction by (1) usage exceeding requests,
+  # (2) Pod Priority, (3) usage relative to requests. A pod that routinely
+  # runs above its request sits in the first bucket and is evicted BEFORE any
+  # pod that stays under its requests, whatever its PriorityClass says -
+  # priority only orders inside that bucket. 512Mi request against a 2Gi limit
+  # put this TSDB in the first bucket by construction (2026-10-10); 1Gi fixed
+  # the idle case, and 1536Mi is what covers the query-flood peak, not just
+  # the 640Mi resting set.
   resources:
     requests:
-      cpu: "500m"
-      memory: "1Gi"
+      # S2/S4 (T4): sized from the measured p95, not from a tier default.
+      # p95 39.9m over 7d (measured 2026-11-26) — busiest replica; median 37.7m.
+      cpu: "100m"
+      memory: "1536Mi"
     limits:
-      cpu: "1000m"
-      memory: "2Gi"
+      cpu: "2000m"
+      memory: "3Gi"

@@ -7,7 +7,6 @@ namespaces:
   - cilium-secrets
   - cnpg-system
   - dashboard
-  - ddns-updater
   - default
   - external-secrets
   - finance-hub

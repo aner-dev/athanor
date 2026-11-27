@@ -51,3 +51,15 @@ plugins:
 musicbrainz:
   enabled: true
   searchlimit: 5
+  # GENRES: deliberately OFF, and this is a contract, not a preference.
+  #
+  # MusicBrainz assigns its own genre vocabulary. The Pansofia period is a
+  # CRITICAL VERDICT about one work (named critic + publication + date), and a
+  # work with no verdict is allowed to have NO period. Letting the musicbrainz
+  # plugin write `genre` would fill the single filterable period field with an
+  # aggregate guess, which is exactly what the period rule forbids
+  # (docs/research/classical-period-critical-sources.md, S10).
+  #
+  # Consequence, accepted: beets does not touch `genre`. Periods arrive later,
+  # from curated verdicts, through the applier (T10/T11).
+  genres: no

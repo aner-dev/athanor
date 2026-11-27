@@ -6,8 +6,9 @@ metadata:
 spec:
   description: >-
     Zero-trust isolation for the torrent plane (gluetun + qBit) in the shared
-    media family namespace. Ingress: qui only (same-namespace Web API
-    client, 8080). Egress only to the world lanes torrents need —
+    media family namespace. Ingress: the direct Web API clients (qui and the
+    arr managers lidarr/radarr/mylar3) on 8080. Egress only to the world lanes
+    torrents need —
     trackers/provider APIs over 443/TCP and the WireGuard handshake on
     51820/UDP plus the 1637/UDP provider lane (S2/S4: additive, 51820
     removal is the purchase-slice cutover). No Gateway route (S4). DNS is inherited
@@ -68,6 +69,34 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "media"
             app.kubernetes.io/name: "radarr"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 4. mylar3 -> qBit Web API (comics slice, S2/S3): the comics manager
+    #    sends its grab DIRECT over WebUI API v2, exactly like lidarr/radarr;
+    #    Prowlarr never proxies a download. Peer pinned to the app label, not
+    #    the family. Reciprocal egress half:
+    #    apps/media/mylar3/base/networking/cnp.yaml. Both ends must allow.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "mylar3"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 5. librarr -> qBit Web API (books slice, S4/S5): the books acquisition
+    #    writer sends its grab DIRECT over WebUI API v2, exactly like
+    #    lidarr/radarr/mylar3; Prowlarr never proxies a download. Peer pinned
+    #    to the app label with the namespace-prefixed short lane (ADR-040/061),
+    #    which matches librarr's own endpointSelector identity. Reciprocal
+    #    egress half: apps/media/librarr/base/networking/cnp.yaml. Both ends
+    #    must allow — Cilium admits a connection only when both do.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "librarr"
       toPorts:
         - ports:
             - port: "8080"

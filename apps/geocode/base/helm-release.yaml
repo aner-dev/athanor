@@ -39,6 +39,14 @@ spec:
                 echo "pgdata dir ready (volume root keeps lost+found beside it)"
             securityContext:
               allowPrivilegeEscalation: false
+            # Nano: tarea esporadica (mkdir/chown), segundos de vida.
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
         containers:
           nominatim:
             # mediagis/nominatim 5.3.3 — the maintained path for an
@@ -48,13 +56,21 @@ spec:
               tag: 5.3.3
               digest: sha256:168c30e20fbba0c2e8199fca7a8aa2640e8cc1a62f8b05b1958897796fdb38f1
             env:
-              # Address authority: keeps housenumbers + interpolation, drops POIs.
-              # `admin` would drop streets; `street` would stop reverse at street
-              # level. ADR-132 picked Nominatim for exactly this fidelity.
+              # `full`, not `address`: measured against the style sources, the
+              # `address` topic already carries place=suburb/neighbourhood and
+              # admin relations, so neighbourhoods resolve either way — but POIs
+              # (amenity/shop/tourism/craft) exist ONLY in `full`. Without them
+              # "search a restaurant or pharmacy by name" returns nothing, not a
+              # low rank. Country-scale cost: roughly 1.2x the address import.
+              # ADR-132 picked Nominatim for structured address fidelity; `full`
+              # keeps that and adds the POI names.
               PBF_URL: "https://download.geofabrik.de/south-america/argentina-latest.osm.pbf"
-              IMPORT_STYLE: "address"
+              IMPORT_STYLE: "full"
               IMPORT_WIKIPEDIA: "false"
-              THREADS: "4"
+              # 3, not 4: osm2pgsql forks one worker per thread and each carries
+              # its own maintenance_work_mem. At 4 threads the rank-26 geometry
+              # pass was OOM-killed (exitCode 137) with a 6Gi ceiling.
+              THREADS: "3"
               # No replication: data is frozen at import date and the rebuild is
               # a scheduled re-import (documented debt in ADR-132 consequences).
               UPDATE_MODE: "none"
@@ -63,7 +79,7 @@ spec:
               # maintenance_work_mem 10GB, effective_cache_size 24GB). On this
               # node those numbers OOM the import.
               POSTGRES_SHARED_BUFFERS: "512MB"
-              POSTGRES_MAINTENANCE_WORK_MEM: "1GB"
+              POSTGRES_MAINTENANCE_WORK_MEM: "768MB"
               POSTGRES_WORK_MEM: "32MB"
               POSTGRES_EFFECTIVE_CACHE_SIZE: "2GB"
               POSTGRES_MAX_CONNECTIONS: "50"
@@ -71,11 +87,25 @@ spec:
               - name: http
                 containerPort: 8080
                 protocol: TCP
+              # Photon imports from the same PostgreSQL instance over the
+              # Service; declaring the port here is what makes :5432 routable.
+              - name: pgsql
+                containerPort: 5432
+                protocol: TCP
             probes:
               # gunicorn binds :8080 only AFTER the import finishes. Importing a
               # country extract takes tens of minutes, so the startup gate has to
               # cover it; a liveness probe on :8080 during import would restart
               # the pod forever.
+              # Budget = periodSeconds x failureThreshold. Measured 2026-11-19:
+              # 90 x 20s = 30 min killed the import at exactly 30m29s
+              # (startedAt 12:37:31Z -> finishedAt 13:08:00Z) with SIGKILL, and
+              # the event read `failed startup probe, will be restarted`. The
+              # exitCode was 137, which is why it was first mistaken for an OOM.
+              # 240 x 30s = 120 min: `full` writes more tables than `address`
+              # (measured: the address run cleared rank 26 at ~35 min). Running
+              # out of budget mid-import leaves a crashed Postgres the entrypoint
+              # cannot recover — see odd/tasks/nominatim-startup-budget.md.
               startup:
                 enabled: true
                 custom: true
@@ -83,9 +113,9 @@ spec:
                   httpGet:
                     path: /status
                     port: 8080
-                  periodSeconds: 20
+                  periodSeconds: 30
                   timeoutSeconds: 5
-                  failureThreshold: 90
+                  failureThreshold: 240
               liveness:
                 enabled: true
                 custom: true
@@ -106,15 +136,22 @@ spec:
                   periodSeconds: 15
                   timeoutSeconds: 5
                   failureThreshold: 3
+            # Pequeno CPU (docs/conventions/hardware-limits.md: request-CPU
+            # 200m→100m medido sobre p99, no p95). Memoria intacta 3Gi (import
+            # picos + PG buffers). Limits intactos (4/10Gi cubren el import).
+            # Solo requests-CPU: scheduling, nunca runtime
+            # (odd/tasks/resource-management.md).
             resources:
               requests:
-                cpu: 500m
-                memory: 2Gi
-              # osm2pgsql needs ≥2 GB + a node cache the size of the pbf, plus
-              # the tuned Postgres. 6Gi is the working ceiling for a country.
+                cpu: 100m  # p99 43.8m over 48h (measured 2026-11-26); 100m floor
+                memory: 3Gi
+              # NOT the cause of the rank-26 restarts: those were the startup
+              # probe budget killing the import at exactly 30 min (exitCode 137
+              # from SIGKILL looks identical to an OOM). 10Gi stays as headroom
+              # for a 27Gi node, with the import budget proven by the probe fix.
               limits:
                 cpu: "4"
-                memory: 6Gi
+                memory: 10Gi
             # Root is required by the image (Embedded Postgres, useradd/chown,
             # service postgresql). Measured 2026-11-18: dropping ALL capabilities
             # leaves root without CHOWN/DAC_OVERRIDE, and the init dies with
@@ -138,11 +175,23 @@ spec:
       db:
         enabled: true
         type: persistentVolumeClaim
-        storageClass: longhorn-strict-local
+        # local-path, NOT longhorn-strict-local. Measured 2026-11-19: the
+        # Longhorn disk is 810 GiB with 794 GiB already scheduled against a
+        # ~729 GiB ceiling (storage-minimal-available-percentage=10), so the
+        # scheduler answers `ReplicaSchedulingFailure: insufficient storage` for
+        # any new volume regardless of size. The disk itself has 303 GiB free —
+        # the ceiling, not the space, is what blocks.
+        # local-path has no provisioning ceiling and this data is rebuildable by
+        # re-import, so losing Longhorn snapshots here costs nothing. The
+        # orphaned-volume cleanup (27 PVs, 635 GiB of scheduling debt) is tracked
+        # separately in odd/tasks/geocode-local-path.md.
+        storageClass: local-path
         accessMode: ReadWriteOnce
-        # ~13x the pbf as the documented rule of thumb (415 MB → ~5-8 GB);
-        # 25Gi leaves room for the pre-drop peak plus growth.
-        size: 25Gi
+        # Measured: an `address` import of Argentina settled at 11 GiB on disk.
+        # `full` adds the POI tables on top, so the headroom moves up instead of
+        # the ceiling: 40Gi. Longhorn allows expansion, and this lane recreates
+        # the claim anyway, so the resize costs nothing.
+        size: 40Gi
         annotations:
           helm.sh/resource-policy: keep
         # Mount the PARENT, not `.../16/main`: a fresh Longhorn volume carries a
@@ -168,3 +217,5 @@ spec:
         ports:
           http:
             port: 8080
+          pgsql:
+            port: 5432

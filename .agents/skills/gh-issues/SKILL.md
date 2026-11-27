@@ -95,7 +95,7 @@ task has already pinned an agent class and the harness refuses that pair
 
 ```sh
 # human-only: explicit keyring path (C1), never an agent's credential
-scripts/gh-harness.sh --profile human issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+scripts/gh-harness.sh --profile human issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md   # human-only: never-agent; one KeePassXC Allow per run
 ```
 
 `gh issue create --body-file` (not `--body`) is mandatory: it keeps the
@@ -134,7 +134,7 @@ mise run gh:issue:new -- --repo OWNER/NAME --title "..." --body-file /tmp/issue.
 Human-only (their own C1 from the keyring, asked for explicitly — never an agent; each run costs one KeePassXC Allow):
 
 ```sh
-scripts/gh-harness.sh --profile human issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
+scripts/gh-harness.sh --profile human issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish   # human-only: never-agent; one KeePassXC Allow per run
 ```
 
 The wrapper prints the **acting account** first (`publishing as <login>`) —

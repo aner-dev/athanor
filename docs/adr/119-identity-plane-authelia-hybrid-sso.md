@@ -109,6 +109,10 @@ original text left unclassified.
    of elevated Longhorn. There is no machine-uptime concept to bind to; a long absolute expiration is
    the honest mapping of "until the machine shuts down".
 
+## Amendment 2026-11-25 — the egress port set is not an SSOT
+
+The parenthetical in §9 enumerated the `ccnp-entity-ingress-gateway-envoy` egress ports as a snapshot for legibility. It is a reading taken at writing time, not a contract: each port is added where a route needs it, with its reason recorded inline in the policy, and the policy file is the only SSOT for the set. Two routes have since needed ports the §9 list does not name — `9091`, this ADR's own ext-authz hop (already stated there), and `9000`, the RustFS S3 API listener behind the `s3.athanor.local` route that phones and Museum use for presigned URLs (ADR-149; `odd/tasks/ente-photos-deployment.md` T12). The closed task record `odd/tasks/sso-authelia.md` keeps its own snapshot verbatim, as history.
+
 ## Related ADRs
 
 - ADR-050 (exposure axis) and ADR-026 (gateway placement) — the routes gaining filters sit on `internal-gateway`, not the internet-reachable external one.

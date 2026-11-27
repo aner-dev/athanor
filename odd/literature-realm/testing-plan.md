@@ -18,8 +18,9 @@
 > Written post-exec, honestly: the manifest slice (`fdf70db85`, `14d2f9d5d`,
 > `0e73db787`) landed **without** a T0 skeleton in its first commit, so standard
 > §2's exec-readiness half was skipped. This file does not backfill a skeleton as
-> if it had existed — the fetch log's `[! not fetched this session]` rows are the
-> cost of that, and they stay visible.
+> if it had existed — the fetch log originally carried `[! not fetched this
+> session]` rows as the cost of that; F4-F7 were paid on 2026-11-22 and the
+> original marker text is quoted here so the gap stays visible.
 
 ## 1. Fetch log
 
@@ -28,18 +29,19 @@
 | F1 | `apps/media/chaptarr/base/helm-release.yaml` + `apps/media/chaptarr/base/README.md` (repo-local envelope) | L2 | 2026-11-17 | engine tag and index digest; `/ping` anonymous with a 200 / 500-with-`Error` split when the config query throws; uid 568, `readOnlyRootFilesystem`, `emptyDir` `/tmp`; `strategy: Recreate`; `/config` 2Gi on `longhorn-strict-local`; `/data` = the whole `qbittorrent-data` claim with no subPath; no `/metrics`; no HTTPRoute (port-forward only) |
 | F2 | `odd/tasks/literature-realm.md` L3 plus L11-L14 (the feature doc's recorded upstream facts and envelope log) | L2 | 2026-11-17 | Readarr v1-compatible facade exists; no OPDS; self-declared beta ("Bugs are likely"); metadata served by the hosted `api2.chaptarr.com`; SQLite default, Postgres optional; #119 (SQLite write-transaction leak on large author imports) and #376 (EPUB bundle mis-match) are the two defects S1 makes decisive; `media/books` is a writer mount and `audiobooks` stays reserved (ADR-121) |
 | F3 | `apps/media/chaptarr/base/networking/cnp.yaml` + README section "Egress" + `docs/adr/122-l7-dns-egress-standard.md` | L2 | 2026-11-17 | the pod's only egress peer is the in-family gost proxy on `:8888`; no world lane and no `toFQDNs` peer, so a broken metadata leg must fail at the proxy address and can never leak direct — that is what W9's refutation is built on |
-| F4 | The pinned image's `/ping` handler, upstream `chaptarr/chaptarr` at tag `0.9.1000`, path `src/Chaptarr.Http/Ping/PingController.cs` | L1 | `[! not fetched this session]` | would confirm at source that the handler is `[AllowAnonymous]` and answers 500 when the config-repository query throws; today W1, W4 and W7 rest on F1's reading of it |
-| F5 | Upstream README and release notes for `0.9.1000` (`github.com/chaptarr/chaptarr`) | L1 | `[! not fetched this session]` | the beta posture ("Bugs are likely") and what upstream itself calls supported — restated from F2 (L3), not re-read this session |
-| F6 | Upstream issues #119 (SQLite write-transaction leak on large author imports) and #376 (EPUB bundle mis-match) | L3 | `[! not fetched this session]` | the exact reproduction shape, the log signature and the observable of a mis-matched bundle; without it W7 and W8 assert the repo's restatement of the defects, not their measured signature |
-| F7 | Upstream `tests/` and CI workflows for the pinned version | L1 | `[! not fetched this session]` | which of W1-W9 upstream already holds, i.e. what authority a red here would carry |
+| F4 | The pinned image's `/ping` handler, upstream `chaptarr/chaptarr` at tag `0.9.1000`, path `src/Chaptarr.Http/Ping/PingController.cs` | L1 | 2026-11-22 | https://raw.githubusercontent.com/chaptarr/chaptarr/v0.9.1000/src/Chaptarr.Http/Ping/PingController.cs :22-26 has `[AllowAnonymous]`, `[HttpGet("/ping")]` and `[HttpHead("/ping")]`; :30 `_cache.Get("ping", _configRepository.All, TimeSpan.FromSeconds(5));`; :32-37 catches `Exception` and returns `StatusCode(StatusCodes.Status500InternalServerError, new PingResource { Status = "Error" })`; :40-43 returns 200 with Status `OK`. Both F1 claims hold at source; this is the W4 200-vs-500 observable. |
+| F5 | Upstream README and release notes for `0.9.1000` (`github.com/chaptarr/chaptarr`) | L1 | 2026-11-22 | https://raw.githubusercontent.com/chaptarr/chaptarr/v0.9.1000/README.md: "Chaptarr is beta software. It is under active development. Bugs are likely; breaking changes less so, but still possible. Keep backups of your library, turn on the recycling bin, and don't point it at a library you can't afford to lose." and "Docker is currently the only supported way to run Chaptarr. Chaptarr is developed and tested in Docker. Releases do not include native install packages..."; https://api.github.com/repos/chaptarr/chaptarr/releases/tags/v0.9.1000: migration 126/128 backfills, `prerelease:false`, no assets. No Helm method in README. |
+| F6 | Upstream issues #119 (SQLite write-transaction leak on large author imports) and #376 (EPUB bundle mis-match) | L3 | 2026-11-22 | https://api.github.com/repos/chaptarr/chaptarr/issues/119: OPEN, label bug, "[BUG] PendingAuthorImport infinite retry + SQLite lock cascade + DiscoveryWorker ebook settings inheritance failure - bug discovered during large library migration (3,600+ authors)"; reporter version 0.9.936.0, **not the pin**; 3,500+ author folders, dead Goodreads IDs gr:2768/gr:270174/gr:7594992, OverallStatus=3, MaxAttempts=0, AttemptCount 400+, then `SQLite Error 5: 'database is locked'` and `[400:BadRequest] [POST] at [https://api2.chaptarr.com/api/v5/authors/diff]`; commenters confirm the lock cascade, and one states the leaked-transaction diagnosis is reporter-supplied, not upstream-confirmed. https://api.github.com/repos/chaptarr/chaptarr/issues/376: OPEN, "[BUG] Ebook matched to a bundle via `subjects`/`genres` tags, ignoring an exact `title` tag"; reported on chaptarr/chaptarr:0.9.1000; EPUB `title: Threshing Day` matched to "Fourth Wing, Iron Flame" (BookId 335) instead of BookId 311 via `book_proved_by` subjects/genres; queue `importBlocked`, manual import filed under the bundle, later `path does not exist`. |
+| F7 | Upstream `tests/` and CI workflows for the pinned version | L1 | 2026-11-22 | https://github.com/chaptarr/chaptarr at tag `v0.9.1000` (commit 04c1ed1f): no top-level `tests/`; suites are `upstream:src/Chaptarr.Core.Test/**` and `upstream:frontend/build/*.test.cjs`, CI in `upstream:.github/workflows/{build,docker-publish,nuget-audit,release}.yml`. W4 has only build.yml's readiness smoke, `if curl -fsS "http://127.0.0.1:8789/ping" >/dev/null 2>&1; then ready="yes"`. W5 adjacent `upstream:src/Chaptarr.Core.Test/Http/Authentication/BasicAuthenticationHandlerFixture.cs`; W7 adjacent `upstream:src/Chaptarr.Core.Test/PendingImport/PendingAuthorImportControllerFixture.cs` (`retrying_row_beyond_the_legacy_ceiling_should_remain_visible_as_retrying`, AttemptCount=101, MaxAttempts=0); W8 adjacent `upstream:src/Chaptarr.Core.Test/Books/WorkIdMatcherFixture.cs` and `upstream:frontend/build/check-manual-import-confirmation.cjs`; W9 adjacent `Http/DirectProxyTransportFixture.cs`, `Http/GlobalProxySettingsResolverFixture.cs`, `Http/ProxyBypassResolutionFixture.cs`, `Http/Proxy/ManagedWebProxyFactoryFixture.cs` under `upstream:src/Chaptarr.Core.Test/`. W1/W2/W3/W6: no upstream test identified. CI runs python3 build-tools/run-core-tests.py on Linux/Windows/macOS plus a PostgreSQL migration job. |
 | F8 | `docs/conventions/workload-conformance-standard.md` §3-§6 plus `scripts/check-workload-plan.sh` (the SSOT of this file's shape) | L2 | 2026-11-17 | the closed sets (`present` / `absent` / `unknown`, evidence class, lane), the required columns, and what a green here does and does not prove |
 
 > Layers per `docs/conventions/workload-conformance-standard.md` §4: **L1** = the
 > engine's own docs/source for the **pinned** version, **L2** = the repo-local
 > envelope plus the feature doc's recorded upstream evidence, **L3** = documented
 > failure modes (issue threads). A row citing a search snippet would be a lead,
-> not a row; none is cited. F4-F7 are the rows this plan owes and has not paid;
-> they are not omitted, they are marked.
+> not a row; none is cited. F4-F7 were owed at authoring time and were paid on
+> 2026-11-22 from the tagged sources above; they were not omitted — the original
+> markers recorded the gap until then.
 
 ## 2. Testable surface census
 
@@ -71,39 +73,54 @@
   `/api/v1/health`, `/api/v1/author`, `/api/v1/book`, `/api/v1/rootfolder`,
   `/api/v1/queue`, `/api/v1/command` and `/api/v1/config/host`, and none of them
   is confirmed for Chaptarr `0.9.1000` by any fetched source: **unknown**
-  `[! F4/F5 not fetched this session]`. Consequence: no row in §4 names a resource
+  `[! F4/F5 fetched 2026-11-22; neither names a resource path]`. Consequence: no row in §4 names a resource
   path; W4/W5 use `/ping` and the `/api/v1/health` gate, both of which F1 does
   name.
 - **Structured log format and a settable level.** F1 says only "container logs
   through the standard pipeline". Whether lines are structured (JSON), which
   fields they carry, and whether the level is settable without a UI click:
-  **unknown** `[! F5/F7 not fetched this session]`. W7 therefore counts a
+  **unknown** `[! F5/F7 fetched 2026-11-22; neither names a log format or settable level]`. W7 therefore counts a
   substring and says so in its `Cannot prove` column.
 - **An observable library-import or scan trigger over the API.** F2 records the
   facade and the feature doc records a library import, but no fetched source
   names the command or the queue endpoint that reports one: **unknown**
-  `[! F4/F6 not fetched this session]`. Consequence: the import is triggered by
+  `[! F4/F6 fetched 2026-11-22; F6 names a hosted authors/diff POST and queue state, not a Chaptarr-side trigger]`. Consequence: the import is triggered by
   the operator in the UI (W7, W8 are `human-attest`), never by an agent-issued
   API call.
 - **A status/version or schema surface** (`/api/v1/system/status`, `/swagger`,
-  `/api/v1/openapi.json`): **unknown** `[! F4/F5 not fetched this session]`. This
+  `/api/v1/openapi.json`): **unknown** `[! F4/F5 fetched 2026-11-22; neither names one]`. This
   is why no row asserts a version string — the pin is asserted by the manifest,
   not by the app.
-- **The SQLite lock symptom's exact signature.** F2 names the defect as a
-  write-transaction leak on large author imports; the literal log line
-  (`database is locked`, `SQLITE_BUSY`, a timeout) and whether it lands in
-  container logs or only under `/config/logs`: **unknown**
-  `[! F6 not fetched this session]`. W7 therefore asserts the documented `/ping`
-  500 path, which F1 does name, plus a substring count whose blind spot is stated.
-- **The #376 EPUB bundle mis-match's observable.** Whether a mis-matched bundle is
-  visible in a list/detail field or only by opening each book: **unknown**
-  `[! F6 not fetched this session]`. W8 is `human-attest` for that reason.
+- **The SQLite lock symptom's exact signature.** F6 now supplies the literal
+  signature: `SQLite Error 5: 'database is locked'`, OverallStatus=3,
+  MaxAttempts=0, AttemptCount 400+, followed by
+  `[400:BadRequest] [POST] at [https://api2.chaptarr.com/api/v5/authors/diff]`;
+  the write-transaction-leak diagnosis is reporter-supplied, and one commenter
+  says it is not upstream-confirmed. Still **unknown**: whether the line lands in
+  container logs or only under `/config/logs`
+  (`[! F6 fetched 2026-11-22; an issue thread is not this deployment's log routing]`).
+  W7 can now assert the literal F6 supplies, plus a substring count whose blind
+  spot is stated.
+- **The #376 EPUB bundle mis-match's observable.** F6 now names the symptom:
+  an exact `title: Threshing Day` tag loses to `subjects`/`genres` matching a
+  bundle (BookId 335 instead of 311) via `book_proved_by`, with queue
+  `importBlocked`, a manual import filed under the bundle and a later
+  `path does not exist`. Still **unknown**: which list/detail field exposes the
+  wrong BookId (`[! F6 fetched 2026-11-22; issue-thread symptoms, not a fetched
+  field name]`). W8 stays `human-attest` for that reason.
 - **`/config/logs/*.log` files, rotation and retention.** F1 lists "the logs" as
   part of `/config` state but names no path and no rotation rule: **unknown**
-  `[! F4 not fetched this session]`.
-- **An upstream test suite or CI job asserting the same behaviour:** **unknown**
-  `[! F7 not fetched this session]`. A red in W1-W9 has no upstream authority to
-  compare against until F7 is read.
+  `[! F4 fetched 2026-11-22; PingController names no log path]`.
+- **An upstream test suite or CI job asserting the same behaviour:** F7 is now
+  read: suites are `upstream:src/Chaptarr.Core.Test/**` and
+  `upstream:frontend/build/*.test.cjs`, CI in
+  `upstream:.github/workflows/{build,docker-publish,nuget-audit,release}.yml`;
+  the only `/ping` assertion is build.yml's readiness smoke
+  (`if curl -fsS "http://127.0.0.1:8789/ping" >/dev/null 2>&1; then ready="yes"`),
+  not the 500 branch. W5/W7/W8/W9 have adjacent fixtures, W1/W2/W3/W6 have
+  none. **unknown** remains: a suite asserting W1-W9's behaviour, so a red here
+  still has no upstream authority to compare against
+  (`[! F7 fetched 2026-11-22; no equivalent assertion found]`).
 
 ## 3. Decoupling check
 
@@ -149,10 +166,10 @@
 | W1 | Does the container actually run as uid 568, or does the non-root branch of the entrypoint only look configured? | `kubectl -n media exec deploy/chaptarr -c chaptarr -- id -u` | `568` | api-read | live | F1 | that the pod-level `runAsUser` is what produced it rather than an image that baked in 568; the manifest half is P-series render, the effect is this row |
 | W2 | Is the root filesystem immutable from inside the process, so the only writable paths are the two mounts? | `kubectl -n media exec deploy/chaptarr -c chaptarr -- sh -c 'echo probe > /chaptarr-ro-probe; echo rc=$?'` | `rc=1`, with `Read-only file system` on stderr and no file created | api-read | live | F1 | that `/tmp` and `/config` are simultaneously writable — that is W3 and W6; this row only proves the write is refused |
 | W3 | Is `/config` genuinely the app's state, and does that state survive a pod delete under `strategy: Recreate`? | `kubectl -n media exec deploy/chaptarr -c chaptarr -- sha256sum /config/config.xml > /tmp/chaptarr-cfg-before.txt; kubectl -n media delete pod -l app.kubernetes.io/name=chaptarr; kubectl -n media wait --for=condition=Ready pod -l app.kubernetes.io/name=chaptarr --timeout=300s; kubectl -n media exec deploy/chaptarr -c chaptarr -- sh -c 'sha256sum /config/config.xml; test -s /config/chaptarr.db; echo db_ok=$?'` | `db_ok=0` and the `/config/config.xml` digest identical to the saved first line | lane-mutation | live | F1 | that a *node-level* interruption leaves the Longhorn volume intact (P5 and the backup lane hold that half); the pod delete is a live mutation, so the human executes it and the agent only reads before/after |
-| W4 | After a restart, does the pod serve `/ping` at all — i.e. did it come back into databases it can read? | `kubectl -n media port-forward svc/chaptarr 18789:8789 >/dev/null 2>&1 & PF=$!; sleep 3; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18789/ping; kill $PF` | `200` | api-read | live | F1 | that the schema is *correct* rather than merely readable, and that no migration re-ran destructively — `/ping` is the config-repo state check, not a migration audit |
+| W4 | After a restart, does the pod serve `/ping` at all — i.e. did it come back into databases it can read? | `kubectl -n media port-forward svc/chaptarr 18789:8789 >/dev/null 2>&1 & PF=$!; sleep 3; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18789/ping; kill $PF` | `200` | api-read | live | F1, F4 | that the schema is *correct* rather than merely readable, and that no migration re-ran destructively — `/ping` is the config-repo state check, not a migration audit |
 | W5 | Is the API-key gate the only way into `/api/v1/*`, or is the facade open? | `kubectl -n media port-forward svc/chaptarr 18789:8789 >/dev/null 2>&1 & PF=$!; sleep 3; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18789/api/v1/health; kill $PF` | `401` | api-read | live | F1 | the authenticated 200 half: the app-minted key lives in `/config/config.xml`, and a command that prints it is a defect in this plan, so that read is deferred until the key is adopted into OpenBao (§5) |
 | W6 | Is `/data/media/books` the writer mount — visible and writable as 568, with no subPath anywhere between claim and library root? | `kubectl -n media exec deploy/chaptarr -c chaptarr -- sh -c 'ls -ldn /data/media/books; test -w /data/media/books; echo w=$?; ls /data'` | a `drwxrwxr-x` line owned `568 568`, `w=0`, and `ls /data` listing both `media` and `torrents` | api-read | live | F1 | that `link(2)` between `torrents/complete` and `media/books` succeeds — that is a Phase B import property and no file is hardlinked in Phase A; same-device is implied by the single mount, not measured |
-| W7 | Does a large-author import against the real corpus reproduce #119's SQLite write-transaction leak, or does the instance stay healthy under it? | `kubectl -n media logs deploy/chaptarr --since=2h > /tmp/chaptarr-import.txt; grep -c 'database is locked' /tmp/chaptarr-import.txt` (operator triggers the import in the UI first, then `/ping` per W4) | `0` matching lines, and `/ping` still `200` after the import finishes | human-attest | live | F1, F6 | the leak's signature is unverified (§2.1, F6 not fetched), so a `0` here proves "no line matching that literal", not "no leak"; the 1024Mi cap is what makes a leak visible as pressure instead of an OOMKill, and that cap is envelope |
+| W7 | Does a large-author import against the real corpus reproduce #119's SQLite write-transaction leak, or does the instance stay healthy under it? | `kubectl -n media logs deploy/chaptarr --since=2h > /tmp/chaptarr-import.txt; grep -c 'database is locked' /tmp/chaptarr-import.txt` (operator triggers the import in the UI first, then `/ping` per W4) | `0` matching lines, and `/ping` still `200` after the import finishes | human-attest | live | F1, F6 | F6 now supplies the literal signature, but the leaked-transaction diagnosis is reporter-supplied and one commenter says it is not upstream-confirmed; a `0` proves "no line matching that literal in the last 2h", not "no leak"; the 1024Mi cap is what makes a leak visible as pressure instead of an OOMKill, and that cap is envelope |
 | W8 | Do imported EPUB bundles land under their own title, or does #376 mis-match them? | `kubectl -n media exec deploy/chaptarr -c chaptarr -- ls -R /data/media/books > /tmp/books-tree.txt` (operator walks the imported list in the UI against that tree) | `0` books whose file set belongs to another title, and the on-disk book count equal to the count the operator attests in the UI | human-attest | live | F2, F6 | that "belongs to another title" is machine-decidable: no fetched source gives a list/detail field for it (§2.1), so the comparison is the operator's, recorded with a date |
 | W9 | Does the metadata leg reach `api2.chaptarr.com` through gost, so an author lookup returns metadata instead of failing closed? | `kubectl -n media logs deploy/chaptarr --since=30m > /tmp/chaptarr-meta.txt; grep -c '407' /tmp/chaptarr-meta.txt` (after the operator refreshes one author) | `0` occurrences of `407`, and the operator attests one author came back with metadata | human-attest | live | F2, F3 | the proxy-side half: gost's own log format and whether it records per-request target names is unverified, so "the packet used the proxy" is inferred from a fail-closed failure mode, never observed at gost |
 
@@ -230,7 +247,7 @@ so a green Phase A that never reached it would answer a different question.
 |---|---|
 | Workload verdict | `unverifiable` |
 | Assertions | 0 passed / 0 failed / 9 not-run |
-| Unverifiable surfaces | every §2.1 bullet: Readarr v1 resource paths, structured-log format and settable level, an API-visible import/scan trigger, a status/version or schema surface, the #119 log signature, the #376 mis-match observable, `/config/logs` paths and rotation, an upstream suite asserting the same |
+| Unverifiable surfaces | every §2.1 bullet still open after F4-F7: Readarr v1 resource paths, structured-log format and settable level, an API-visible import/scan trigger, a status/version or schema surface, where the #119 literal is logged (the literal itself is F6-sourced and W7-assertable), which list/detail field exposes the #376 mis-match (the symptom is F6-sourced and W8-assertable), `/config/logs` paths and rotation, an upstream suite asserting the same (F7 found adjacent fixtures and CI smoke only) |
 | Blocked assertions | all nine: no lane ran this session (no cluster access), so W1-W9 have no recorded run. W3 additionally needs a human-executed live pod delete, and W7/W8/W9 need the operator's UI actions before the read-only half can run |
 | Envelope verdict (not this plan's) | `mise run testing:contract` not run this session; with `CONFORMANCE_CLUSTER` undeclared it cannot exceed `INCOMPLETE` |
 | Pre-PR phase | `unverifiable` + `INCOMPLETE` → **INCOMPLETE, not a pass** |
@@ -253,7 +270,7 @@ so a green Phase A that never reached it would answer a different question.
 - **A gap** — a `W#` with a recorded run whose `Expected` did not hold, or a §2.1
   surface whose absence makes a `W#` unfalsifiable. Each gap is the human's to
   close one of three ways: record the residual risk in the feature doc's
-  `## Log`, scope a follow-up (the F4-F7 fetch, or the claim overlay below), or
+  `## Log`, scope a follow-up (the claim overlay below; F4-F7 are paid in §1), or
   run the lane.
 - **`accepted`** — requires recorded evidence for W1-W9 on `live` post-merge, or
   W1/W2/W4/W5/W6 on a disposable instance plus W3/W7/W8/W9 on live with a dated
@@ -263,9 +280,13 @@ so a green Phase A that never reached it would answer a different question.
   corpus (W7), a mis-matched bundle set (W8), state lost across a restart (W3,
   W4), or a rootfs/identity contract that does not hold (W1, W2).
 
-> **Next, in order.** (1) Pay the fetch debt F4-F7 — that alone converts three
-> `unknown` surfaces into assertions. (2) Give the k3d lane a claim/StorageClass
-> overlay so W1/W2/W4/W5/W6 can run without touching prod (the lane's own
+> **Next, in order.** (1) F4-F7 are paid: the `/ping` 500-with-`Error` observable
+> (W4), the #119 `database is locked` + `authors/diff` 400 signature (W7) and the
+> #376 exact-title-vs-`subjects`/`genres` mis-match with BookId 335 vs 311 and
+> `importBlocked` (W8) are now source-backed — those three observables are
+> assertable, but the verdict does not move: W1-W9 remain `not-run`, the workload
+> is `unverifiable` and the pair is `INCOMPLETE`. (2) Give the k3d lane a
+> claim/StorageClass overlay so W1/W2/W4/W5/W6 can run without touching prod (the lane's own
 > definitions install Cilium and Flux only; today the pod would sit Pending on two
 > missing claims). (3) Run the lane and record its log. (4) Only then the live
 > post-merge moment, with W3's pod delete and the W7/W8/W9 operator actions, and

@@ -80,7 +80,7 @@ With explicit per-operation authorization the whole ceremony runs in ONE shell;
 the `bao:auth` pop-up IS that authorization, and the lane never authenticates.
 
 ```sh
-eval "$(mise run bao:auth)"   # the pop-up authorizes this operation
+eval "$(mise run bao:auth -- --root)"   # the pop-up authorizes this operation
 mise run contract:ceremony -- --proposal /tmp/x.yaml --ceremony-map /tmp/x.map --dry-run
 # operator reads the diff, then reruns with the printed digest
 mise run contract:ceremony -- --proposal /tmp/x.yaml --ceremony-map /tmp/x.map --approved-diff --proposal-sha256 <digest>
@@ -102,6 +102,31 @@ mise run contract:ceremony -- --proposal /tmp/x.yaml --ceremony-map /tmp/x.map -
   `--strict-material` is refused because it contradicts the ceremony it feeds.
 - After a successful insert the script stages that one file itself
   (`git add -- <contract>`, logged) and never commits; `--no-stage` opts out.
+
+### First-time onboarding (measured 2026-11-25, ente)
+
+A payload for an app that does not exist yet hits two refusals the molds above
+assume away. Both are answers, not obstacles:
+
+- **`preserve` needs something to preserve.** `k8s/<ns>/<app>.db_username` with
+  `generator: preserve` fails hard on a missing record
+  (`ERROR preserve: ... is missing and must not be generated`). For a first
+  onboarding either declare the username `random:hex32` (the value only has to
+  match what the consumer reads back from the same Secret) or seed it before
+  converge. Seeding is one line and never prints the value:
+  `bao kv put secret/k8s/<ns>/<app> db_username=<name>`.
+- **Bucket-scoped credentials do not exist until you mint them.** The
+  `<APP>_S3_*` mold is `external:`: it reads the pair from the environment at
+  converge. Onboard the identity first with `rc admin` (see
+  `docs/conventions/rustfs-ops.md`, including the port-forward it needs), export
+  `ENTE_S3_ACCESS_KEY`/`..._SECRET_KEY` (and the backup pair) into the converge
+  shell, and the pair lands in OpenBao without transiting a transcript.
+- **The applier never amends.** `contract-apply.sh` adds payloads and refuses to
+  change an existing property (`... is already declared by the contract; this
+  applier adds payloads, it never amends them`). One wrong generator at first
+  apply is not fixable from the agent side: get the generator right before the
+  ceremony, and treat a second proposal for the same property as a signal to stop
+  and re-plan.
 
 ### One map per proposal
 

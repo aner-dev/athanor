@@ -17,17 +17,20 @@ resources:
   - ../qbittorrent/base # torrent plane: gluetun + qBit + pf-update (L1)
   - ../qui/base # qui: human WebUI for qBit (internal HTTPRoute only)
   - ../navidrome/base # navidrome: music server, RO subPath of qbittorrent-data
-  - ../komga/base # komga: comics/manga reader (RO subPath of qbittorrent-data), reader-only slice
+  - ../komga/base # komga: comics/manga/ebooks reader (three RO subPaths of qbittorrent-data), reader-only slice
   - ../romm/base # romm: games catalog (L3c) — two controllers: web app + in-pod MariaDB, RO subPath of qbittorrent-data
   - ../jellyfin/base # jellyfin: video reader (L4, Cine Harness S2) — RO subPaths of qbittorrent-data (movies/tv/youtube)
   - ../lidarr/base # lidarr: music library manager (L3b), idle until the VPN month
   - ../radarr/base # radarr: movies library manager (S4/T0), idle until the VPN month
+  - ../mylar3/base # mylar3: comics acquisition manager (S2/S3), idle until VPN/provider; no storage line by design
+  - ../tankarr/base # tankarr: manga acquisition chart source only (OCI pinned); no HelmRelease/CNP yet
   - ../bazarr/base # bazarr: subtitle sidecar (S3) — pulls from Radarr, writes .srt siblings of the video files
   - ../beets/base # beets: suspended tag-writer toolbox (S10), never scheduled — manual only
   - ../slskd/base # slskd: Soulseek daemon, idle (no-connect) until the VPN month
   - ../gost/base # gost: HTTP+SOCKS forward proxy for arr metadata (arr-forward-proxy)
   - ../soularr/base # soularr: Lidarr<->slskd bridge, idle until L3b lands Lidarr
   - ../chaptarr/base # chaptarr: literature pilot (L3d), IMPORT-ONLY — no indexer, no acquisition, port-forward only
+  - ../librarr/base # librarr: books acquisition writer (S4), Prowlarr-only registry, internal route only
   - ../audiobookshelf/base # audiobookshelf: spoken library (spoken-pkm-pipeline T7), RW subPaths of qbittorrent-data
   - ../transcribe/base # transcribe: batch STT CronJob toolbox (spoken-pkm-pipeline T8), suspended — manual clone only
   # Longhorn RecurringJobs live in longhorn-system (own overlays — the bases'
@@ -36,12 +39,15 @@ resources:
   # `jellyfin`, `bazarr`, `slskd` (never `default`). soularr has no PVC of its
   # own: its only state is the rendered config.ini, rebuilt from the contract on
   # every start.
-  # `komga` protects its /config database (libraries, read progress, users).
+  # `komga` protects its /config database (comics/manga/ebooks library
+  # registration, read progress, users) — no new group for the ebooks slice.
   # `audiobookshelf` protects its /config sqlite (users, libraries, listening
   # progress) — NOT regenerable from the audio files.
   # `transcribe` has NO RecurringJob: its cache PVC is re-pullable weights.
   # `chaptarr` protects its /config database (authors, books, profiles, history)
   # — the only irreplaceable state of the literature pilot.
+  # `librarr` protects its /config sqlite (library graph, wanted list, requests)
+  # — not derivable from the books on the shared claim.
   # `romm` protects BOTH of its claims in one group: `romm-data` (saves + save
   # states: irreplaceable) and `romm-db-data` (the catalog DB: a renewable
   # cache, enrolled because the delta is cheap).
@@ -63,6 +69,7 @@ resources:
   - ../bazarr/base/storage
   - ../slskd/base/storage
   - ../chaptarr/base/storage
+  - ../librarr/base/storage
   - ../audiobookshelf/base/storage
   - ../transcribe/base/storage
 

@@ -23,6 +23,17 @@ spec:
         - host
       toPorts:
         - ports: [{ port: "8080", protocol: TCP }]
+    # Photon (namespace `suggest`) imports from this database, and without this
+    # rule the hop dies with `No route to host` — measured from another pod,
+    # which is how the pod-to-pod deny reads when only ingress rules exist. The
+    # database role behind it is `photon`: LOGIN with GRANT SELECT on the public
+    # schema and nothing else, so this lane can read placex, never write it.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "suggest"
+            app.kubernetes.io/name: "photon"
+      toPorts:
+        - ports: [{ port: "5432", protocol: TCP }]
   egress:
     # The import fetches the extract at container start; after that the pod is
     # offline by construction (UPDATE_MODE=none, FREEZE=true).

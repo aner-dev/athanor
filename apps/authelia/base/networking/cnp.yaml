@@ -42,6 +42,17 @@ spec:
     #    namespace and silently matches nothing). Without this lane the token
     #    exchange hits POLICY_DENIED and the app fails closed with a generic
     #    OAuth error, which is the honest failure but a dead login.
+    #
+    #    DELIBERATELY absent: the `jellyfin` client (odd/tasks/jellyfin-sso.md
+    #    T1). Its server-side legs never reach this pod directly — the OIDC
+    #    issuer name `auth.athanor.local` is dialled through the in-cluster TLS
+    #    bridge, whose own policy already carries the
+    #    `authelia-in-cluster-issuer` -> authelia:9091 lane below. Lanes are
+    #    per-consumer (apps/observability/grafana/base/networking/cnp.yaml:112-125
+    #    is the mold), so adding a jellyfin peer here would describe traffic that
+    #    does not exist; the lane jellyfin actually needs lives in
+    #    apps/media/jellyfin/base/networking/cnp.yaml and its ingress half in
+    #    networking/in-cluster-issuer/cnp.yaml.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "grafana"

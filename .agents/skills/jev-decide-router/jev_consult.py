@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
 """Shadow consultation of jev-1.13-free via the systemone decision endpoint.
 
-Observe-only: answers easy/hard/null, never acts. Any failure (non-200,
-timeout, unparseable, open circuit) degrades to silent skip (decision null,
-exit 0). The key is read from ~/.gentle-shell/agent/auth.json into memory
-only and never printed or logged. Log lines carry hashes/lengths, never
-prompt text or secrets.
+Default path is observe-only: answers easy/hard/null, never acts. Any failure
+(non-200, timeout, unparseable, open circuit) degrades to silent skip (decision
+null, exit 0) and the process always exits 0, so a consultation can never change
+what the caller does.
+
+Opt-in `--gate` (enforcing instrument, never enabled by default) maps the
+decision to an exit code instead: 0 = easy, 1 = hard, 2 = fallback (error,
+timeout, open circuit, or undecided). Exit 2 is the fail-open branch: the
+caller proceeds with its own default, so a broken classifier never blocks.
+Exit 1 is a routing signal, not an error — callers use explicit checks, not
+`set -e`.
+
+The key is read from ~/.gentle-shell/agent/auth.json into memory only and
+never printed or logged. Log lines carry hashes/lengths, never prompt text or
+secrets. One human-readable line goes to stderr per consultation
+(`jev: hard (conf 0.87, 0.42s, http 200)`, `undecided` when there is no
+decision) so usage surfaces in the session transcript; stdout stays JSON.
 """
 import argparse
 import hashlib
@@ -29,6 +41,12 @@ CRITERIA = {"easy": "Greetings, probes, single facts, trivial generations, redir
 DEFAULT_LOG = os.path.expanduser("~/.local/share/jev-shadow/decisions.jsonl")
 DEFAULT_CIRCUIT = os.path.expanduser("~/.local/share/jev-shadow/.circuit")
 BUDGET_S = 60.0
+# --gate exit codes: the decision is a routing signal, not an error. Anything
+# that is not a usable decision is the fail-open branch (2).
+GATE_EXIT = {"easy": 0, "hard": 1}
+GATE_ERROR = 2
+FALLBACK = {"decision": None, "confidence": None, "latency_s": 0.0,
+            "http_status": -1, "circuit_open": False}
 
 
 def load_key(path=AUTH_PATH):
@@ -90,17 +108,17 @@ def consult(state, endpoint=ENDPOINT, timeout=5, circuit=DEFAULT_CIRCUIT):
     if circuit and circuit_open(circuit):
         return {"decision": None, "confidence": None, "latency_s": 0.0,
                 "http_status": 0, "circuit_open": True}
-    body = json.dumps({"model": "jev-1.13-free", "state": state,
-                       "questions": {"route": {"type": "choice",
-                                               "instructions": INSTRUCTIONS,
-                                               "criteria": CRITERIA}}}).encode()
-    req = urllib.request.Request(endpoint, data=body,
-                                 headers={"Content-Type": "application/json",
-                                          "Accept": "application/json",
-                                          "User-Agent": UA})
-    req.add_header("Authorization", "Bearer " + load_key())
     t0 = time.monotonic()
     try:
+        body = json.dumps({"model": "jev-1.13-free", "state": state,
+                           "questions": {"route": {"type": "choice",
+                                               "instructions": INSTRUCTIONS,
+                                               "criteria": CRITERIA}}}).encode()
+        req = urllib.request.Request(endpoint, data=body,
+                                     headers={"Content-Type": "application/json",
+                                              "Accept": "application/json",
+                                              "User-Agent": UA})
+        req.add_header("Authorization", "Bearer " + load_key())
         with urllib.request.urlopen(req, timeout=timeout) as r:
             lat, http = time.monotonic() - t0, r.status
             dec, conf = parse_answer(json.loads(r.read().decode()))
@@ -115,19 +133,57 @@ def consult(state, endpoint=ENDPOINT, timeout=5, circuit=DEFAULT_CIRCUIT):
             "circuit_open": False}
 
 
+def gate_exit_code(res):
+    """Map a consultation result to the --gate exit code (0 easy, 1 hard, 2 else)."""
+    try:
+        return GATE_EXIT.get(res.get("decision"), GATE_ERROR)
+    except AttributeError:
+        return GATE_ERROR
+
+
+def gated_consult(state, endpoint=ENDPOINT, timeout=5, circuit=DEFAULT_CIRCUIT):
+    """consult() behind a fail-open wall: any raise becomes the null fallback."""
+    t0 = time.monotonic()
+    try:
+        return consult(state, endpoint=endpoint, timeout=timeout, circuit=circuit)
+    except Exception:
+        try:
+            if circuit:
+                mark_failure(circuit)
+        except Exception:
+            pass
+        return {**FALLBACK, "latency_s": round(time.monotonic() - t0, 3)}
+
+
+def notice(res):
+    """Human-readable one-liner for stderr; decision/conf/latency/http only, never text."""
+    conf = res.get("confidence")
+    conf = f"{conf:.2f}" if isinstance(conf, (int, float)) else "-"
+    return (f"jev: {res.get('decision') or 'undecided'} "
+            f"(conf {conf}, {res.get('latency_s')}s, http {res.get('http_status')})")
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Shadow consult jev-1.13-free (observe-only).")
+    ap = argparse.ArgumentParser(
+        description="Shadow consult jev-1.13-free (observe-only; --gate is opt-in).")
     ap.add_argument("prompt", nargs="?", help="prompt text (or stdin)")
     ap.add_argument("--log", default=os.environ.get("JEV_SHADOW_LOG", DEFAULT_LOG))
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--timeout", type=float, default=5)
     ap.add_argument("--endpoint", default=ENDPOINT)
     ap.add_argument("--circuit", default=os.environ.get("JEV_SHADOW_CIRCUIT", DEFAULT_CIRCUIT))
+    ap.add_argument("--gate", action="store_true",
+                    help="enforcing instrument: exit 0 easy, 1 hard, 2 fallback "
+                         "(error/timeout/undecided); default is shadow, always exit 0")
     a = ap.parse_args(argv)
     state = a.prompt if a.prompt else (sys.stdin.read() if not sys.stdin.isatty() else "")
     if not state or not state.strip():
         ap.error("no prompt text (arg or stdin)")
-    res = consult(state, endpoint=a.endpoint, timeout=a.timeout, circuit=a.circuit)
+    if a.gate:
+        res = gated_consult(state, endpoint=a.endpoint, timeout=a.timeout,
+                            circuit=a.circuit)
+    else:
+        res = consult(state, endpoint=a.endpoint, timeout=a.timeout, circuit=a.circuit)
     line = {"prompt_hash": hashlib.sha256(state.encode()).hexdigest(),
             "prompt_len": len(state), "decision": res["decision"],
             "confidence": res["confidence"], "latency_s": res["latency_s"],
@@ -139,7 +195,11 @@ def main(argv=None):
         except Exception:
             pass  # logging must never break the shadow path
     print(json.dumps({**line, "circuit_open": res["circuit_open"]}))
-    return 0
+    try:
+        print(notice(res), file=sys.stderr)
+    except Exception:
+        pass  # the notice never changes stdout or the exit code
+    return gate_exit_code(res) if a.gate else 0
 
 
 if __name__ == "__main__":

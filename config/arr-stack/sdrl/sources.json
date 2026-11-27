@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "description": "SDRL sources registry — qué clases de origen están declaradas, con qué grantor y qué adaptador las implementa. Un placeholder deshabilitado declara el hueco sin habilitar una fuente no autorizada.",
+  "library_root": "~/roms",
+  "sources": [
+    {
+      "id": "openbios-mit",
+      "enabled": true,
+      "kind": "firmware",
+      "platform": "psx",
+      "title": "OpenBIOS (MIT)",
+      "source_type": "author_license",
+      "grantor": "PCSX-Redux contributors (MIT)",
+      "authorization_ref": "https://github.com/grumpycoders/pcsx-redux",
+      "driver": "sdrl_openbios",
+      "driver_class": "OpenBiosDriver",
+      "destination": "~/.config/duckstation/bios/openbios.bin",
+      "note": "fuente de FIRMWARE, no de bytes de juego: nunca entra a incoming/, verified/ ni al inbox de enrichment. Su procedencia vive al lado del archivo, en la config del emulador."
+    },
+    {
+      "id": "ps1-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "psx",
+      "title": "PS1 game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: la obra comercial no tiene titular que conceda y un sitio de descarga no es grantor (docs/guides/rom-acquisition.md §4)."
+    },
+    {
+      "id": "ps1-own-media",
+      "enabled": true,
+      "kind": "game",
+      "platform": "psx",
+      "title": "PS1 disc dups (own media)",
+      "source_type": "own_media",
+      "grantor": "disco PS1 propio del operador",
+      "driver": "sdrl_ps1_disc",
+      "driver_class": "PS1DiscDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .cue/.bin desde SDRL_PS1_SOURCE_DIRS, verificado contra el DAT de SDRL_PS1_DAT: nunca descarga y nunca genera BIOS. La verificación es DAT (tamaño + CRC32, y MD5/SHA1 cuando el DAT los trae)."
+    },
+    {
+      "id": "ps2-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "ps2",
+      "title": "PS2 game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: mismo bloqueo de grantor que PS1; PCSX2 documentado sin proveer firmware propietario."
+    },
+    {
+      "id": "ps2-own-media",
+      "enabled": true,
+      "kind": "game",
+      "platform": "ps2",
+      "title": "PS2 DVD dumps (own media)",
+      "source_type": "own_media",
+      "grantor": "DVD PS2 propio del operador",
+      "driver": "sdrl_ps2_dvd",
+      "driver_class": "PS2DvdDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .iso 2048 desde SDRL_PS2_SOURCE_DIRS, verificado contra el DAT Redump de SDRL_PS2_DAT antes de convertir a CHD: nunca descarga y nunca genera BIOS. Un .bin/.cue de 2352 bytes por sector se rechaza en vez de re-sectorizarse."
+    },
+    {
+      "id": "n64-own-cart",
+      "enabled": true,
+      "kind": "game",
+      "platform": "n64",
+      "title": "N64 cart dumps (own media)",
+      "source_type": "own_media",
+      "grantor": "cartucho N64 propio del operador",
+      "driver": "sdrl_n64_cart",
+      "driver_class": "N64CartDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .z64/.v64/.n64 desde SDRL_N64_SOURCE_DIRS, normalizado a .z64 big-endian antes de verificar contra el DAT BigEndian de SDRL_N64_DAT: nunca descarga. Un byte-order desconocido se rechaza en vez de adivinarse."
+    },
+    {
+      "id": "n64-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "n64",
+      "title": "N64 game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: el cartucho propio (own_media) requiere lectora/dumper y un grantor declarado por corrida."
+    },
+    {
+      "id": "gc-own-media",
+      "enabled": true,
+      "kind": "game",
+      "platform": "gc",
+      "title": "GameCube disc dumps (own media)",
+      "source_type": "own_media",
+      "grantor": "disco GameCube propio del operador",
+      "driver": "sdrl_gc_disc",
+      "driver_class": "GameCubeDiscDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .iso 1:1 de CleanRip desde SDRL_GC_SOURCE_DIRS, verificado contra el DAT Redump de SDRL_GC_DAT antes de cualquier conversión a RVZ: nunca descarga y nunca genera BIOS. El ISO es la identidad (el DAT no declara RVZ); un .bca sidecar se conserva pero no altera el veredicto y un .rvz/.gcz/.wia/.ciso se rechaza en vez de medirse."
+    },
+    {
+      "id": "gc-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "gc",
+      "title": "GameCube game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: el volcado de disco propio exige soporte óptico Wii/GC que este host no tiene."
+    },
+    {
+      "id": "ps3-own-media",
+      "enabled": true,
+      "kind": "game",
+      "platform": "ps3",
+      "title": "PS3 ISO dumps (own media)",
+      "source_type": "own_media",
+      "grantor": "disco PS3 propio del operador",
+      "driver": "sdrl_ps3_disc",
+      "driver_class": "PS3DiscDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio ya descifrado en .iso desde SDRL_PS3_SOURCE_DIRS, verificado contra el DAT Redump de SDRL_PS3_DAT: nunca descarga, nunca descifra y nunca hace circumvention. Un ISO sin la firma ISO9660 CD001 en 0x8000 se rechaza en vez de medirse, y la clave de descifrado es un artefacto separado que sólo se nombra por SDRL_PS3_KEY_IDS (identificadores, nunca bytes)."
+    }
+  ]
+}

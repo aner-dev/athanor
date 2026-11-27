@@ -36,15 +36,173 @@ spec:
         type: deployment
         replicas: 1
         # Recreate, never RollingUpdate. The pod holds a RWO Longhorn claim
-        # (/config, single-writer sqlite library.db) plus the shared RWO
+        # (/config, single-writer sqlite jellyfin.db) plus the shared RWO
         # `qbittorrent-data` claim; a surge pod cannot attach either while the
-        # old pod holds it, and two Jellyfin processes against one library.db
+        # old pod holds it, and two Jellyfin processes against one jellyfin.db
         # is corruption (mold: komga/base, navidrome/base, radarr/base).
         strategy: Recreate
         # ADR-085 mechanism A: same closed set as B, explicit on the primary
         # controller so selectors agree (mold: komga/base, radarr/base).
         extraSelectorLabels:
           app.kubernetes.io/name: jellyfin
+
+        initContainers:
+          # T1 (odd/tasks/jellyfin-provisioning.md, S1/S3): the server
+          # configuration SEED. The wizard's first questions (server name, UI
+          # culture, metadata country/language) are answerable from git
+          # instead of from the first browser visit.
+          #
+          # The seed is a FILE COPY, never a bind mount over the target path:
+          # /config/config/system.xml is the server's own document and it
+          # rewrites it on every configuration save, so a read-only mount there
+          # would break the first save and a writable one would fight the
+          # server. `cp -n` copies ONLY into an absent file — a running
+          # server's rewrites therefore always win, and a restart never
+          # resurrects a seed the operator has since changed (L3 trap: "cp -n
+          # nunca bind RO").
+          seed-system-xml:
+            image:
+              # Same pinned python:3.13-alpine digest the qbittorrent
+              # init-data-dirs runs (no new pin, ADR-015); only its busybox
+              # `cp`/`mkdir` are used.
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                # /config/config does not exist on a fresh claim, and the
+                # destination directory is the server's own contract
+                # (JELLYFIN_CONFIG_DIR=/config/config, see env below).
+                mkdir -p /config/config
+                cp -n /seed/system.xml /config/config/system.xml
+                echo "seed: /config/config/system.xml present (existing file never overwritten)"
+            securityContext:
+              # 568 owns the /config claim through fsGroup (pod-level below);
+              # the seed writes nowhere outside it, so no root and no
+              # capabilities are needed for a file copy.
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+          # T2 (odd/tasks/jellyfin-sso.md, S1/S2/S3): the SSO-Auth plugin and
+          # its configuration seed. Two payloads, one container, because both
+          # are "before the server reads them" facts:
+          #   a) the plugin itself — the release ZIP is VENDORED in git as
+          #      base/provisioning/sso-auth_6.1.0.0.zip.b64 (decoded sha256
+          #      6311d6b1…64cd00) and rendered into the `jellyfin-plugin-seed`
+          #      ConfigMap's `data` as one base64 line, so the server never dials
+          #      repo.jellyfin.org and the egress stays enumerated. The server's
+          #      PluginManager reads any `_<version>` folder under
+          #      /config/plugins and honours the zip's own meta.json
+          #      (name SSO-Auth, version 6.1.0.0, targetAbi 12.0.0.0 — admitted
+          #      on this 13.0.0 server because the check is a floor, not a
+          #      range). No plugin repository is registered, ever.
+          #   b) /config/plugins/configurations/SSO-Auth.xml — the provider, with
+          #      the client secret substituted from the ESO-projected Secret at
+          #      pod start. The template in git carries a placeholder ONLY.
+          #
+          # Same contract as seed-system-xml: this is a file COPY with
+          # exclusive-create semantics, never a bind mount. An existing plugin
+          # folder and an existing SSO-Auth.xml are the server's, so a restart
+          # never resurrects a seed the operator has since changed in the UI.
+          #
+          # A missing secret is NOT a reason to keep the media server down: the
+          # container logs it and exits 0, Jellyfin starts with local password
+          # login (the pinned Roku + reconcile-Job path), and SSO is simply not
+          # offered. Fail-closed on SSO, never on the server.
+          seed-sso-plugin:
+            image:
+              # Same pinned digest as seed-system-xml above (no new pin, ADR-015).
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            # No `env:` block at all, on purpose: the client secret reaches this
+            # container as a FILE (/sso-secret/client_secret), never as an env
+            # var. app-template's `env.valueFrom.secretKeyRef` schema carries no
+            # `optional` (values.schema.json at 5.3.0: additionalProperties
+            # false with name/key only), and an optional read is the whole
+            # point — the pod must start while the contract record is still
+            # pending (see persistence.sso-secret).
+            command:
+              - sh
+              - -ec
+            args:
+              # python3 for both steps on purpose: `str.replace` substitutes the
+              # secret LITERALLY (a `sed` expression would corrupt a value
+              # containing & | or \), and zipfile needs no unzip applet. The
+              # program is single-quoted so the shell performs no expansion on
+              # it; the JSON/fragment characters in it are inert in YAML.
+              - |
+                python3 -c '
+                import os, sys, pathlib, xml.sax.saxutils, zipfile, io
+
+                plugin = pathlib.Path("/config/plugins/sso-auth_6.1.0.0")
+                confdir = pathlib.Path("/config/plugins/configurations")
+                xmlpath = confdir / "SSO-Auth.xml"
+                secretfile = pathlib.Path("/sso-secret/client_secret")
+                place = "__OIDC_CLIENT_SECRET__"
+
+                def log(m):
+                    print("sso-seed: " + m, flush=True)
+
+                if plugin.exists():
+                    log(str(plugin) + " present; existing install left untouched")
+                else:
+                    # The zip arrives as base64 text (provisioning/
+                    # sso-auth_6.1.0.0.zip.b64) in the jellyfin-plugin-seed
+                    # ConfigMap: the Flux artifact filter drops *.zip and the
+                    # kubelet has no ImageVolume gate, so decode first.
+                    import base64 as _b64
+                    z = zipfile.ZipFile(io.BytesIO(_b64.b64decode(
+                        pathlib.Path("/seed/sso-auth_6.1.0.0.zip.b64").read_bytes())))
+                    for n in z.namelist():
+                        if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
+                            sys.exit("sso-seed: ERROR refusing zip member " + n)
+                    plugin.mkdir(parents=True, exist_ok=True)
+                    z.extractall(plugin)
+                    for p in plugin.rglob("*"):
+                        os.chmod(p, 0o755 if p.is_dir() else 0o644)
+                    log("installed " + str(len(list(plugin.iterdir()))) + " entries into " + str(plugin))
+
+                if xmlpath.exists():
+                    log("SSO-Auth.xml present; the server owns it and the seed never overwrites")
+                else:
+                    secret = secretfile.read_text().strip() if secretfile.is_file() else ""
+                    if not secret:
+                        log("no client secret projected; SSO stays unconfigured and local password login is unaffected")
+                    else:
+                        text = pathlib.Path("/seed/sso-auth.xml").read_text()
+                        if text.count(place) != 1:
+                            sys.exit("sso-seed: ERROR template has " + str(text.count(place)) + " placeholders, expected 1")
+                        confdir.mkdir(parents=True, exist_ok=True)
+                        fd = os.open(xmlpath, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                        with os.fdopen(fd, "w") as fh:
+                            fh.write(text.replace(place, xml.sax.saxutils.escape(secret)))
+                        log("SSO-Auth.xml seeded from the projected Secret; the value is never logged")
+                '
+            securityContext:
+              # 568 owns the /config claim through fsGroup; the seed writes only
+              # inside it, so a file copy needs no root and no capability.
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
 
         containers:
           jellyfin:
@@ -102,9 +260,11 @@ spec:
               #     from the pod securityContext (568:568 + fsGroup).
               #   * Jellyfin library definitions: libraries, their paths and
               #     their metadata savers are UI/API state stored in
-              #     library.db — there is no environment knob for them. The
-              #     manifest provides the MOUNTS; the operator registers the
-              #     three libraries (README "Operator steps").
+              #     jellyfin.db — there is no environment knob for them. The
+              #     manifest provides the MOUNTS; the three libraries, the admin
+              #     user, the API key and the server config are reconciled
+              #     through the API by the suspended `jellyfin-reconcile` Job
+              #     (base/provisioning/, README "Operator steps").
             # Jellyfin's own health endpoint: the image declares
             # HEALTHCHECK_URL=http://localhost:8096/health (read from
             # `crane config`), /health is anonymous and answers 200 as soon as
@@ -119,7 +279,7 @@ spec:
                   httpGet:
                     path: /health
                     port: 8096
-                  # First start creates the config tree, migrates library.db
+                  # First start creates the config tree, migrates jellyfin.db
                   # and loads the plugin catalogue; keep the first check late.
                   initialDelaySeconds: 60
                   periodSeconds: 30
@@ -155,15 +315,15 @@ spec:
             resources:
               # Requests = idle footprint + first-scan headroom; limits = the
               # transcode burst ceiling. Direct play is the intended path (a
-              # Roku plays H.264/AAC 1080p as-is, no CPU), so the request stays
-              # in the Pequeño/Mediano band from
-              # docs/conventions/hardware-limits.md; the 2000m limit is the
+              # Roku plays H.264/AAC 1080p as-is, no CPU), so the CPU request is
+              # 100m from p99 5.6m over 48h (measured 2026-11-26) — the floor,
+              # not the old Pequeño/Mediano tier figure. The 2000m limit is the
               # Grande tier's CPU ceiling and exists as a guard so one
               # transcode storm cannot starve the single node. Tune from
               # VictoriaMetrics (container_cpu_usage_seconds / RSS) after real
               # playback — never from a guess here.
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 5.6m over 48h (measured 2026-11-26); 100m floor
                 memory: 512Mi
               limits:
                 cpu: 2000m
@@ -181,7 +341,8 @@ spec:
             protocol: TCP
 
     persistence:
-      # /config is Jellyfin's ENTIRE state: config/*.xml, data/library.db
+      # /config is Jellyfin's ENTIRE state: config/*.xml (system.xml, seeded
+      # from the ConfigMap below), data/jellyfin.db
       # (libraries, items, watch state, users and their API keys),
       # metadata/ (fetched people/artwork cache) and log/. Losing it loses
       # resume points, played state and the library graph — none of that is
@@ -205,6 +366,62 @@ spec:
           recurring-job-group.longhorn.io/jellyfin: enabled
         globalMounts:
           - path: /config
+      # T1: the seed payload, mounted into the `seed-system-xml` init container
+      # ONLY (advancedMounts, forgejo-runner mold) — the running server has no
+      # use for /seed, and handing it a second copy of its own configuration
+      # would invite exactly the two-writers bug this slice removes. The
+      # ConfigMap is built by the configMapGenerator in base/kustomization.yaml
+      # (real file: provisioning/system.xml) and referenced by NAME, which is
+      # why that generator sets disableNameSuffixHash.
+      system-seed:
+        type: configMap
+        name: jellyfin-system-seed
+        advancedMounts:
+          jellyfin:
+            seed-system-xml:
+              - path: /seed
+                readOnly: true
+      # T2: the vendored plugin ZIP + the SSO-Auth.xml template, in ONE
+      # ConfigMap (`jellyfin-plugin-seed`, built from real files in
+      # base/kustomization.yaml). The plugin ZIP is NOT a committed .zip:
+      # Flux's source artifact filters *.zip by default (sourceignore
+      # ExcludeExt), which silently removed the committed zip from the
+      # artifact and killed layer-05-apps (BuildFailed 2026-11-19), and the
+      # kubelet here has no ImageVolume feature gate (image volumes mount
+      # empty). The base64 text survives both; the init container decodes it
+      # and unpacks the plugin into /config/plugins. Also
+      # init-container-only: the running server reads /config/plugins, never
+      # /seed.
+      plugin-seed:
+        type: configMap
+        name: jellyfin-plugin-seed
+        advancedMounts:
+          jellyfin:
+            seed-sso-plugin:
+              - path: /seed
+                readOnly: true
+      # T2: the SSO client secret, mounted into `seed-sso-plugin` ONLY (the
+      # running server never needs it: the plugin persists it into
+      # SSO-Auth.xml, which the server owns from then on). 0440: fsGroup 568
+      # grants the group read, no world read. NO `optional:` flag — the
+      # app-template secret persistence schema has no such key, and the init
+      # container itself treats a missing/empty key as "leave SSO unconfigured"
+      # (same escape hatch as the CronJob's native volume).
+      sso-secret:
+        type: secret
+        name: jellyfin-secrets
+        defaultMode: 0440
+        advancedMounts:
+          jellyfin:
+            seed-sso-plugin:
+              - path: /sso-secret
+                readOnly: true
+      # NOTE: no plugin-artifact volume. The plugin ZIP ships as a one-line
+      # base64 `data` entry in the `jellyfin-plugin-seed` ConfigMap
+      # (provisioning/sso-auth_6.1.0.0.zip.b64, ~581 KB): the source-controller
+      # filters *.zip from its artifact, and the kubelet here has no ImageVolume feature gate (an
+      # OCI/image volume mounts EMPTY — proven with a throwaway pod), so the
+      # ConfigMap is the only vehicle that reaches the pod.
       # /cache is 100% regenerable: transcodes, trickplay tiles and the image
       # cache. It is the ONLY volume a transcode storm can grow, so it is an
       # emptyDir with a hard sizeLimit instead of a Longhorn claim — no
@@ -283,3 +500,17 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      # T1/T2 (odd/tasks/jellyfin-sso.md): the OIDC issuer name resolves, inside
+      # this pod, to the in-cluster TLS bridge — never to the Gateway VIP. A
+      # pod-originated flow to a Gateway L7 listener does not complete on this
+      # datapath, and an OIDC client cannot swap the issuer for a ClusterIP: the
+      # `iss` claim must match byte for byte
+      # (docs/conventions/in-cluster-client-endpoints.md, which names this bridge
+      # as the reference implementation). The IP is the PINNED ClusterIP of
+      # Service `authelia-in-cluster-issuer`
+      # (apps/authelia/base/networking/in-cluster-issuer/service.yaml) — a
+      # coordinated two-file change, never one of them.
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"

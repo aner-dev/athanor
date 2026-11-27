@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Chart source + its registry credential. The HelmRelease, CNP and storage
+# are a later workload slice after image-digest, UID/GID and PVC sizing.
+# Both resources pin namespace flux-system explicitly: source-controller reads
+# the OCIRepository and the dockerconfig Secret from the same namespace.
+resources:
+  - repository-oci.yaml
+  - externalsecret-registry.yaml

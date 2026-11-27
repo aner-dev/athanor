@@ -49,22 +49,49 @@ spec:
               repository: advplyr/audiobookshelf
               tag: 2.38.0
               digest: sha256:9bea16b9d1808a117b8a0420182d63961a1792ca4bf07c75114e42106a17a495
-            # No env in v1 on purpose: ABS boots with zero required config
-            # (init user via UI). PUID/PGID intentionally NOT set — the pod
-            # securityContext below is the identity contract; if the image
-            # entrypoint demands root the pre-merge k3d lane fails loudly
-            # instead of silently running privileged (same stance as
-            # navidrome ND_ENFORCENONROOTUSER).
+            # Env is the container's identity contract, nothing more: ABS boots
+            # with zero required config (the init user comes from the UI).
+            # PUID/PGID intentionally NOT set — the pod securityContext below is
+            # the identity contract; if the image entrypoint demands root the
+            # pre-merge k3d lane fails loudly instead of silently running
+            # privileged (same stance as navidrome ND_ENFORCENONROOTUSER).
             env:
               # PORT 3333 (container default is :80; as uid 568 without
               # NET_BIND_SERVICE the :80 bind fails and the :3333 probes kill
               # the pod — keep the unprivileged port the CNP/service target).
               - name: PORT
                 value: "3333"
-            # Books/iTunes matching) and no podcast RSS auto-download. Those
-            # need world egress (CNP lanes) and are a new authorization; the
-            # library is fed by the youtube-vendor audio-only preset with
-            # local NFO, which ABS reads without network.
+              # ROUTER_BASE_PATH=/ is LOAD-BEARING, not cosmetic. The image
+              # entrypoint defaults it to "/audiobookshelf" (/app/index.js:50),
+              # and OidcAuthStrategy.isValidWebCallbackUrl rejects any web
+              # callback whose pathname does not start with the base path. The
+              # SPA's own callback (/login/) therefore fails the check and the
+              # browser login answers 400 "Invalid callback URL - must be
+              # same-origin". The mobile flow never validates a callback, which
+              # is why only the browser leg broke. Measured 2026-11-19:
+              #   callback=/audiobookshelf/login -> 302 to Authelia, redirect_uri
+              #     https://audiobookshelf.athanor.local/auth/openid/callback(+S256)
+              #   callback=/login                 -> 400
+              # "/" normalises to the empty base path (Server.normalizeBasePath).
+              - name: ROUTER_BASE_PATH
+                value: "/"
+              # Internal CA trust for the pod-side OIDC legs (mount in
+              # `persistence.trust-manager-root-ca` below). ABS is a Node
+              # process and Node builds its extra root store from
+              # NODE_EXTRA_CA_CERTS ONLY — the Go (SSL_CERT_FILE) and Python
+              # (REQUESTS_CA_BUNDLE) variables forgejo sets are inert in Node,
+              # so copying that mold here would leave `auth.athanor.local`
+              # untrusted and the JWKS/token legs failing on the certificate.
+              - name: NODE_EXTRA_CA_CERTS
+                value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+            # Network posture (see networking/cnp.yaml): exactly ONE egress
+            # lane — the in-cluster OIDC issuer proxy — and DNS from the
+            # cluster-wide baseline, never per app. No external metadata
+            # provider (Books/iTunes matching) and no podcast RSS
+            # auto-download: those need world egress (CNP lanes) and are a new
+            # authorization; the library is fed by the youtube-vendor
+            # audio-only preset with local NFO, which ABS reads without
+            # network.
             probes:
               liveness:
                 enabled: true
@@ -98,6 +125,8 @@ spec:
               # First pass from curation §1: idle 113-130MB; scan spikes are
               # the OOM vector (upstream #2793/#2750/#3770) — 2Gi cap +
               # off-peak batch scans. Tune from VictoriaMetrics after a week.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
               requests:
                 cpu: 100m
                 memory: 256Mi
@@ -170,8 +199,36 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
+      # Internal CA trust for the pod-side OIDC legs (odd/tasks/abs-oidc.md S3):
+      # ABS fetches the JWKS and exchanges the code for tokens SERVER-side at
+      # login, and inside this pod `auth.athanor.local` resolves to the pinned
+      # in-cluster issuer endpoint (hostAliases in defaultPodOptions), which
+      # terminates TLS with the internal certificate. Same secret and same mount
+      # path forgejo uses (apps/forgejo/base/helm-release.yaml), so one
+      # trust-manager bundle serves both; the mount is read-only, which is what
+      # keeps `readOnlyRootFilesystem: true` working, and it is the path
+      # NODE_EXTRA_CA_CERTS points at.
+      trust-manager-root-ca:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca
+            readOnly: true
 
     defaultPodOptions:
+      # In-cluster OIDC issuer endpoint (odd/tasks/abs-oidc.md S3): maps the
+      # issuer name to the local TLS terminator, so the server-side OIDC legs
+      # (JWKS fetch + token exchange) never cross the Gateway VIP, whose
+      # pod->L7 hand-off is broken here
+      # (docs/conventions/in-cluster-client-endpoints.md). The IP is PINNED in
+      # apps/authelia/base/networking/in-cluster-issuer/service.yaml and the two
+      # must change together — the comment there says the same. Only this pod's
+      # /etc/hosts is affected: the browser leg still goes through the Gateway
+      # and is untouched.
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"
       automountServiceAccountToken: false # no Kubernetes API access needed
       enableServiceLinks: false
       securityContext:

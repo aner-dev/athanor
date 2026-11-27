@@ -16,7 +16,7 @@ HOW molds: PVC+backup `apps/linkding/base/storage/{pvc,volume-snapshot,backup-s3
 recurring-jobs `apps/linkding/base/storage/recurring-jobs.yaml:1-22`
 (PROVISIONAL: label no propaga al Volume), clase SSOT
 `infrastructure/crds/system/storage-classes/storage-classes.yaml`,
-ESO `apps/ddns-updater/base/external-secret.yaml:1-25` + contract broker
+ESO via contract broker (el manifiesto de ddns-updater que esta linea citaba ya no existe en este repo, 2026-11-26)
 `secret-contract-proposal:20-33` (nunca SOPS en `apps/`).
 
 Live: `apps/radicale/` en este lane. Sin `/metrics` → NO scrape declarado.

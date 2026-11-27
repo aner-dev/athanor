@@ -87,6 +87,10 @@ spec:
         keys:
           oidc_client_grafana_secret: oidc_client_grafana_secret
           oidc_client_forgejo_secret: oidc_client_forgejo_secret
+          oidc_client_jellyfin_secret: oidc_client_jellyfin_secret
+          oidc_client_audiobookshelf_secret: oidc_client_audiobookshelf_secret
+          oidc_client_vaultwarden_secret: oidc_client_vaultwarden_secret
+          oidc_client_miniflux_secret: oidc_client_miniflux_secret
       properties:
         - name: oidc_client_grafana_secret
           generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
@@ -96,8 +100,119 @@ spec:
           generator: external:AUTHELIA_OIDC_FORGEJO_CLIENT_SECRET
           rotationClass: external
           rotationOwner: operator
+        - name: oidc_client_jellyfin_secret
+          generator: external:AUTHELIA_OIDC_JELLYFIN_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_audiobookshelf_secret
+          generator: external:AUTHELIA_OIDC_AUDIOBOOKSHELF_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_vaultwarden_secret
+          generator: external:VAULTWARDEN_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_miniflux_secret
+          generator: external:MINIFLUX_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
       consumers:
         - apps/authelia/base/helm-release.yaml
+        - apps/authelia/base/security/external-secret.yaml
+      notes: "OIDC client verifiers for the Miniflux and Vaultwarden native OIDC clients; each operator-supplied value is mirrored into its app-namespace payload."
+
+    # --- ente ------------------------------------------------------------
+    - namespace: ente
+      path: k8s/ente/ente
+      responsibility: db
+      target:
+        secretName: ente-db
+        keys:
+          db_username: username
+          db_password: password
+      properties:
+        - name: db_username
+          generator: preserve
+          rotationClass: none
+          rotationOwner: none
+        - name: db_password
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - "CNPG Cluster ente-db (bootstrap.initdb basic-auth Secret)"
+      notes: "Database credential consumed by CloudNativePG."
+
+    # --- ente ------------------------------------------------------------
+    - namespace: ente
+      path: k8s/ente/ente
+      responsibility: s3
+      target:
+        secretName: ente-s3
+        keys:
+          s3_access_key: s3_access_key
+          s3_secret_key: s3_secret_key
+      properties:
+        - name: s3_access_key
+          generator: external:ENTE_S3_ACCESS_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+        - name: s3_secret_key
+          generator: external:ENTE_S3_SECRET_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+      consumers:
+        - "Museum object storage for bucket athanor-vault"
+      notes: "Bucket-scoped RustFS credential for the encrypted-blob bucket, issued outside OpenBao."
+
+    # --- ente ------------------------------------------------------------
+    - namespace: ente
+      path: k8s/ente/ente/backup
+      responsibility: backup
+      target:
+        secretName: ente-backup
+        keys:
+          s3_access_key: S3_ACCESS_KEY
+          s3_secret_key: S3_SECRET_KEY
+      properties:
+        - name: s3_access_key
+          generator: external:ENTE_BACKUP_S3_ACCESS_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+        - name: s3_secret_key
+          generator: external:ENTE_BACKUP_S3_SECRET_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+      consumers:
+        - "CNPG Cluster ente-db (backup object store)"
+      notes: "Bucket-scoped RustFS credential for bucket athanor-backups/ente, issued outside OpenBao."
+
+    # --- ente ------------------------------------------------------------
+    - namespace: ente
+      path: k8s/ente/ente
+      responsibility: secrets
+      target:
+        secretName: ente-secrets
+        keys:
+          key_encryption: ENTE_KEY_ENCRYPTION
+          key_hash: ENTE_KEY_HASH
+          jwt_secret: ENTE_JWT_SECRET
+      properties:
+        - name: key_encryption
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: key_hash
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: jwt_secret
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - "Museum key material (ENTE_KEY_ENCRYPTION, ENTE_KEY_HASH, ENTE_JWT_SECRET)"
+      notes: "Losing key_encryption loses every encrypted object; key_encryption and key_hash must never be rotated after the first write."
 
     # --- forgejo ---------------------------------------------------------
     - namespace: forgejo
@@ -130,6 +245,40 @@ spec:
           rotationOwner: operator
       consumers:
         - apps/observability/grafana/base/helm-release.yaml
+
+    # --- jellyfin --------------------------------------------------------
+    - namespace: media
+      path: k8s/media/jellyfin
+      responsibility: admin
+      target:
+        secretName: jellyfin-admin
+        keys:
+          admin_password: admin_password
+      properties:
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/jellyfin/base/provisioning/cronjob-reconcile.yaml
+      notes: "Jellyfin admin password, set by the reconcile Job's /Startup/User call; a human types it into the login form, so it is a ceremony value, never generated. Rotation happens in Jellyfin (profile -> password) first, then `bao:converge -- --rotate-external --rotate k8s/media/jellyfin.admin_password`, and the reconcile Job never resets an existing account."
+
+    # --- jellyfin --------------------------------------------------------
+    - namespace: media
+      path: k8s/media/jellyfin
+      responsibility: secrets
+      target:
+        secretName: jellyfin-secrets
+        keys:
+          client_secret: client_secret
+      properties:
+        - name: client_secret
+          generator: external:AUTHELIA_OIDC_JELLYFIN_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/jellyfin/base/security/external-secret.yaml
+        - apps/authelia/base/security/external-secret.yaml
 
     # --- lidarr ----------------------------------------------------------
     - namespace: media
@@ -465,6 +614,134 @@ spec:
         — deferred ADR-level decision per fix-8000). Endpoint is static
         cluster-local RustFS, supplied once at converge.
 
+    # --- miniflux --------------------------------------------------------
+    - namespace: miniflux
+      path: k8s/miniflux/miniflux
+      responsibility: admin
+      target:
+        secretName: miniflux-admin
+        keys:
+          admin_username: ADMIN_USERNAME
+          admin_password: ADMIN_PASSWORD
+          oidc_client_secret: oidc_client_secret
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_secret
+          generator: external:MINIFLUX_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/miniflux/base/security/external-secret.yaml
+        - apps/miniflux/base/helm-release.yaml
+      notes: "Admin payload also carries the mirrored Miniflux OIDC client secret; the same operator-supplied value is projected into k8s/authelia/authelia.oidc_client_miniflux_secret."
+
+    # --- miniflux --------------------------------------------------------
+    - namespace: miniflux
+      path: k8s/miniflux/miniflux
+      responsibility: backup
+      target:
+        secretName: miniflux-backup
+        keys:
+          s3_access_key: s3_access_key
+          s3_secret_key: s3_secret_key
+      properties:
+        - name: s3_access_key
+          generator: external:MINIFLUX_S3_ACCESS_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+        - name: s3_secret_key
+          generator: external:MINIFLUX_S3_SECRET_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+      consumers:
+        - apps/miniflux/base/storage/cluster-postgresql.yaml
+      notes: "Barman PITR baseline required before the ADR-145 live PVC cutover"
+
+    # --- navidrome -------------------------------------------------------
+    - namespace: media
+      path: k8s/media/navidrome/client
+      responsibility: admin
+      target:
+        secretName: navidrome-admin
+        keys:
+          admin_username: admin_username
+          admin_password: admin_password
+          client_password: client_password
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: client_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/navidrome/base/provisioning/cronjob-client-password.yaml
+        - apps/media/navidrome/base/provisioning/external-secret-client.yaml
+      notes: "Local Navidrome user password for Subsonic clients (Supersonic/phone). Set by a suspended CronJob through the native API; values never enter git or argv."
+
+    # --- offsite-mirror --------------------------------------------------
+    - namespace: offsite-mirror
+      path: k8s/offsite-mirror/offsite-mirror
+      responsibility: backup
+      target:
+        secretName: offsite-mirror-backup
+        keys:
+          key_id: keyID
+          app_key: appKey
+          rustfs_access_key: rustfsAccessKey
+          rustfs_secret_key: rustfsSecretKey
+      properties:
+        - name: key_id
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: app_key
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: rustfs_access_key
+          generator: external:OFFSITE_MIRROR_S3_ACCESS_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+        - name: rustfs_secret_key
+          generator: external:OFFSITE_MIRROR_S3_SECRET_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+      consumers:
+        - "apps/backup/offsite-mirror/base/external-secret.yaml (ExternalSecret offsite-mirror-backup)"
+        - "apps/backup/offsite-mirror/base/cronjob.yaml (RCLONE_CONFIG_ATHANOR_B2_ACCOUNT / _KEY)"
+      notes: "ADR-154 d3: the mirror key carries listFiles, readFiles, writeFiles and no deleteFiles; the pruner key never enters the cluster, so retention (N=7) is a human run outside it."
+
+    # --- photon ----------------------------------------------------------
+    - namespace: suggest
+      path: k8s/suggest/photon
+      responsibility: secrets
+      target:
+        secretName: photon-secrets
+        keys:
+          db_password: db_password
+      properties:
+        - name: db_password
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/suggest/base/security/external-secret.yaml
+      notes: "Password of the read-only PostgreSQL role photon in the geocode Nominatim database. A NEW role rather than Nominatim's www-data: rotating www-data would couple Photon's credential to the one gunicorn uses, and a divergence (env vs pg_authid after a restart) takes the geocoder down, so the two consumers never share a credential. The role is granted SELECT on the public schema only — Photon reads placex and location_property_osmline and never writes. Photon runs in namespace suggest and reaches the DB over nominatim.geocode.svc:5432 (measured: the image sets listen_addresses='*'), which is the only cross-namespace path the CNPs open."
+
     # --- qbittorrent -----------------------------------------------------
     - namespace: media
       path: k8s/media/qbittorrent
@@ -561,6 +838,35 @@ spec:
         - apps/media/romm/base/security/external-secret.yaml
       notes: "RomM (games leg, S5) + its in-pod MariaDB. auth_secret_key signs sessions AND encrypts stored client/device tokens (backend/config/__init__.py raises when it is empty; docker/init_scripts/init otherwise GENERATES a random one per start, which logs every user out on restart) — rotationClass none, a rotation is an operator ceremony, never a converge side effect. db_password is ONE value feeding TWO accounts: RomM's DB_PASSWD and MARIADB_PASSWORD, plus MARIADB_ROOT_PASSWORD, because the official mariadb entrypoint refuses to initialise an empty datadir without a root password option and the only non-logging alternatives are a random password printed to the log or an empty one; root stays root@localhost (MARIADB_ROOT_HOST unset) and the CNP admits 3306 from the RomM pod only. The password is baked into the datadir at first start, so rotationClass none as well: a converge rotation would desync it from mariadb.user. Superset of the decide-time brief, which named the two secrets without naming the shared root account."
 
+    # --- romm ------------------------------------------------------------
+    - namespace: media
+      path: k8s/media/romm
+      responsibility: admin
+      target:
+        secretName: romm-admin
+        keys:
+          admin_username: admin_username
+          admin_email: admin_email
+          admin_password: admin_password
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: admin_email
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/media/romm/base/README.md
+      notes: "One-time credentials for the headless first-admin bootstrap documented in
+odd/tasks/romm-headless-bootstrap.md. Values are supplied by the operator
+via contract:ceremony; agent never reads, writes or prints them."
+
     # --- rustfs -----------------------------------------------------------
     - namespace: rustfs
       path: k8s/rustfs/rustfs
@@ -624,6 +930,33 @@ spec:
         - OpenBao scheduled-backup CronJob (openbao namespace)
       notes: Projection of the rustfs record; same properties, second target Secret.
 
+    # --- simplex ---------------------------------------------------------
+    - namespace: simplex
+      path: k8s/simplex/simplex
+      responsibility: secrets
+      target:
+        secretName: simplex-secrets
+        keys:
+          queue_password: queue_password
+      properties:
+        # Gates queue creation on the SMP relay. rotationClass is `manual`, not
+        # `generated`: the effective value is captured inside the generated
+        # smp-server.ini on the PVC at init, so converging a new value here
+        # does NOT change the running server (and deleting the ini to re-init
+        # would change the CA fingerprint and strand every client). Rotating
+        # means editing the ini in place, then restarting the pod.
+        - name: queue_password
+          generator: random:hex32
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - simplex-smp initContainer (init-once) and the running smp-server
+      notes: >-
+        FORMA only. The CA private key of either relay NEVER enters OpenBao's
+        k8s/ tree nor the cluster: smp-server/xftp-server generate it at init and
+        the ceremony exports it to the host plane, then deletes it from the
+        volume (docs/conventions/certificate-authority-classes.md, ADR-153).
+
     # --- slskd -----------------------------------------------------------
     - namespace: media
       path: k8s/media/slskd
@@ -650,6 +983,66 @@ spec:
       consumers:
         - soularr
       notes: "slskd has no YAML config vehicle in this repo: every option is a SLSKD_* environment variable, and no option that must be secret is file-only in this release. api_key is the primary /api/v0 key soularr presents as X-API-Key; web_password is the Web UI login (username is a plain env value, slskd); jwt_key keeps an issued session valid across a pod restart (upstream otherwise generates a fresh signing key every start). Soulseek NETWORK credentials (slskd.soulseek.username/password) are deliberately absent: the release runs with flags.no-connect, so it presents no Soulseek identity until the paid VPN month lands the tunnel-routed shape. Generation is additive and converge never rotates silently; a rotation of api_key needs soularr restarted, because its config.ini is rendered at pod start."
+
+    # --- tankarr-registry ------------------------------------------------
+    - namespace: flux-system
+      path: k8s/flux-system/tankarr-registry
+      responsibility: secrets
+      target:
+        secretName: tankarr-registry-secrets
+        keys:
+          username: username
+          password: password
+      properties:
+        - name: username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/tankarr/base/externalsecret-registry.yaml
+      notes: "Forgejo OCI registry pull credential used by source-controller for
+OCIRepository/tankarr-oci-chart. Values are staged by the operator via
+contract:ceremony; the agent never reads, writes or prints them."
+
+    # --- vaultwarden ------------------------------------------------------
+    - namespace: vaultwarden
+      path: k8s/vaultwarden/vaultwarden
+      responsibility: admin
+      target:
+        secretName: vaultwarden-admin
+        keys:
+          admin_token: ADMIN_TOKEN
+      properties:
+        - name: admin_token
+          generator: random:b64-32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/vaultwarden/base/security/external-secret.yaml
+        - apps/vaultwarden/base/helm-release.yaml
+      notes: "Vaultwarden admin-panel token (native break-glass credential under the internal-only Authelia identity plane, ADR-140 supersedes ADR-134 Option A). Generated at converge, never pasted; the app reads ADMIN_TOKEN at container start, so a rotation needs a new pod, not just an ESO refresh. No machine material belongs in this payload."
+
+    # --- vaultwarden -----------------------------------------------------
+    - namespace: vaultwarden
+      path: k8s/vaultwarden/vaultwarden
+      responsibility: config
+      target:
+        secretName: vaultwarden-config
+        keys:
+          sso_client_secret: SSO_CLIENT_SECRET
+      properties:
+        - name: sso_client_secret
+          generator: external:VAULTWARDEN_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/vaultwarden/base/security/external-secret.yaml
+        - apps/vaultwarden/base/helm-release.yaml
+      notes: "ADR-140: one client credential, two projections (Authelia + Vaultwarden)."
 
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics
@@ -695,23 +1088,6 @@ spec:
       consumers:
         - VM backup CronJob (RustFS S3 configuration)
       notes: Opaque config file; converge refuses to regenerate it.
-
-    # --- ddns-updater -----------------------------------------------------
-    - namespace: ddns-updater
-      path: k8s/ddns-updater/ddns-updater
-      responsibility: secrets
-      target:
-        secretName: ddns-updater-secrets
-        keys:
-          api_token: api-token
-      properties:
-        - name: api_token
-          generator: external:DESEC_API_TOKEN
-          rotationClass: external
-          rotationOwner: desec
-      consumers:
-        - ExternalSecret ddns-updater-secrets (CronJob deSEC PUT token)
-      notes: deSEC API token for the portfolio A-record updater; provider-side rotation precedes converge --rotate.
 
       # --- personal-site ----------------------------------------------------
     - namespace: personal-site
@@ -815,3 +1191,49 @@ spec:
       consumers:
         - Velero server + node-agent (BSL credential file via existingSecret)
       notes: s3 keys are bucket-scoped RustFS credentials issued outside OpenBao; `cloud` is not stored; ESO renders the INI from the s3 properties via target.template (commit 5a60ff46); `token` dropped 2026-11-01 (pre-contract legacy, no consumer, origin unconfirmable — fresh review session).
+
+    # --- x402-facilitator-testnet ----------------------------------------
+    - namespace: finance-hub
+      path: k8s/finance-hub/x402-facilitator-testnet
+      responsibility: secrets
+      target:
+        secretName: x402-facilitator-testnet-secrets
+        keys:
+          facilitator_signer_key: FACILITATOR_SIGNER_KEY
+          rpc_url: RPC_URL
+      properties:
+        - name: facilitator_signer_key
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: rpc_url
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/x402-facilitator/testnet/external-secret.yaml
+        - apps/x402-facilitator/testnet/helm-release.yaml
+      notes: "Dedicated disposable Base Sepolia facilitator signer key and RPC URL; no wallet seed or mainnet funds."
+
+    # --- x402-facilitator-testnet ----------------------------------------
+    - namespace: finance-hub
+      path: k8s/finance-hub/x402-facilitator-testnet
+      responsibility: config
+      target:
+        secretName: x402-facilitator-testnet-config
+        keys:
+          username: username
+          password: password
+      properties:
+        - name: username
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: password
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/x402-facilitator/testnet/externalsecret-registry.yaml
+        - apps/x402-facilitator/testnet/helm-release.yaml
+      notes: "Forgejo registry pull credential for the x402 facilitator testnet image; least-privilege read:package token."

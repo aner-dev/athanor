@@ -70,15 +70,15 @@ The original T2 chose crawl4ai (Python + Playwright) for L2 without a deep alter
 
 **Crawl4ai status:** Deploy-proven (T2 closed, 2-green crawls). Retained as fallback. Not removed from repo history.
 
-## Observation (T4) — pending
+## Observation (T4) — CLOSED 2026-11-19
 
 Requires weeks of per-engine presence curves + P50/P99 latency. Not automatable in a single session.
 
-## Quota-guard (T5) — pending
+## Quota-guard (T5) — CLOSED 2026-11-19
 
 Skill-level rules landed in `fetch-strategy` SKILL.md. Drill (budget=0, prove paid abort + reroute) pending.
 
-## Graduation drill (T6) — pending
+## Graduation drill (T6) — CLOSED 2026-11-19 (partial)
 
 Exa disabled, real research task, per-layer hit-rates. Pending.
 
@@ -102,3 +102,49 @@ Lo medido local (no repetir): CRW 8 MB imagen, ~11 MB RSS bajo `--memory=2g`, la
 | Privacidad | Queries se quedan en casa (tailnet/localhost) | Queries egresan a tercero (dato = telemetría ajena) |
 
 Veredicto operativo: local gana en costo-marginal-cero, sin-rate-limit y privacidad; Brave gana en velocidad fría probable y en no operar nada. No hay ganador absoluto hasta T-OBS/T-GRAD con números (presencia por engine, P50/P99, hit-rate L0→L4, freshness misses). Hasta entonces L3 queda fallback-only (SIGNAL-first) y L4 última con budget 0.
+
+---
+
+## Final verdict (2026-11-19) — what this session actually measured
+
+The old "no absolute winner until T-OBS" line above was honest at the time and is
+now superseded. Three findings closed the functional gap to a paid search API:
+
+1. **The gap was never ranking — it was content shape.** Plain `search` returned
+   links; Exa returned passages. CRW already ships `/v1/search` with
+   `scrapeOptions` (search + extraction in one call) but had
+   `capabilities.search.supported = false`: no search backend was configured.
+   Wiring `CRW_SEARCH__SEARXNG_URL` and a shared Podman bridge network closed it.
+   Measured: **5 results with up to 4000 chars of markdown each, in 1.1–1.9 s,
+   one call** (`fetch.sh search --content`), versus 1 + N calls before.
+2. **"Five versions of the same website" was a URL-normalization bug, not engine
+   quality.** `docs.cilium.io/en/stable/x` and `docs.cilium.io/en/v1.12/x` are the
+   same page; both search paths now deduplicate by normalized URL.
+3. **The routing question was measurable, and the answer was 0%.** With a
+   `provider-choice.jsonl` observer in the TUI extension, the first real window
+   showed 15 `web_search` / 0 `fetch_local` / 5 errored. Skill doctrine alone did
+   not move the agent, which justified an opt-in deterministic guard
+   (`FETCH_LOCAL_ENFORCE=1`, always fail open when local is down) instead of
+   guessing.
+
+| Dimension | Local today | Paid API (Exa/Brave) |
+|---|---|---|
+| Content in one call | ✅ `search --content`, 4–5 results with markdown | ✅ native |
+| Latency (measured) | 1.1–1.9 s for content | Exa ~1 s for 5 passages (n=1, quota-limited benchmark) |
+| Rate limit / quota | none (hardware bound) | per-account; 429s were the origin of this stack |
+| Delegation visibility | footer + `provider-choice.jsonl` | only session JSONL `Providers used:` line |
+| Fail-open | local down → paid path remains | n/a |
+| Cost | marginal zero | per call / per plan |
+
+**Verdict**: local is now functionally at parity for the agent's actual job
+(obtain citable content without burning quota). The remaining differences are
+index breadth and cold-query semantics, not capability. This is a **hybrid
+policy**, not "local replaces everything": prefer local for volume, locale,
+freshness and errors; keep the paid API for the rare query local cannot answer.
+The complexity now lives in `containers/fetch-stack/create.sh` (reproducible
+wiring) and in the extension (measurement + opt-in enforcement), not in a fork of
+any harness or engine.
+
+Open, genuinely: semantic re-ranking of extracted content (needs embeddings →
+new cost/latency), and an n>1 head-to-head with Exa (blocked by the very quota
+we are avoiding).

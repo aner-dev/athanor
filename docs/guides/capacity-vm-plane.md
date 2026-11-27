@@ -18,18 +18,18 @@ Absolute caps: total requests ≤ 7000m CPU / 24Gi memory.
 |-----------|----------|--------------------|------------------|---------|-----------------|
 | operator | 1 | 100m / 256Mi | 500m / 512Mi | — | infrastructure/controllers/extended/observability/victoriametrics/base/helm-release.yaml |
 | vmagent | 1 | 300m / 384Mi | 1000m / 1Gi | 2Gi PVC | infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/vmagent-metrics-collector.yaml |
-| vmsingle | 1 | 500m / 1Gi | 1000m / 2Gi | 20Gi PVC | infrastructure/controllers/extended/observability/victoriametrics/base/observability/databases/metrics-db-vmsingle.yaml |
+| vmsingle | 1 | 500m / 1536Mi | 2000m / 3Gi | 20Gi PVC | infrastructure/controllers/extended/observability/victoriametrics/base/observability/databases/metrics-db-vmsingle.yaml |
 | vmalert | 1 | 100m / 256Mi | 500m / 512Mi | — | infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-engine-vmalert.yaml |
 | vmalertmanager | 1 | 100m / 128Mi | 500m / 512Mi | 2Gi PVC | infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager.yaml |
 | vmbackup (CronJob, scheduled — excluded from steady-state totals) | 0/1 | 100m / 128Mi | 500m / 512Mi | — | infrastructure/controllers/extended/observability/victoriametrics/base/storage/metrics-backup.yaml |
 
 ## Steady-state totals (vmbackup excluded — runs on schedule only)
 
-- Requests: **1100m CPU / 2048Mi (2.00Gi)**
-- Limits: **3500m CPU / 4608Mi (4.50Gi)**
+- Requests: **1100m CPU / 2560Mi (2.50Gi)**
+- Limits: **4500m CPU / 5632Mi (5.50Gi)**
 - Storage claimed: **24Gi** (vmagent 2Gi + vmsingle 20Gi + vmalertmanager 2Gi)
-- Headroom vs workload budget: **6900m CPU / 26624Mi (26.00Gi)** free
-- Headroom vs absolute request caps: **5900m CPU / 22528Mi** free
+- Headroom vs workload budget: **6900m CPU / 26112Mi (25.50Gi)** free
+- Headroom vs absolute request caps: **5900m CPU / 22016Mi** free
 
 ## Fit note (see capacity-analyst skill for the worked answer)
 

@@ -5,8 +5,8 @@ Snippets live with the skill that owns them, never in a shared monolith.
 ## Rule
 
 - Every skill keeps its own baseline snippets under its `assets/` directory (e.g. `.agents/skills/helmrelease-baseline/assets/helmrelease-envelope.json`).
-- `.opencode/skills/_shared/snippets.md` (the 891-line all-CRD dump) is deprecated: migrate per skill, then delete. No new snippets go there.
-- `SKILL.md` stays concise and points at its assets; templates, schemas, and boilerplate never live in the skill body.
+- There is **one** skill tree: `.agents/skills/`. `.opencode/skills/` is retired (S15 of `odd/tasks/agentic-harness-standard.md`); its 892-line `_shared/snippets.md` all-CRD dump was deleted rather than migrated, and `scripts/check-skill-parity.sh` fails if that tree reappears. No new snippets go anywhere but a skill's own `assets/`.
+- `SKILL.md` stays concise and points at its assets; templates, schemas, and boilerplate never live in the skill body. The shared authoring template is `.agents/skills/_shared/SKILL_TEMPLATE.md`.
 
 ## Snippet shape
 

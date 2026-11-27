@@ -1,0 +1,63 @@
+# DuckStation declarativo — perfil del repo (Slice A, S2-S4, S6)
+#
+# Convención: docs/conventions/runtime-settings-as-code.md
+#   · el perfil es DATA y se revisa como diff;
+#   · lo aplica un script idempotente, nunca la UI;
+#   · lo que este archivo NO declara, el applier no lo toca.
+#
+# Aplicar / verificar:
+#   python3 scripts/emu-apply.py            # merge quirúrgico + readback
+#   python3 scripts/emu-apply.py --check    # 0 sin drift · 3 con drift
+#
+# `[meta] managed_keys` es la lista exacta de claves que este perfil posee
+# (formato `Seccion/Clave`, como el settings.ini real). `[meta] target` nombra
+# el archivo que el applier edita dentro del config dir (default
+# `settings.ini`), que es lo que hace repetible el molde para otro emulador.
+# Las demás claves de `[meta]` son informativas: el applier no las interpreta.
+# El applier rechaza cualquier clave de `managed_keys` sin valor declarado y
+# nunca escribe una clave que no esté en esa lista.
+#
+# El firmware NO se versiona acá: es fuente habilitada del registry SDRL
+# (`openbios-mit`, MIT) y lo deja `sdrl.py firmware --source openbios-mit` en
+# `<config>/bios/openbios.bin`. El applier sólo apunta las rutas de BIOS; nunca
+# escribe archivos de BIOS.
+
+[meta]
+name = "duckstation"
+target = "settings.ini"
+firmware_source = "openbios-mit"
+managed_keys = [
+  # S4 — las tres regiones usan el mismo firmware habilitado (MIT).
+  "BIOS/PathNTSCJ",
+  "BIOS/PathNTSCU",
+  "BIOS/PathPAL",
+  # Presentación determinista (ventana/OSD alineados también bajo xvfb).
+  "Display/Alignment",
+  "Display/AspectRatio",
+  # GPU: renderer automático (elige backend válido del host, con fallback) y
+  # escalado interno 2x.
+  "GPU/Renderer",
+  "GPU/ResolutionScale",
+  # Tarjeta de memoria compartida: un solo archivo para todo el catálogo.
+  "MemoryCards/Card1Type",
+  "MemoryCards/Directory",
+]
+
+[BIOS]
+# Rutas relativas al directorio `bios/` del config dir de DuckStation.
+PathNTSCJ = "openbios.bin"
+PathNTSCU = "openbios.bin"
+PathPAL = "openbios.bin"
+
+[Display]
+Alignment = "Center"
+AspectRatio = "Auto (Game Native)"
+
+[GPU]
+Renderer = "Automatic"
+ResolutionScale = 2
+
+[MemoryCards]
+Card1Type = "Shared"
+# `~` se expande al home que recibe el applier (`--home`), no al del shell.
+Directory = "~/.config/duckstation/memcards"

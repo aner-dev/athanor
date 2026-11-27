@@ -185,3 +185,41 @@ Si la respuesta es no en cualquier gate, **no se despliega nada** y la carpeta s
 3. **API de paperless-ngx al día**: lo que se afirma acá es de diseño, no de versión. Sigue **OPEN** (irrelevante mientras paperless no se despliega).
 4. **Índice de research**: **RESUELTO 2026-11-17** — fila agregada en `docs/research/INDEX.md` para este doc, `factura-e-study-strategy` y `post-job-operations`.
 5. **G2 sobre SQLite embebido (papra)**: el exit path de un DMS con DB propia es el riesgo estructural de la clase y no está probado para papra. Lo cierra G2 en el piloto de fase-2; hasta entonces ADR-128 no promueve nada.
+
+## 10. Cierre 2026-11-24 — scouting y estado documental
+
+Sección de síntesis de los tres scouts de `odd/tasks/paperwork-gap-closure.md` (T1, S1–S2). Todo lo que sigue es evidencia de documentación, repositorio o worktrees; **no hay aquí medición propia de gates**. Las etiquetas SCOUT/INFERRED de §0 siguen vigentes.
+
+**Nombre del gap funcional.** Se propone `paperwork-custody` para nombrar el hueco que apunta paperless-ngx: custodia de burocracia personal de bajo volumen y largo horizonte, con nombre canónico, índice plano y texto extraíble sin aplicación siempre encendida. Ya quedó agregado **como `proposed`** en `docs/conventions/ubiquitous-language.md:311-317` (Avoid / Relations / Flagged ambiguities / Status); el sweep de `scripts/check-vocabulary.sh` salió limpio: 0 forbidden-alias hits, 0 NEW, exit 0 (`odd/tasks/paperwork-gap-closure.md:26,34`). No es todavía término canónico: falta confirmación humana.
+
+| Scout | Fuente exacta (URL o `path:line`) | Hallazgo compacto |
+| --- | --- | --- |
+| Papra, docs oficiales | `https://papra.app/`, `https://docs.papra.app/`, `https://github.com/papra-hq/papra` (repo ya citado en §3.6:89). SCOUT 2026-11-24. | Un contenedor **rootless**; **SQLite** por default; storage en filesystem / S3 / Azure; **OCR Tesseract interno**; ingesta por carpeta `org_<id>` con arquitectura **no-mutadora** (el original no se reescribe); interfaz **REST + CLI + API keys**. **Sin export masivo documentado y sin runbook de backup propio**: son huecos de documentación, no una medición de falla. Confirma la forma de §3.6, no sus gates. |
+| Terminología y ubicación local | `docs/adr/128-personal-document-management.md:5` (base `bcc02ff3`: **Proposed**); commit `7c57900a4` (rama `docs/private-document-vault`, **no mergeada**: **Accepted** solo ahí); `docs/adr/144-factura-e-self-service-gate.md:5,10` (**Accepted**, supersede **solo ADR-143**); `docs/conventions/ubiquitous-language.md:311-317`; `docs/research/agentic-contador-harness-reconciliation.md:16`; `odd/tasks/paperwork-gap-closure.md:33-34`. | ADR-128 **no es base aceptada**: el default folder+CLI vive en la rama no mergeada. ADR-144 no cambia ADR-128 ni habilita un DMS. El glosario **no tenía** término de papeleo antes de T5. PKM y sysadmin son complementos/índices de límites, **no SSOT** de custodia. |
+| Alternativas, multi-scout | Detalles de stack/actividad: **SCOUT 2026-11-24**. Respaldo local: `docs/research/document-management-alternatives.md:52,56-57,65,72,79,85`; rama no mergeada `feat/personal-finance-infra-ows:docs/research/freelance-bureaucratic-stack.md:154,201,259`. | **paperless-ngx**: broker + Postgres recomendado + migraciones; tiene `document_exporter`, pero el costo sigue siendo la superficie (§5:117). **nexpaper**: un contenedor / SQLite, pero **CPU FAIL literal** en el piloto previo (694–1355 m vs gate 500 m, §3.3:72). **papiro**: 0★ y 3 días de vida (§3.2:65), con export + MCP según el scout. **godocs**: actividad escasa, sin ficha (§3.4:79). **autofile**: necesita Postgres/Redis según el scout (§3.5:85 lo deja OPEN). **Stirling-PDF**: toolbox de PDF, no archivo de custodia (rama `feat/personal-finance-infra-ows`, `:154,201`). |
+
+Esta sección **NO** contiene los veredictos finales de G1–G4 ni la decisión **integrar / no integrar**: los completa el parent después del smoke local (T2–T4 y T6 del task file).
+
+### 10.1 Gates ejecutados — smoke local 2026-11-24
+
+| Gate | Criterio de §6 | Evidencia ejecutada | Veredicto |
+| --- | --- | --- | --- |
+| **G1 footprint** | steady ≤ 1.5 Gi / ≤ 500 m; OCR de 3–5 páginas en < 60 s | Imagen `ghcr.io/papra-hq/papra:latest` id `00025e52…`, tamaño `961199783` bytes, lista en 7 s. `podman top` RSS sumado = `348332` KiB (**340.2 MiB**); proceso principal `node dist/index.js` = `304628` KiB. `ps` CPU time quedó en `00:00:02` durante 10 s (~0 CPU). PDF de **5 páginas imagen, sin capa de texto**, con token único `ZAFIRO2026`: search pasó de 1 a 2 documentos en **8238 ms**; imagen de 1 página: **2129 ms**. `podman stats` reportó 7 GB por contabilidad del host, por eso se usó RSS de proceso y delta de CPU. | **PASS** |
+| **G2 exit path** | documentos legibles fuera de la app, con nombre predecible | Bajo `app-data/documents/org_<id>/originals/doc_<id>.<ext>`: `.txt` de 53 bytes y PNG de 18838 bytes. Descarga por API con SHA256 idéntico al original (`b7acf169…`); `sqlite3 .dump` = 38520 bytes; `documents` = 4 filas. | **PASS con reserva**: la salida son dos artefactos (árbol de archivos + SQLite) con esquema de app; es más débil que el `index.csv` de ADR-128, pero está probada. |
+| **G3 backup + restore** | backup consistente que restaura | `cp -a` del `app-data` completo a `/tmp/papra-g3-restored`; contenedor nuevo en `:1222` con el mismo `AUTH_SECRET`, listo en 6 s; search `documentsCount=1`, SHA256 idéntico, 4 filas. | **PASS local**. Queda **OPEN** el destino RustFS/S3 y un runbook propio: upstream no documenta backup/restore dedicado. |
+| **G4 API agente** | upload / search / download sin navegador, con token | sign-in 200, creación de API key 200 (`ppapi_…`), organización 200, upload 200, list+search 200, download 200 con hash idéntico. REST + API keys confirmados en docs; CLI `@papra/cli` y SDK documentados; paquete `@papra/webhooks` existe. La CLI **no** se ejecutó en este smoke; MCP no verificado. | **PASS** para el workflow de agente por REST; CLI queda como superficie documentada. |
+
+Detalle de ejecución: los dos primeros intentos fallaron con SQLite `ConnectionFailed(... code 14)` porque la imagen rootless corre como uid 999 y el bind mount era del uid 1000; se corrigió con `--userns keep-id`. Ese fallo fue diagnóstico, no evidencia contra Papra. El PDF de 5 páginas se generó con `typst` + un constructor PNG→PDF sin capa de texto, y se validó con `qpdf --check` (5 páginas, sin errores). Ningún comando tocó el clúster ni `apps/`.
+
+### 10.2 Veredicto final
+
+**NO integrar Papra en el clúster hoy.** Los cuatro gates técnicos están resueltos y pasan, pero el criterio que manda sigue siendo el cociente de ADR-128: ~12 documentos/año, búsqueda no semanal, ingesta desde el celular no habitual y vault no compartido. Ninguno de los tres triggers de fase-2 se cumple, así que un servicio siempre encendido —aunque sea un solo contenedor y 340 MiB— suma superficie de mantenimiento sin ahorro medible. El estado por defecto sigue siendo **`paperwork-custody` implementado como carpeta + CLI pineada**; Papra queda como candidato ya investigado, no como deuda abierta.
+
+Si aparece un trigger (ingesta habitual por teléfono, búsqueda semanal, o vault compartido), la promoción no requiere repetir este research: se abre un slice propio con imagen digest-fijada, `DOCUMENT_STORAGE_DRIVER=s3` contra `athanor-backups/documents/` (ADR-047), copia conjunta de archivos + SQLite + KEK/DEK, y un restore drill contra RustFS antes de exponerlo. Esta sección no promueve nada a `apps/` y no cambia el estado de ADR-128: en `forgejo/main` sigue **Proposed**; el **Accepted** vive solo en la rama no mergeada `docs/private-document-vault`. ADR-144 es **Accepted** y supera únicamente a ADR-143.
+
+### 10.3 Checklist de cierre
+
+- [x] `paperwork-custody` propuesto en el glosario; sweep de vocabulario sin NEW hits.
+- [x] G1, G2, G3 y G4 ejecutados con evidencia local; veredicto técnico PASS con las reservas escritas.
+- [x] Decisión final: **no integrar ahora**, con triggers explícitos para reabrir.
+- [x] Sin manifiestos, sin cluster, sin secretos reales y sin PII en los fixtures.

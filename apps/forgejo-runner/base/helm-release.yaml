@@ -71,10 +71,17 @@ spec:
               capabilities:
                 drop:
                   - ALL
+            # PID 1 reaper: the v13 image ships dumb-init, but overriding the
+            # image entrypoint with `sh -ec ... exec forgejo-runner` made the
+            # daemon itself PID 1, so reparented git children were never
+            # reaped (446+ defunct git, NSpid 1). Keep dumb-init as PID 1 and
+            # let `exec` below replace sh with the runner as its child.
             command:
+              - /usr/bin/dumb-init
+              - --
+            args:
               - sh
               - -ec
-            args:
               - |
                 # Daemon + job labels use the Gateway :443 lane (Envoy deny
                 # fixed 2026-10-27 by dropping the ingress `toPorts` pin).
@@ -126,7 +133,10 @@ spec:
               # liveness is the daemon process itself exiting non-zero.
             resources:
               requests:
-                cpu: 300m # See docs/conventions/hardware-limits.md: capacity 2, lightweight daemon
+                # 300m -> 150m: p95 130.7m over 7d (measured 2026-11-26) is the
+                # busiest of the 11 replicas that served this window, rounded up
+                # to the next 50m (T3 of odd/tasks/cpu-request-rightsizing.md).
+                cpu: 150m
                 memory: 384Mi # Jobs run outside the pod via podman socket
               limits:
                 cpu: 1000m
@@ -238,7 +248,15 @@ spec:
               # attempts. ClusterIP is stable for the Service lifetime; if the
               # blocky Service is ever recreated with a new ClusterIP, re-pin
               # here (same coupling class as the runner image digests below).
-              options: "--dns=10.43.174.174"
+              # Log driver (measured 2026-11-27, runner outage runs 1700-1704):
+              # host conmon 2.2.1 is built WITHOUT journald support, so the
+              # podman default (journald) fails every job-container start with
+              # `conmon failed: exit status 1`. Pin k8s-file (podman logs keep
+              # working, files under the user runroot). Revisit only if conmon
+              # gains journald or the daemon default changes (suspected: podman
+              # 6.2.1 flipped the default vs 6.2.0, which is why Nov-26 CI was
+              # green with the same conmon binary).
+              options: "--dns=10.43.174.174 --log-driver=k8s-file"
 
 
             cache:

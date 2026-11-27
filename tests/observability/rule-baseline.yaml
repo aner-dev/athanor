@@ -18,14 +18,12 @@
 #
 # T4.2 rewrote the absence rules and emptied all but one entry. The gate
 # fails on a stale entry, so the baseline cannot rot: every repair must
-# remove its entry in the same commit. One known C5 remains: the
-# blackbox-flux-operator probe job has no down rule yet.
+# remove its entry in the same commit. The last entry is gone too:
+# blackbox-flux-operator got its SyntheticFluxOperatorProbeDown rule in the
+# synthetic-probe-blindness T4/T5 groundwork, so the baseline is now EMPTY and
+# any finding is a NEW finding. It stays in the tree (rather than being deleted)
+# because the checker reads it on every run and an empty baseline is the state
+# the gate exists to hold.
 #
 version: 1
 entries:
-  # The three keda/ entries that used to sit here are gone on purpose: commit
-  # 1d9ae678 dropped the KEDA tree (a duplicate of blocky's alerts that
-  # cc36b50d had resurrected), so BlockyDown and BlockyDNSProbeFailed no longer
-  # exist in that file. The check fails on a STALE entry, so leaving them would
-  # have made the gate red on every PR. Removed when PR-1d wired the gate.
-  - id: "inventory|blackbox-flux-operator|C5-inventory-cover"

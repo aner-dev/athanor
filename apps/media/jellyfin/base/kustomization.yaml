@@ -13,9 +13,51 @@ namespace: media
 resources:
   - helm-release.yaml
   - networking
+  # T2 (odd/tasks/jellyfin-provisioning.md): the suspended reconcile CronJob and
+  # its egress-only CNP. Listed file-by-file, never as the bare `provisioning`
+  # directory: that directory also holds system.xml (a ConfigMap payload, not a
+  # manifest) and the reconcile script, so a directory entry would fail the
+  # build. Same idiom as apps/tiles/base (extract/cronjob + extract/cnp).
+  - provisioning/cronjob-reconcile.yaml
+  - provisioning/cnp-reconcile.yaml
+  # T3b: the ESO projection of the admin credential (names/refs only, mold:
+  # apps/media/lidarr/base/security/). Without this manifest the payload
+  # gate reports missing-manifest for the k8s/media/jellyfin contract record.
+  - security
   # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
   # that must keep their source namespace `longhorn-system`. It is wired
   # pin-free from production/kustomization.yaml instead (pin-escape rule).
+
+# T1/T2: both payloads stay REAL files instead of inline YAML blobs, so they
+# are diffable, lintable (shellcheck-independent python syntax check) and
+# readable outside the cluster (qbittorrent pf-update / soularr precedent).
+# The SSO plugin ZIP is the same rule applied to a vendor asset: the file in git
+# IS the release artifact (sha256 in README), not a re-packaged copy of it.
+# disableNameSuffixHash: the HelmRelease persistence (jellyfin-system-seed,
+# jellyfin-plugin-seed) and the CronJob volume (jellyfin-provisioning) reference
+# them BY NAME, so the names must not move per build.
+configMapGenerator:
+  - name: jellyfin-system-seed
+    namespace: media
+    files:
+      - provisioning/system.xml
+  - name: jellyfin-provisioning
+    namespace: media
+    files:
+      - provisioning/reconcile-jellyfin.py
+  # T2 (odd/tasks/jellyfin-sso.md): the SSO-Auth template + the plugin ZIP
+  # as a base64 text file. The ZIP rides a ConfigMap because Flux's source
+  # artifact filters *.zip by default and the kubelet here has no ImageVolume
+  # feature gate (image volumes mount empty) — the base64 text survives both.
+  # The generator emits it as a single-line `data` value (never a folded
+  # literal block); the init container base64-decodes /seed/... and unpacks it.
+  - name: jellyfin-plugin-seed
+    namespace: media
+    files:
+      - provisioning/sso-auth_6.1.0.0.zip.b64
+      - provisioning/sso-auth.xml
+generatorOptions:
+  disableNameSuffixHash: true
 
 # ADR-045: labels live ONLY here, never duplicated in the resources.
 labels:

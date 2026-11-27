@@ -68,3 +68,23 @@ spec:
               forgejo-runner pod (podman socket reachable, otel-collector
               :4318 admitted by forgejo-runner-cnp) instead of assuming CI
               is idle.
+
+        # absent() cannot see a hung sampler loop: the last pushed heartbeat
+        # stays in VMSingle, so the series exists while nobody is sampling.
+        # Staleness closes that blind spot without changing the silent rule
+        # above (a retained-but-old series and a missing series are different
+        # failures with the same user-visible symptom).
+        - alert: ForgejoCiSamplerStale
+          expr: |
+            time() - timestamp(forgejo_ci_sampler_heartbeat) > 600
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Forgejo CI per-job sampler heartbeat is stale"
+            description: >-
+              forgejo_ci_sampler_heartbeat is present but its last sample is
+              older than 10m, so the process may be hung while its series
+              remains in VMSingle. Compare the sampler sidecar log timestamp
+              to wall clock and restart the pod if the loop stopped; a frozen
+              tail is not liveness.

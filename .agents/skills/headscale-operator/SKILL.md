@@ -101,10 +101,30 @@ recipient named — no speculative minting.
    automates step 2 for tagged nodes — check `list-routes` before
    approving by hand.
 
+## Split DNS shape (v0.29.4, ADR-146)
+
+The key is **`split`** (not `split_domains`), a map of domain → resolver list
+(`hscontrol/types/config.go:160-163`, `config-example.yaml:348-355`):
+
+```yaml
+dns:
+  nameservers:
+    split:
+      athanor.local: [192.168.100.242]
+```
+
+With `override_local_dns: false` (the value in this repo), split entries go
+to `Routes` (restricted nameservers) and globals to `FallbackResolvers`
+(`config.go:1005-1012`): only the listed domain is queried through the
+tunnel. The host keeps `--accept-dns=false` (resolv.conf invariant).
+
 ## Pointers
 
 - `apps/headscale/README.md` — the WHAT home (enrollment standard,
   posture, backup, OIDC-deferred). Wins on doctrine.
+- `tailscale-enroll` skill — CLIENT side: phone/Android re-enroll flow,
+  key ceremony, and the off-LAN verification that depends on the control
+  plane fixed in `odd/tasks/vpn-fyi-road.md` L2-L7.
 - `odd/tasks/headscale-setup.md` — T1 grants + T2/T3 human-lane evidence.
 - Upstream `juanfont/headscale` tree `v0.29.4`:
   `cmd/headscale/cli/{nodes,preauthkeys,users,policy,auth}.go`,

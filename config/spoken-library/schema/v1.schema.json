@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "spoken-library title spec v1",
+  "description": "Declarative P0 identity, P1 cache and cover descriptor for one Audiobookshelf title. Review markers are annotations, not API fields.",
+  "$comment": "Additional fields are allowed so reviewer annotations (_why_json, _review_required) do not need a schema change. Unknown human-owned values are declared empty/null and marked with _review_required: true; the applier never writes marked fields.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "identity",
+    "library",
+    "paths",
+    "metadata",
+    "cover",
+    "collections",
+    "pkm",
+    "provenance"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "identity": {
+      "type": "object",
+      "required": ["p0", "isbn", "olid"],
+      "additionalProperties": true,
+      "properties": {
+        "p0": {"type": "string", "minLength": 1},
+        "isbn": {"type": ["string", "null"]},
+        "olid": {"type": ["string", "null"]}
+      }
+    },
+    "library": {"type": "string", "minLength": 1},
+    "paths": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "title",
+        "authors",
+        "narrators",
+        "series",
+        "genres",
+        "description",
+        "isbn",
+        "language"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "authors": {"type": "array", "items": {"type": "string"}},
+        "narrators": {"type": "array", "items": {"type": "string"}},
+        "series": {"type": "array", "items": {"type": "string"}},
+        "genres": {"type": "array", "items": {"type": "string"}},
+        "description": {"type": "string"},
+        "isbn": {"type": ["string", "null"]},
+        "language": {"type": "string", "minLength": 1}
+      }
+    },
+    "cover": {
+      "type": "object",
+      "required": ["mode", "value", "provenance"],
+      "additionalProperties": true,
+      "properties": {
+        "mode": {"enum": ["local_path", "repo_file"]},
+        "value": {"type": "string", "minLength": 1},
+        "provenance": {"type": "string", "minLength": 1}
+      }
+    },
+    "collections": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "pkm": {
+      "type": "object",
+      "required": ["note", "dedup", "watch_status"],
+      "additionalProperties": true,
+      "properties": {
+        "note": {"type": "string", "minLength": 1},
+        "dedup": {"type": "string"},
+        "watch_status": {"type": "string"}
+      }
+    },
+    "provenance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["url", "retrieved_at"],
+        "additionalProperties": true,
+        "properties": {
+          "url": {"type": "string", "minLength": 1},
+          "retrieved_at": {"type": "string", "minLength": 1},
+          "sha256": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

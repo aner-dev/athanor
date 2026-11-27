@@ -179,8 +179,8 @@ routes:
     backend: "atuin:8888"
     file: apps/atuin/base/networking/route-http.yaml
   # media-family readers pinned one at a time as each lane touches its route:
-  # the rest of the family (prowlarr/qui/navidrome/lidarr/radarr/slskd) is
-  # still unpinned drift on this inventory, deliberately untouched here.
+  # the rest of the family (prowlarr/qui/lidarr/radarr/slskd) is still
+  # unpinned drift on this inventory, deliberately untouched here.
   - name: komga
     namespace: media
     kind: HTTPRoute
@@ -195,6 +195,40 @@ routes:
     hostname: bazarr.athanor.local
     backend: "bazarr:6767"
     file: apps/media/bazarr/base/networking/route-http.yaml
+  # fix/navidrome-edge-auth: internal-only route with two listeners (`http`
+  # and `websecure`). Three rules (`/rest`, `/share`, `/`) all forward to
+  # navidrome:4533, and the checker emits one record per rule/backendRef,
+  # so the same pin appears three times. The ExternalAuth backendRef is
+  # filter config, not a rule backend, and is not inventoried here.
+  - name: navidrome
+    namespace: media
+    kind: HTTPRoute
+    parents: internal-gateway/http,internal-gateway/websecure
+    hostname: navidrome.athanor.local
+    backend: "navidrome:4533"
+    file: apps/media/navidrome/base/networking/route-http.yaml
+  - name: navidrome
+    namespace: media
+    kind: HTTPRoute
+    parents: internal-gateway/http,internal-gateway/websecure
+    hostname: navidrome.athanor.local
+    backend: "navidrome:4533"
+    file: apps/media/navidrome/base/networking/route-http.yaml
+  - name: navidrome
+    namespace: media
+    kind: HTTPRoute
+    parents: internal-gateway/http,internal-gateway/websecure
+    hostname: navidrome.athanor.local
+    backend: "navidrome:4533"
+    file: apps/media/navidrome/base/networking/route-http.yaml
+  # feat/miniflux: internal RSS UI, edge-protected with Authelia ext-authz.
+  - name: miniflux
+    namespace: miniflux
+    kind: HTTPRoute
+    parents: internal-gateway/websecure
+    hostname: miniflux.athanor.local
+    backend: "miniflux:8080"
+    file: apps/miniflux/base/networking/route-http.yaml
 duplicates_allowed:
   - hostname: blocky.athanor.local
     reason: known duplicate (hierarchy-ref anomaly 1, operator decision pending)

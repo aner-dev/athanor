@@ -23,7 +23,10 @@ metadata:
     athanor.io/probe: "blackbox"
 spec:
   jobName: "blackbox-flux"
-  module: http_2xx
+  module: tcp_connect # T3b: neither service port serves a GET-able path (:80 maps
+  # to pod :9090/:9292, which answer 400/404 to every GET). tcp_connect asserts
+  # the honest question — the serving path accepts connections — same mold as
+  # the cnpg webhook fix. Proven reachable at pod IP from the blackbox netns.
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http
@@ -31,16 +34,11 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC targets: the service ports forward to pod ports with no 2xx GET.
   targets:
-    kubernetes:
-      # Target 1: notification-controller
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "flux-system"
-        selector:
-          matchLabels:
-            # B3/T3.6: the live notification-controller Service carries
-            # app.kubernetes.io/component=notification-controller - it has NO
-            # app.kubernetes.io/name label at all.
-            app.kubernetes.io/component: notification-controller
+    staticConfig:
+      targets:
+        - "notification-controller.flux-system.svc:80"
+        - "webhook-receiver.flux-system.svc:80"
+      labels:
+        service: "flux-control-plane"

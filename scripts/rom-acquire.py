@@ -2,9 +2,11 @@
 """rom-acquire.py — motor de adquisición de medios para la pata juegos.
 
 Diseño agnóstico por adaptadores. El motor no sabe de dónde vienen los bytes:
-sabe resolver un origen, transportarlos, verificarlos y **registrar quién
-autorizó** su tenencia. La compuerta de admisión es un campo del manifiesto,
-no un test criptográfico (ningún hash prueba autorización).
+sabe resolver un origen, transportarlos, verificarlos y **registrar la
+procedencia** de su tenencia. La procedencia (clase de origen + quién la otorgó)
+es un **registro opcional** del manifiesto, no un requisito de admisión: nunca
+se rechaza un archivo por no declararla ni por declarar una clase desconocida.
+Tampoco es un test criptográfico: ningún hash prueba autorización.
 
 Contrato de adaptador (todos exponen las mismas dos operaciones):
 
@@ -24,17 +26,21 @@ Lo que este motor NO hace, por diseño y no por accidente: descubrir fuentes
 no autorizadas para obras comerciales. Ver docs/guides/rom-acquisition.md §3.
 
 Uso:
-    rom-acquire.py admit --source-type purchase --grantor GOG          # ¿pasa la compuerta?
+    rom-acquire.py admit --source-type purchase --grantor GOG   # ¿qué procedencia se registra?
+    rom-acquire.py admit                                        # sin flags: registra 'manual'
     rom-acquire.py add --file x.cue --platform psx \\
-        --source-type own_media --grantor "disco propio" 
+        [--source-type own_media] [--grantor "disco propio"]
     rom-acquire.py fetch --url https://... --platform psx \\
-        --source-type author_license --grantor "itch.io:autor"
+        [--source-type author_license] [--grantor "itch.io:autor"]
     rom-acquire.py verify-manifest [--library DIR]
     rom-acquire.py convert --file x.cue --platform psx
 
 Códigos de salida:
-    0 ok · 2 uso inválido · 3 archivo ausente · 7 compuerta rechazó el origen
+    0 ok · 2 uso inválido · 3 archivo ausente
     8 manifiesto inconsistente (falta archivo o hash no coincide)
+
+El 7 no lo produce este motor: la única fuente deshabilitada por config es del
+registry de SDRL (`SourceDisabled`, `scripts/sdrl.py`).
 """
 from __future__ import annotations
 
@@ -51,10 +57,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-# --- Compuerta de admisión -------------------------------------------------
-# La clase de origen es lo único que distingue una tenencia autorizada de una
-# que no lo es. No es derivable del contenido: dos archivos bit-idénticos
-# pueden tener procedencias distintas, y solo una está autorizada.
+# --- Registro de procedencia ----------------------------------------------
+# La clase de origen describe CÓMO se obtuvo un archivo; no decide si entra.
+# No es derivable del contenido: dos archivos bit-idénticos pueden tener
+# procedencias distintas, y por eso la procedencia se registra, no se adivina.
+#
+# ADMITTED es un catálogo **descriptivo** de clases conocidas (taxonomía para
+# reportar), NO un mecanismo de enforcement: una clase ausente o desconocida se
+# registra tal cual, con `manual` como defecto cuando no se declara ninguna.
 ADMITTED = {
     "purchase": "licencia adquirida; grantor es el vendedor autorizado (Steam, GOG, itch.io)",
     "own_media": "copia de un soporte que poseés; grantor es el soporte original",
@@ -67,6 +77,8 @@ REFUSED_HINT = (
     "otorgó el derecho sobre el archivo. Si el grantor es un sitio de descarga "
     "que no es el titular ni su agente, no hay concesión que registrar."
 )
+
+DEFAULT_SOURCE_TYPE = "manual"
 
 DEFAULT_LIBRARY = Path.home() / "roms"
 MANIFEST_NAME = "manifest.jsonl"
@@ -84,15 +96,28 @@ def sha256_file(p: Path) -> str:
     return h.hexdigest()
 
 
+def provenance(source_type: str | None, grantor: str | None) -> tuple[str, str]:
+    """Normaliza la procedencia que va al manifiesto.
+
+    Sin clase declarada se registra `manual`; sin grantor se registra vacío.
+    Una clase desconocida se conserva: informa más que borrarla.
+    """
+    recorded_type = (source_type or "").strip() or DEFAULT_SOURCE_TYPE
+    return recorded_type, (grantor or "").strip()
+
+
+def describe_provenance(source_type: str, grantor: str) -> str:
+    detail = ADMITTED.get(source_type, "clase declarada fuera del catálogo descriptivo")
+    return f"{source_type} / {grantor or 'sin grantor'} — {detail}"
+
+
 def gate(source_type: str | None, grantor: str | None) -> tuple[bool, str]:
-    """Devuelve (admitido, motivo). Fail-closed: sin ambos campos, no entra."""
-    if not source_type:
-        return False, "falta --source-type. " + REFUSED_HINT
-    if source_type not in ADMITTED:
-        return False, f"source-type '{source_type}' no es una clase de origen admitida. " + REFUSED_HINT
-    if not (grantor or "").strip():
-        return False, f"source-type '{source_type}' exige --grantor (quién otorgó el derecho). " + REFUSED_HINT
-    return True, ADMITTED[source_type]
+    """Compatibilidad de nombre: ya no admite ni rechaza, informa.
+
+    Siempre devuelve (True, descripción de la procedencia registrada). El gate
+    dejó de ser un requisito: no hay rama que devuelva False.
+    """
+    return True, describe_provenance(*provenance(source_type, grantor))
 
 
 def append_manifest(library: Path, record: dict) -> Path:
@@ -105,6 +130,7 @@ def append_manifest(library: Path, record: dict) -> Path:
 
 def record_for(path: Path, platform: str, args, library: Path | None = None) -> dict:
     """Registra la ruta respecto de la biblioteca, no del cwd que la escribió."""
+    source_type, grantor = provenance(getattr(args, "source_type", None), getattr(args, "grantor", None))
     root = library if library is not None else Path(getattr(args, "library", "."))
     root = Path(root).expanduser().resolve()
     absolute = path.expanduser().resolve()
@@ -119,17 +145,17 @@ def record_for(path: Path, platform: str, args, library: Path | None = None) -> 
         "relpath": relpath,
         "size": path.stat().st_size,
         "sha256": sha256_file(path),
-        "source_type": args.source_type,
-        "grantor": args.grantor,
+        "source_type": source_type,
+        "grantor": grantor,
         "ref": getattr(args, "ref", None),
         "origin_url": getattr(args, "url", None),
     }
 
 
 def cmd_admit(args) -> int:
-    ok, reason = gate(args.source_type, args.grantor)
-    print(("ADMITIDO: " if ok else "RECHAZADO: ") + reason)
-    return 0 if ok else 7
+    _, reason = gate(args.source_type, args.grantor)
+    print("PROCEDENCIA: " + reason)
+    return 0
 
 
 def recorded_path(library: Path, relpath: str) -> Path:
@@ -168,10 +194,6 @@ def source_provenance(library: Path, source: Path, platform: str) -> dict:
 
 
 def cmd_add(args) -> int:
-    ok, reason = gate(args.source_type, args.grantor)
-    if not ok:
-        print("RECHAZADO: " + reason, file=sys.stderr)
-        return 7
     src = Path(args.file).expanduser()
     if not src.is_file():
         print(f"no existe: {src}", file=sys.stderr)
@@ -187,19 +209,15 @@ def cmd_add(args) -> int:
         shutil.copy2(src, dest)
     rec = record_for(dest, args.platform, args, library)
     mf = append_manifest(library, rec)
-    print(f"admitido  {dest}")
+    print(f"registrado {dest}")
     print(f"  sha256  {rec['sha256']}")
-    print(f"  origen  {rec['source_type']} / {rec['grantor']}")
+    print(f"  origen  {rec['source_type']} / {rec['grantor'] or 'sin grantor'}")
     print(f"  manifiesto {mf}")
     return 0
 
 
 def cmd_fetch(args) -> int:
     """Trae bytes de una URL que aporta el humano. No resuelve fuentes."""
-    ok, reason = gate(args.source_type, args.grantor)
-    if not ok:
-        print("RECHAZADO: " + reason, file=sys.stderr)
-        return 7
     if not args.url.lower().startswith(("https://", "http://")):
         print("--url debe ser http(s)://", file=sys.stderr)
         return 2
@@ -279,15 +297,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Motor de adquisición de medios (agnóstico por adaptadores).")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("admit", help="¿este origen pasa la compuerta?")
-    a.add_argument("--source-type")
+    a = sub.add_parser("admit", help="reporta la procedencia que se registraría")
+    a.add_argument("--source-type", help=f"clase de origen (defecto {DEFAULT_SOURCE_TYPE})")
     a.add_argument("--grantor")
     a.set_defaults(func=cmd_admit)
 
     def common(sp):
         sp.add_argument("--platform", required=True, help="slug de plataforma, ej. psx, ps2, gc")
-        sp.add_argument("--source-type", required=True)
-        sp.add_argument("--grantor", required=True)
+        sp.add_argument("--source-type", help=f"clase de origen (defecto {DEFAULT_SOURCE_TYPE})")
+        sp.add_argument("--grantor", help="quién otorgó el derecho; se registra si se declara")
         sp.add_argument("--ref", help="recibo/entrada de biblioteca/ítem declarado")
         sp.add_argument("--library", default=str(DEFAULT_LIBRARY))
         sp.add_argument("--force", action="store_true")

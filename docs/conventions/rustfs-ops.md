@@ -75,6 +75,12 @@ proving them against RustFS, never improvised from upstream docs mid-task.
   every path, including bogus ones, answers 403 unauthenticated — path
   existence cannot be discriminated that way). Use `rc admin` or the Console
   Identity section.
+- **The CLI talks to the node loopback, not to the Service.** Both aliases in
+  `rc alias list` point at `http://127.0.0.1:9000`, so every admin call needs a
+  live tunnel first: `kubectl -n rustfs port-forward svc/rustfs 9000:9000 &`.
+  Without it each command answers `Network error: Request failed: error sending
+  request for url (http://127.0.0.1:9000/rustfs/admin/v3/...)` — which reads like
+  a credential problem and is not one (measured 2026-11-25).
 - Built-in policies: `readwrite`, `readonly`, `writeonly`, `diagnostics`,
   `consoleAdmin`. Gotcha: `readonly` lacks `s3:ListBucket` — verification
   scripts must use GetObject or a custom policy, not `ls`.
@@ -88,6 +94,11 @@ proving them against RustFS, never improvised from upstream docs mid-task.
   rc admin user list <alias>/                     # verify the identity exists
   rc admin access-key info <alias>/ <ACCESSKEY>   # which identity owns a key
   ```
+
+  Two identities per app, not one: the application's object key and the backup
+  key are different credentials with different reach (the app needs the bucket's
+  object namespace, Barman needs `CreateBucket` plus one prefix). Attach one
+  policy to each and never reuse a pair across apps.
 
   The policy needs more than the obvious object verbs: **`s3:CreateBucket` on the
   bucket ARN is mandatory for CNPG/barman**, because

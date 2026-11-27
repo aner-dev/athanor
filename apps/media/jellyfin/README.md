@@ -16,10 +16,11 @@ clients (Roku, Android, desktop) over the LAN and the Tailnet. It is the L4
 | Image | `jellyfin/jellyfin:2026111613` + index digest | official image, no `User:` and no root preinit, so pod-level 568 is the whole identity contract; tags are date-stamped (`crane ls`, read 2026-11-18) and the pin is by digest |
 | Identity | `568:568`, `fsGroup 568`, `runAsNonRoot`, `drop ALL` | shared media group (L0); the image runs as the user it is given |
 | Strategy | `Recreate` | RWO `/config` sqlite + shared RWO `qbittorrent-data` claim |
-| `/config` | `longhorn-strict-local` 5Gi, `keep`, group `jellyfin` | `library.db` holds libraries, users, API keys, resume points and played state — NOT derivable from the files |
+| `/config` | `longhorn-strict-local` 5Gi, `keep`, group `jellyfin` | `data/jellyfin.db` holds libraries, users, API keys, resume points and played state — NOT derivable from the files |
 | `/cache` | `emptyDir`, `sizeLimit: 10Gi` | transcodes, trickplay tiles and the image cache are 100% regenerable; the only volume a transcode storm can grow |
 | Libraries | `media/movies` + `media/tv` + `media/youtube`, **one** claim entry, three `subPath` mounts, `readOnly: true` | mount isolation is the enforcement (`arr-stack-topology.md`): the reader cannot write NFO, artwork or subtitles because the mount is read-only |
 | Probes | `GET /health` on 8096 | anonymous, answers as soon as the HTTP server is up (the image itself declares `HEALTHCHECK_URL=.../health`) |
+| Provisioning | seed `system.xml` ConfigMap + suspended `jellyfin-reconcile` Job | wizard and library/user/API-key state are manifest state, reconciled through the API — see Provisioning below |
 | Exposure | `jellyfin.athanor.local` → `internal-gateway` listeners `http:80` **and** `websecure:443` | Roku cannot validate the private CA (standards L4: `http://…`, never https); browsers get TLS. No `external-gateway` parent, ever |
 | Egress | `api.themoviedb.org` + `image.tmdb.org` on 443 | Jellyfin's own metadata/image plane, enumerated with source evidence in `networking/cnp.yaml` |
 | Metrics | none | Jellyfin ships no `/metrics`; see Observability |
@@ -56,25 +57,96 @@ on the single `qbittorrent-data` claim. Three consequences worth knowing:
   Jellyfin registers an empty library. Seeding/chown is a human/ops step (T0),
   never an init container here: writing into the library is the producer's job.
 
-## Operator steps (UI state, not manifest state)
+## Provisioning (declarative: seed XML + API reconcile)
 
-Libraries are `library.db` state — there is no environment knob for them. On
-first start:
+Odd task: `odd/tasks/jellyfin-provisioning.md` T1/T2 (S1-S3). The wizard, the
+library list and the admin account are **manifest state**, in two layers:
 
-1. Complete the setup wizard, create the admin user.
-2. Add **three** libraries, each its own root (a Jellyfin library cannot share
-   any part of another library's path):
-   - Movies → `/data/media/movies`
-   - Shows → `/data/media/tv`
-   - Shows → `/data/media/youtube`, content type **TV Show by Date** (the
-     per-show/date preset), and keep it out of the movies library.
-3. Leave metadata savers that WRITE disabled/unchecked where the UI offers them
-   — the mount already forbids writing, and a UI that appears to allow it would
-   only produce failed-task noise.
-4. Do **not** enable a periodic "scan + remove missing items" while Radarr is
-   moving files: Jellyfin deletes items whose files vanished mid-move, and with
-   them the watch state that feeds the vault stub. Scan on demand until the
-   writer lane is quiet.
+| Layer | Artifact | What it owns |
+|---|---|---|
+| Seed | `base/provisioning/system.xml` → ConfigMap `jellyfin-system-seed` → `seed-system-xml` init container (`cp -n` into `/config/config/system.xml`) | the wizard's first screen: `ServerName`, `UICulture`, `MetadataCountryCode`, `PreferredMetadataLanguage` |
+| Reconcile | `base/provisioning/reconcile-jellyfin.py` → ConfigMap `jellyfin-provisioning` → suspended CronJob `jellyfin-reconcile` | the admin user + wizard completion, the three libraries, the `athanor-provisioner` API key, `/System/Configuration`, the admin policy and the admin playback preferences |
+
+Why two layers, and why neither alone is enough:
+
+- **The seed only lands before the first start.** `system.xml` is read at
+  startup and rewritten by every config save, so `cp -n` (never a read-only
+  bind: that breaks the server's own first save) pins the wizard defaults in
+  git and then gets out of the way.
+- **Libraries, users, policies and API keys are database state**
+  (`/config/data/jellyfin.db`) with no environment knob and no XML surface.
+  The API is the only declarative path (S3), and it is a mutating one.
+
+Every reconcile step is **read-then-write**: `GET`, diff against the desired
+state at the top of the script, `POST` only on a difference — and
+`/System/Configuration` and `/Users/{id}/Policy` **replace the whole document**,
+so what is posted is the document that was just read with the desired keys
+merged in. A UI edit made a minute earlier is never reverted by a stale copy.
+Nothing is ever deleted: drift the script cannot repair (a library registered
+on a different path, a credential that does not match the database) is reported
+and the Job exits non-zero — that is a human decision.
+
+### Operator steps
+
+1. **Provide the credential (blocked on the contract apply).** The Job reads
+   Secret `jellyfin-admin`, key `admin_password`. The contract payload
+   `k8s/media/jellyfin` (property `admin_password`, generator
+   `human-ceremony` — it is the password a human types into the login form, so
+   it is never broker-generated)
+   is proposed in T3 and needs the **brokered** apply (skill
+   `secret-contract-proposal`: proposal in `/tmp` → `contract:apply --dry-run`
+   → human approves the diff → converge → audit). Until the follow-up
+   `ExternalSecret` slice lands, create the Secret by hand in the same form:
+   `kubectl -n media create secret generic jellyfin-admin --from-literal=admin_password='<the value you will type into Jellyfin>'`,
+   and record it where the humans keep credentials (never in git, never in a
+   transcript). Whatever the ceremony or this interim Secret supplies becomes
+   the admin password for the life of the account: the reconcile Job creates
+   the user on the first run and never resets an existing one.
+2. **Let the pod start once** (`Flux` → Deployment → `/health` green). The
+   init container logs `seed: /config/config/system.xml present`; the server
+   answers `StartupWizardCompleted: false`, i.e. it is waiting for the Job.
+3. **Run the reconcile on demand** — the CronJob is `suspend: true` with a
+   never-firing schedule (`0 0 31 2 *`), so nothing happens by timer:
+
+   ```sh
+   kubectl -n media create job --from=cronjob/jellyfin-reconcile jellyfin-reconcile
+   kubectl -n media logs -f job/jellyfin-reconcile
+   ```
+
+   Expected lines, in order: `health: 200`, `startup: admin user 'admin'
+   created`, `startup: wizard completed`, `auth: authenticated user=admin …
+   token=present`, `libraries: Movies/Shows/YouTube: created …`,
+   `api-key: present app=athanor-provisioner (value never logged)`,
+   `system: in sync …`, `policy: in sync …`, `prefs: …`, `done: reconciled`.
+   A second run is the idempotency check: every layer reports `in sync` and
+the only `POST` in the log is the authentication call.
+4. **Read the diff before writing, if you want to.** `JELLYFIN_RECONCILE_DRY_RUN`
+   ships as `"0"`; set it to `"1"` in
+   `base/provisioning/cronjob-reconcile.yaml`, let Flux reconcile, run the Job
+   as in step 3, read the `dry-run: would POST …` lines, then set it back — the
+   flag is a reviewed manifest edit on purpose, so a dry run can never be
+   mistaken for a real one.
+5. **Still UI-side, deliberately:** leave metadata savers that WRITE
+   disabled/unchecked where the UI offers them (the read-only mount already
+   forbids writing; a UI that appears to allow it only produces failed-task
+   noise), and do **not** enable a periodic "scan + remove missing items" while
+   Radarr is moving files — Jellyfin deletes items whose files vanished
+   mid-move, and with them the watch state that feeds the vault stub. Scan on
+   demand until the writer lane is quiet.
+
+### Interpretation recorded (never silent)
+
+- **"TV Show by Date" is a layout, not a collection type.** The YouTube
+  library is created with `collectionType=tvshows`; the per-show/date shape
+  comes from the ytdl-sub directory layout
+  (`tv_shows/<show>/Season <yyyy>/…`, `docs/research/cine-harness-decision.md`
+  §A). Jellyfin has no `tvshows-by-date` collection type.
+- **The API shapes carry a runtime fallback.** Library creation is sent in the
+  current shape (`AddVirtualFolderDto.LibraryOptions.PathInfos`); on a 400/404/
+  415 the script retries the 10.8 shape (`paths` as a query parameter) and the
+  log line names which one the server accepted. Same for the user-preferences
+  pair (`GET /Users/{id}` → `POST /Users/{id}/Configuration`). This is the one
+  thing a render cannot prove — the first live run answers it (S4).
 
 ## Adoption (parent-owned, not in this slice)
 
@@ -93,11 +165,19 @@ claim survives only because it carries `helm.sh/resource-policy: keep`.
 
 ## Secrets
 
-**None.** The official image bundles its own TMDb API key, the admin user is
-minted in the wizard and stored as a hash in `library.db`, and no other workload
-holds a Jellyfin API key in this slice (the phase-2 watch-state exporter will be
-the first consumer, and its key is that slice's contract record). So there is no
-`security/` directory and no `ExternalSecret` here.
+**The image needs none** (it bundles its own TMDb API key), but the reconcile
+Job consumes one credential:
+
+| Secret | Key | Consumer | Status |
+|---|---|---|---|
+| `jellyfin-admin` | `admin_password` | `jellyfin-reconcile` Job only (mounted `optional: true`; the script exits 2 naming the missing property) | **contract apply pending** — payload `k8s/media/jellyfin` proposed in T3; the `ExternalSecret` that projects it is a follow-up slice, since ESO on a missing OpenBao path creates an *empty* Secret |
+
+The admin password is stored as a hash in `jellyfin.db`; the Job is the only
+workload that reads the plaintext, and its log never prints it. The
+`athanor-provisioner` API key the Job registers on the server is likewise never
+logged — its first real consumer (the phase-2 watch-state exporter) reads it
+under that slice's own contract record. No `security/` directory here yet, for
+that reason.
 
 ## Backups
 
@@ -123,13 +203,22 @@ Gateway is the only L7 health signal.
 
 ## CNP
 
-Ingress on 8096 from the reserved `ingress` entity (both listeners terminate at
-the Gateway, so Roku over `:80` and browsers over `:443` arrive with the same
-identity — not with cilium-envoy pod labels, which never match because Envoy is
-hostNetwork) and from any endpoint in `media` (the seam for the phase-2
-watch-state exporter). Egress is enumerated to the TMDb API and the TMDb image
-CDN with source evidence; DNS is inherited from the cluster-wide CCNP and never
-duplicated here.
+Two policies, one endpoint selector each:
+
+- **The server** (`networking/cnp.yaml`): ingress on 8096 from the reserved
+  `ingress` entity (both listeners terminate at the Gateway, so Roku over `:80`
+  and browsers over `:443` arrive with the same identity — not with cilium-envoy
+  pod labels, which never match because Envoy is hostNetwork) and from any
+  endpoint in `media` (the seam the reconcile Job already uses, plus the phase-2
+  watch-state exporter). Egress is enumerated to the TMDb API and the TMDb image
+  CDN with source evidence; DNS is inherited from the cluster-wide CCNP and
+  never duplicated here.
+- **The reconcile Job** (`provisioning/cnp-reconcile.yaml`): egress to the
+  `jellyfin` endpoints in `media` on 8096 only, and a default-deny ingress lane
+  (`reserved:none`) because the job serves nothing. It carries its own label
+  (`app.kubernetes.io/name: jellyfin-reconcile`) on purpose: under the server's
+  selector it would inherit "TMDb on 443 only" and be denied the one call it
+  exists to make.
 
 ## Known risk carried by this slice
 

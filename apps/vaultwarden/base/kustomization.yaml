@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: vaultwarden
+
+resources:
+  - namespace.yaml
+  - helm-release.yaml
+  - security/
+  - networking/
+
+# storage/README.md records the canonical data set and the backing-lane intent;
+# no per-app RecurringJob is authored while the Longhorn lifecycle classes own
+# the backups (docs/conventions/longhorn-recurring-jobs.md).
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: vaultwarden
+      app.kubernetes.io/part-of: vaultwarden
+      athanor.io/delivery-method: gitops

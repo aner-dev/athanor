@@ -29,6 +29,44 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: "grafana"
             k8s:io.kubernetes.pod.namespace: "grafana"
+        # Jellyfin SSO (odd/tasks/jellyfin-sso.md T1): the plugin's server-side
+        # OIDC legs (discovery + token exchange) dial the issuer name, which
+        # hostAliases resolves to this bridge. Same Tier 0 pin as its peers.
+        - matchLabels:
+            app.kubernetes.io/name: "jellyfin"
+        - matchLabels:
+            app.kubernetes.io/name: "audiobookshelf"
+            k8s:io.kubernetes.pod.namespace: "media"
+        # Vaultwarden native OIDC (T2/S2/S5): the web vault's server-side
+        # discovery and token legs reach this bridge through its pod hostAlias.
+        - matchLabels:
+            app.kubernetes.io/name: "vaultwarden"
+            k8s:io.kubernetes.pod.namespace: "vaultwarden"
+        # Miniflux native OIDC (odd/tasks/miniflux-authelia-sso.md S2/S5):
+        # discovery, JWKS and token exchange are server-side legs from the
+        # app pod; without this consumer lane the bridge drops them.
+        - matchLabels:
+            app.kubernetes.io/name: "miniflux"
+            k8s:io.kubernetes.pod.namespace: "miniflux"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+
+    # S1/S3 (odd/tasks/forgejo-registry-in-cluster-bridge.md, L2): Flux
+    # source-controller follows the Bearer realm advertised by Forgejo's
+    # ROOT_URL (https://forgejo.athanor.local), which hostAliases now pins to
+    # this bridge. The previous direct-to-Forgejo transport fix did not cover
+    # that second leg (S1: dial tcp 192.168.100.241:443 timed out), so without
+    # this peer the realm fetch dies at the bridge pod. Tier 1 per ADR-086:
+    # source-controller has a stable SA but no app.kubernetes.io/name, hence
+    # io.cilium.k8s.policy.serviceaccount + namespace (Gate A exact value,
+    # Gate C short form). Port 8443 is the nginx container port after DNAT,
+    # not the Service's 443 (TIL 2026-11-16-service-port-is-not-the-cnp-port).
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "source-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
       toPorts:
         - ports:
             - port: "8443"
@@ -45,4 +83,19 @@ spec:
       toPorts:
         - ports:
             - port: "9091"
+              protocol: TCP
+
+    # S1/S3 (odd/tasks/forgejo-registry-in-cluster-bridge.md, L2/L6): the two
+    # new registry/ROOT_URL server blocks proxy to the Forgejo Service on :3000.
+    # Cilium default-deny covers egress too (ccnp-global-zero-trust-baseline),
+    # so without this lane the Bearer realm fetch is dropped at the bridge pod
+    # even though Forgejo's ingress lane exists. Tier 0 pin: the Forgejo server
+    # has an app name; port 3000 is the container port after DNAT.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "forgejo"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
+      toPorts:
+        - ports:
+            - port: "3000"
               protocol: TCP

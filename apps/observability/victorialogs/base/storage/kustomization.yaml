@@ -1,9 +1,0 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-
-# Storage overlay for the victorialogs Longhorn RecurringJobs. Sets NO
-# namespace pin so the jobs keep their source `longhorn-system` (pin-escape
-# rule in docs/conventions/longhorn-recurring-jobs.md; mold:
-# apps/headscale/storage/kustomization.yaml). Referenced from ../kustomization.yaml.
-resources:
-  - ./recurring-jobs.yaml

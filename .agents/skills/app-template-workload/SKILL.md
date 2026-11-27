@@ -19,6 +19,7 @@ HARD DEFAULT (ADR-113): apply when the app ships NO native Helm chart — bjw-s 
 - **Verify against the schema**, never the 507KB file by memory: the chart's `values.schema.json` is the authority (`helm pull oci://ghcr.io/bjw-s/helm/app-template --version <pin>` when unsure).
 - **Storage/security from SSOT:** `storageClassName` from `storage-classes.yaml` (never bare names); `runAsUser` + `readOnlyRootFilesystem` per repo convention; scrape labels via the observability contract.
 - **Probes mandatory** (liveness + readiness, real endpoints — `custom: true` passes the raw `spec:` through, never bare `enabled: true` theater). Headless daemons with no listener (e.g. CI runners) are exempt ONLY with a documented `PROBE EXEMPTION` comment — never a fake httpGet.
+- **Check the image runs as non-root before adopting it.** Namespaces here enforce `pod-security.kubernetes.io/enforce: restricted`, and an image whose entrypoint writes to its own root-owned tree (a static SPA rewriting its bundle at start, for instance) needs root: the pod then fails with `container has runAsNonRoot and image will run as root` in a restart loop that no value can fix. Inspect the entrypoint against a resolved digest before writing the envelope; when the image requires root, the decision is "do not adopt under `restricted`", not "relax the namespace".
 
 ## Decision Gates
 

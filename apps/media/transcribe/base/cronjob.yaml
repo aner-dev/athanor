@@ -13,7 +13,7 @@ spec:
   concurrencyPolicy: Forbid
   jobTemplate:
     spec:
-      backoffLimit: 0 # fail fast; a retry re-downloads nothing (cache PVC)
+      backoffLimit: 1 # one automatic retry (HF Hub throttles unauthenticated pulls); beyond that, re-clone explicitly
       activeDeadlineSeconds: 14400 # 4h batch ceiling; RTF ~0.1 → ~40h audio max
       template:
         metadata:
@@ -59,10 +59,17 @@ spec:
                   value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
                 - name: no_proxy
                   value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+                - name: OMP_NUM_THREADS
+                  value: "4"
                 - name: HF_HUB_CACHE
                   value: /models
                 - name: PIP_NO_CACHE_DIR
                   value: "1"
+                - name: HOME
+                  value: "/tmp"
+                # Non-root without writable site-packages: pip falls back to
+                # user installs under $HOME, which defaults to /root
+                # (read-only). Point HOME at the writable emptyDir.
               command: ["/bin/sh", "-c"]
               args:
                 - |
@@ -72,7 +79,7 @@ spec:
                   import glob, os, time
                   from faster_whisper import WhisperModel
                   model = WhisperModel(os.environ.get("WHISPER_MODEL", "base"),
-                                       device="cpu", compute_type="int8")
+                                       device="cpu", compute_type="int8", cpu_threads=4)
                   def ts(s):
                       h, r = divmod(int(s), 3600); m, sec = divmod(r, 60)
                       return f"{h:02d}:{m:02d}:{sec:02d}"
@@ -93,15 +100,16 @@ spec:
                       print(f"done: {audio} segments={len(segs)} rtf={dt / info.duration:.2f}")
                   EOF
               resources:
-                # CPU-bound batch: pilot RTF 0.1 on shared CPU. Node budget
-                # (8h/28GB class): 4Gi is the batch ceiling, requests keep
-                # scheduling cheap. Tune from real Job runs.
+                # CPU-bound batch: pilot RTF 0.1 on shared CPU. 8Gi ceiling
+                # because model fetch + onnx thread arenas OOM at 4Gi
+                # (measured L6 exit 137). Requests keep scheduling cheap;
+                # tune from real Job runs.
                 requests:
                   cpu: 1000m
                   memory: 1Gi
                 limits:
                   cpu: 4000m
-                  memory: 4Gi
+                  memory: 8Gi
               securityContext:
                 allowPrivilegeEscalation: false
                 runAsNonRoot: true

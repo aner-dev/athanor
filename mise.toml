@@ -176,6 +176,10 @@ KUBECONFIG = "{{env.HOME}}/.kube/config"
 description = "Report week-over-week Forgejo CI per-job CPU cost drift (report-only, never a gate)"
 run = "./scripts/check-ci-job-cost.sh"
 
+[tasks."gga:check"]
+description = "Report GGA guardian wiring: binary, .gga config, pre-commit hook (report-only, never a gate)"
+run = "./scripts/check-gga.sh"
+
 # ------------------------------------------------------------------------------
 # OpenTofu Task Cookbook (Explicit Sub-Tasks)
 # ------------------------------------------------------------------------------
@@ -254,6 +258,10 @@ file = "mise/tasks/phone/agent"
 description = "Show the gt credential plane and the Forgejo context plane (names only, no pop-up)"
 file = "mise/tasks/system/gt-doctor"
 
+[tasks."creds:doctor"]
+description = "Audit worktrees and skills for stale gh credential doctrine (names only, no pop-up)"
+run = "scripts/check-agent-credential-surface.sh --all-worktrees"
+
 # -- Host credential provisioning (ADR-111: one authorized unlock, acked mints) --
 # The write side of the credential plane. `scripts/host-mint.sh` header is the
 # flag SSOT; the ceiling lives in `scripts/host-mint.manifest`.
@@ -269,6 +277,10 @@ run = "scripts/host-mint.sh revoke"
 [tasks."host:seed"]
 description = "Seed a host-plane OpenBao record (create is plumbing, overwrite needs --rotate + ack)"
 run = "scripts/host-seed.sh"
+
+[tasks."komga:bootstrap"]
+description = "Claim Komga and declare comics/manga/ebooks libraries through API (host-plane credential, no UI)"
+run = "scripts/komga-bootstrap.sh"
 
 [tasks."ntfy:topics"]
 description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
@@ -347,6 +359,26 @@ file = "mise/tasks/testing/contract"
 [tasks."testing:workload"]
 description = "Run the plan-side (application half) testing gate over odd/*/testing-plan.md (fail-closed; INCOMPLETE when the plan is absent)"
 file = "mise/tasks/testing/workload"
+
+# ------------------------------------------------------------------------------
+# Audiobookshelf native OIDC settings (runtime settings as code)
+# Data: apps/media/audiobookshelf/settings/oidc.settings.json. The script is the
+# idempotent apply half of docs/conventions/runtime-settings-as-code.md: it
+# compares before writing, PATCHes the fields with `openid` off and enables it
+# last (ABS caches the OIDC client), and `--dry-run` opens no socket. Cluster
+# intent: LIVE (PATCH /api/auth-settings over the deployed route) — --dry-run is
+# offline, --check is a read-only GET.
+# ------------------------------------------------------------------------------
+
+[tasks."audiobookshelf:oidc-settings"]
+description = "Apply Audiobookshelf's native OpenID server settings from repo data (idempotent; --dry-run offline, --check read-only)"
+file = "mise/tasks/audiobookshelf/oidc-settings"
+
+# Cluster intent: LIVE — guarded replacement of ABS audio with source-copy default or explicit opus40.
+# --dry-run is read-only; --apply needs explicit human authorization.
+[tasks."audiobookshelf:audio-optimize"]
+description = "Replace ABS audiobook audio (source-copy default or explicit opus40) with guarded backup, API delete/upload/scan and idempotent metadata reapply"
+file = "mise/tasks/audiobookshelf/audio-optimize"
 
 # Cluster intent: LIVE — clones the suspended beets CronJob into a one-off Job
 # (`kubectl create job --from`, `kubectl create -f`) in namespace `media`.

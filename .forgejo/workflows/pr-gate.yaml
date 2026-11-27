@@ -14,6 +14,14 @@ on:
   schedule:
     - cron: '17 3 * * *'
 
+concurrency:
+  # host-pressure-k3d-ci: un push con opened+synchronize corría dos veces el
+  # árbol completo (14 jobs x2) sobre la misma base móvil. Cancela el árbol
+  # superseded del mismo PR; el nightly cae al grupo del ref y solo se
+  # cancela a sí mismo.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 # No `permissions:` block on purpose: Forgejo never implemented the
 # GitHub-style key — any workflow carrying one shows a "permissions field …
 # not supported in Forgejo and will be ignored" caveat on every run. Every job
@@ -44,6 +52,14 @@ env:
 # the lockfile IS the checksum mechanism. The per-job Setup block repeats
 # verbatim on purpose (canonical copy-paste per ci-workflow-standard.md);
 # do NOT factor it into a reusable workflow.
+# No cache step, on purpose (2026-11-19, docs/til/2026-11-19-ci-mise-cache.md).
+# `actions/cache` over XDG_CACHE_HOME=/tmp/mise-cache was priced and rejected:
+# setup measures 2.4-4.5 s/job, of which 2-4 s is backend RESOLVING (nothing for
+# a cache to restore) and ~0.5 s is the only real install; and this runner's
+# cache server (cache.dir=/tmp/actcache, container-ephemeral) is unproven — and
+# unprovable without a live run — from host-podman job containers. Revisit only
+# on a setup regression the `time -p` tripwire catches, and land the transport
+# before the wire: never wired blind (a dead cache saves as a warning).
 jobs:
   branch-name:
     name: Branch name (GATE)
@@ -115,6 +131,36 @@ jobs:
             echo "::error::branch '${BRANCH}' violates docs/conventions/branch-worktree-naming.md — expected '<type>/<slug>' with type in (${PREFIXES//|/, }) and slug [a-z0-9-] (lowercase, no leading/trailing/consecutive hyphens, no underscores/dots/spaces)."
             exit 1
           fi
+
+  skill-parity:
+    name: Skill tree (GATE)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): verbatim retry, runs only when the
+      # checkout above failed; do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # GATE, promoted from SIGNAL after the condition written here was met:
+      # the checker ran green in CI on #908 (old two-tree form) and on #913 (this
+      # single-tree form), proving it exits 0 inside CI with the vendored
+      # checkout resolving and bash present on the runner. Cheap by design —
+      # bash + find, no mise install — so it cannot become a queue head.
+      #
+      # Rule: one skill tree only. `.opencode/skills/` must not exist (§S15 of
+      # odd/tasks/agentic-harness-standard.md; retirement in
+      # odd/tasks/retire-opencode-skills.md).
+      - name: One skill tree, no .opencode/skills (GATE — fail blocks merge)
+        run: bash scripts/check-skill-parity.sh
 
   base-integrity:
     name: Base integrity (GATE)
@@ -356,31 +402,43 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
-
       - name: Detect docs/adr changes
         id: adr_changed
         run: |
-          if git diff --name-only origin/main...HEAD -- docs/adr/ 2>/dev/null | grep -q .; then
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- docs/adr/ 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Setup mise toolchain
+        if: steps.adr_changed.outputs.changed == 'true'
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       - name: check-adr (GATE when docs/adr changed)
         if: steps.adr_changed.outputs.changed == 'true'
         run: |
           # --base turns on check 7 (base collision): a self-consistent branch
           # tree is not enough when the base already allocated the number
-          # (2026-10-19: 085 twice, then 086). Same origin/main the detection
+          # (2026-10-19: 085 twice, then 086). Same origin/$BASE the detection
           # step above diffs against.
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
           export ATHANOR_CI_GATE=1
           echo "::group::check-adr"
-          time -p mise exec -- bash scripts/check-adr.sh --base origin/main
+          time -p mise exec -- bash scripts/check-adr.sh --base "origin/$BASE"
           echo "::endgroup::"
 
   diagrams-drift:
@@ -492,6 +550,59 @@ jobs:
           export ATHANOR_CI_GATE=1
           echo "::group::validate-kubelinter"
           time -p mise exec -- bash scripts/validate-kubelinter.sh || true
+          echo "::endgroup::"
+
+  capacity-signal:
+    name: Capacity inventory (SIGNAL — never blocks)
+    runs-on: debian-slim
+    # Trial first per repo doctrine (diagrams-drift precedent): a checker with
+    # no baseline mechanism cannot be wired as a GATE, and no new gate blocks
+    # every PR until a trial proves it stable. PROMOTION CONDITION: flip to
+    # GATE (drop continue-on-error, rename) once (a) this job is green in CI
+    # on a compliant head — i.e. the per-workload citation PRs from
+    # odd/tasks/resource-management.md T2/T3 landed, so --gate exits 0 — and
+    # (b) one full green run proves the yq walk exits 0 inside CI. Until then
+    # the enforcement lives in scripts/capacity-cluster-inventory.sh --gate
+    # (fails correctly, verified locally 2026-11-25: 7 missing + 27
+    # uncited on the current tree) and the snapshot freshness in --check.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked yq jq python
+
+      - name: capacity snapshot freshness (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::capacity-check"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --check || true
+          echo "::endgroup::"
+
+      - name: capacity gate trial (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::capacity-gate"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --gate || true
           echo "::endgroup::"
 
   kernel-range-signal:

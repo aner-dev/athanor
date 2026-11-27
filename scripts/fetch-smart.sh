@@ -36,6 +36,15 @@
 #
 # EXIT CODES: 0 ok (incluye el veredicto thin) | 1 upstream/rerank falló | 2 config/key faltante | 3 guard de budget/techo
 #
+# DEGRADACIÓN (Tier 1, odd/tasks/tui-harness-lab.md S1-S4): cuando este script
+# abandona una capa en favor de otra y sigue, emite UN evento al sink común
+# ($XDG_STATE_HOME/agent-events/degradation.jsonl, o $FETCH_EVENTS_SINK) y UNA línea
+# legible a stderr vía scripts/fetch-events.sh: `fetch: downgrade <from>-><to> (<reason>, <n>ms)`.
+#   guard_budget / guard_calls  L3.5 -> L3  budget_zero | max_calls   (rerank pagado abandonado)
+#   build_documents             L2 -> L3    crw_miss                 (CRW miss, responde el snippet)
+# Un cache-miss L0 normal NO es degradación y no emite. Los argumentos son códigos,
+# números y hashes: nunca texto de query, URLs ni contenido (S4).
+#
 # TEST SEAMS (sin red; usados por tests/scripts/test-fetch-smart.sh):
 #   CANDIDATES_FILE=/path/candidates.json   candidatos pre-enlatados, salta SearXNG+CRW
 #                                           ({"results":[…]}, items {title,url,content})
@@ -63,6 +72,16 @@ FETCH_SH="${FETCH_SH:-$SCRIPT_DIR/fetch.sh}"
 
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 SMART_LOG="${FETCH_SMART_LOG:-$STATE_HOME/fetch-smart/calls.log}"
+
+# Sink de degradación compartido (nunca puede romper la llamada: si el helper no está,
+# el fetch sigue funcionando y simplemente no hay eventos).
+FETCH_EVENTS_SH="${FETCH_EVENTS_SH:-$SCRIPT_DIR/fetch-events.sh}"
+if [ -r "$FETCH_EVENTS_SH" ]; then
+  # shellcheck source=scripts/fetch-events.sh
+  . "$FETCH_EVENTS_SH"
+else
+  emit_degradation_event() { :; }
+fi
 
 RERANK_MODEL="${RERANK_MODEL:-nvidia/nemotron-3.5-rerank-8b:free}"
 RERANK_BUDGET_USD="${RERANK_BUDGET_USD:-0}"
@@ -117,6 +136,8 @@ guard_budget() {
     echo "  quota-guard: el budget pagado default es ZERO (skill fetch-strategy). Seteá RERANK_BUDGET_USD > 0"
     echo "  de forma explícita para el tier pagado (docs/research/rerank-openrouter-roi-analysis.md §2)"
     echo "  o usá un modelo ':free'. Abortado antes de cualquier llamada de red."; } >&2
+  # El rerank pagado se abandona en favor de la cadena free/local: es un downgrade.
+  emit_degradation_event "fetch-smart" "L3.5" "L3" "budget_zero" 0 3
   exit 3
 }
 
@@ -127,6 +148,8 @@ guard_calls() {
     { echo "fetch-smart: techo RERANK_MAX_CALLS=$RERANK_MAX_CALLS alcanzado ($n llamadas hoy UTC en $SMART_LOG)."
       echo "  Techo free-tier del modelo ':free': 20 req/min y 50 req/día (rerank-openrouter-roi-analysis.md)."
       echo "  Abortado antes de cualquier llamada de red."; } >&2
+    # Techo alcanzado: el rerank se abandona en favor de la cadena free/local.
+    emit_degradation_event "fetch-smart" "L3.5" "L3" "max_calls" 0 3
     exit 3
   fi
 }
@@ -165,7 +188,8 @@ load_candidates() { # stdout: array JSON de {title,url,content}, recortado a RER
 }
 
 build_documents() { # $1=candidates json; stdout: array JSON de strings (documentos del rerank)
-  local candidates="$1" n k i url md doc docs="[]"
+  local candidates="$1" n k i url md doc docs="[]" fallbacks=0 t0
+  t0=$(date +%s%N)
   n="$(printf '%s' "$candidates" | jq 'length')"
   k="$RERANK_DOC_DEPTH"
   [ "$k" -le "$n" ] || k="$n"
@@ -174,6 +198,10 @@ build_documents() { # $1=candidates json; stdout: array JSON de strings (documen
     md=""
     if [ -z "${CANDIDATES_FILE:-}" ] && [ -n "$url" ]; then
       md="$("$FETCH_SH" scrape "$url" 2>/dev/null | jq -r '.markdown // empty' 2>/dev/null)" || md=""
+      # CRW (L2) no trajo markdown: responde el snippet de SearXNG (L3) y la llamada
+      # CONTINÚA. Ese switch es una degradación real, y se cuenta para el evento único
+      # de la llamada (no un evento por documento: sin fan-out, sin ruido).
+      if [ -z "$md" ]; then fallbacks=$((fallbacks + 1)); fi
     fi
     if [ -n "$md" ]; then
       doc="$(printf '%s' "$candidates" | jq -r --argjson i "$i" '"\(.[$i].title)\n\(.[$i].url)"')"$'\n\n'"${md:0:$RERANK_MAX_DOC_CHARS}"
@@ -184,6 +212,9 @@ build_documents() { # $1=candidates json; stdout: array JSON de strings (documen
     fi
     docs="$(printf '%s' "$docs" | jq -c --arg d "$doc" '. + [$d]')"
   done
+  if [ "$fallbacks" -gt 0 ]; then
+    emit_degradation_event "fetch-smart" "L2" "L3" "crw_miss" "$(ms_since "$t0")" 0
+  fi
   printf '%s' "$docs"
 }
 

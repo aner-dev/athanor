@@ -1,0 +1,168 @@
+# Jellyfin provisioning reconcile — a SUSPENDED, on-demand Job (odd/tasks/
+# jellyfin-provisioning.md T2, S2/S3).
+#
+# vehicle: raw manifest (ADR-113 / docs/conventions/chart-vehicle.md: "raw ONLY
+# for the CronJob/static-route class with a recorded reason"). The reason: this
+# workload must add NO chart-managed object at all — it has no Service, no
+# volume of its own and no state, and the script it runs has to stay a REAL
+# file (base/provisioning/reconcile-jellyfin.py) so it can be read, linted and
+# functionally exercised outside the cluster. Same reason recorded in
+# apps/media/beets/base/cronjob.yaml and apps/ddns-updater/base/cronjob.yaml.
+#
+# WHY `suspend: true` AND a never-firing schedule — both, belt and braces:
+# reconciliation is an operator action, never a timer. Provisioning libraries
+# and users is idempotent, but running it unattended against a server a human
+# is configuring is how a UI edit gets "repaired" mid-click. The script is
+# read-then-write with a diff, so a manual run is cheap and safe; a schedule
+# buys nothing.
+# Run on demand (README "Operator steps"):
+#   kubectl -n media create job --from=cronjob/jellyfin-reconcile jellyfin-reconcile-manual
+# The schedule below is 31 February: it does not exist in any calendar, so even
+# a mis-un-suspend cannot surprise anyone.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jellyfin-reconcile
+  namespace: media
+spec:
+  schedule: "0 0 31 2 *" # never fires (no 31 February) — manual by design
+  suspend: true # see header: never a timer
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  # A second run cannot help a first that is still talking to a server which is
+  # starting up; it would only double the API traffic.
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Every failure this script reports is diagnosable from its own log line
+      # (health timeout, credential missing, drift). One retry covers the
+      # transient class — a pod that lost DNS during a server restart — and
+      # nothing else.
+      backoffLimit: 1
+      # The script waits at most JELLYFIN_HEALTH_TIMEOUT_SECONDS (300s) for a
+      # first-start server, then does seconds of API work. 900s is the ceiling
+      # that still catches a hung pod.
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            # The jellyfin-reconcile CNP endpointSelector keys off this label
+            # (provisioning/cnp-reconcile.yaml). Deliberately NOT
+            # `app.kubernetes.io/name: jellyfin`: that selector is the SERVER's
+            # policy (egress to TMDb only, ingress on 8096) and would deny this
+            # pod the one call it exists to make (ddns-updater/beets lesson: a
+            # job pod under someone else's policy dies on default-deny).
+            app.kubernetes.io/name: "jellyfin-reconcile"
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false # no Kubernetes API access needed
+          enableServiceLinks: false
+          securityContext:
+            # Same family identity as the server (568:568, fsGroup 568) so the
+            # projected Secret file is readable through the group and nothing
+            # here needs a privileged identity.
+            runAsNonRoot: true
+            runAsUser: 568
+            runAsGroup: 568
+            fsGroup: 568
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: reconcile
+              # Same pinned python:3.13-alpine digest as qbittorrent's
+              # init-data-dirs and ddns-updater (no new pin, ADR-015). The
+              # script is stdlib-only (urllib/json), so there is no package
+              # install at runtime and the tight CNP egress stays sufficient.
+              image: docker.io/library/python:3.13-alpine@sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+              imagePullPolicy: IfNotPresent
+              command:
+                - python3
+                - -u
+                - /opt/provisioning/reconcile-jellyfin.py
+              env:
+                # In-cluster Service DNS, port 8096: the Service is the stable
+                # endpoint (helm-release.yaml `service.main`). The reconcile
+                # CNP allows exactly this destination.
+                - name: JELLYFIN_URL
+                  value: http://jellyfin.media.svc.cluster.local:8096
+                # The username is NOT material (a login name, not a
+                # credential): it pins the account the reconcile authenticates
+                # as and must match what /Startup/User created.
+                - name: JELLYFIN_ADMIN_USER
+                  value: admin
+                - name: JELLYFIN_ADMIN_PASSWORD_FILE
+                  value: /etc/jellyfin-admin/admin_password
+                # First start of a fresh claim (config tree, db migration) is
+                # the slow case; the pod waits instead of failing.
+                - name: JELLYFIN_HEALTH_TIMEOUT_SECONDS
+                  value: "300"
+                # The dry-run knob: "1" turns every POST into a logged intent
+                # (README "Operator steps" step 4). It ships as "0" so the
+                # flag is a reviewed manifest edit, never an ad-hoc pod patch.
+                - name: JELLYFIN_RECONCILE_DRY_RUN
+                  value: "0"
+                # readOnlyRootFilesystem: python must not try to write
+                # bytecode, and HOME is /tmp (the emptyDir below).
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # Batch tier (docs/conventions/hardware-limits.md): seconds of
+                # stdlib HTTP work per run, no state, no peak.
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 192Mi
+              volumeMounts:
+                # The script itself, from the configMapGenerator in
+                # base/kustomization.yaml (a real file, not an inline blob).
+                - name: provisioning
+                  mountPath: /opt/provisioning
+                  readOnly: true
+                # The admin credential, projected from the Secret an ESO
+                # ExternalSecret will own. See the volumes block for why this
+                # mount is optional here and loud in the script.
+                - name: admin-credential
+                  mountPath: /etc/jellyfin-admin
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: provisioning
+              configMap:
+                name: jellyfin-provisioning
+                items:
+                  - key: reconcile-jellyfin.py
+                    path: reconcile-jellyfin.py
+            # CREDENTIAL (contract payload `k8s/media/jellyfin`, property
+            # `admin_password` — T3 proposal). `optional: true` is deliberate
+            # and PAIRED with the script's own check: the pod starts, and the
+            # script exits 2 with a message naming the missing property and the
+            # Secret instead of the pod dying as CreateContainerConfigError
+            # before a line of output exists (soularr's placement lesson,
+            # apps/media/soularr/base/helm-release.yaml). The pending
+            # ExternalSecret is a follow-up slice: it can only land once the
+            # contract entry is applied, because ESO on a missing OpenBao path
+            # makes an EMPTY Secret, which is worse than none.
+            - name: admin-credential
+              secret:
+                secretName: jellyfin-admin
+                optional: true
+                # 0440: fsGroup 568 grants the group read, so uid 568 can read
+                # it without root and without world-read.
+                defaultMode: 0440
+                items:
+                  - key: admin_password
+                    path: admin_password
+            - name: tmp
+              emptyDir: {}

@@ -1,21 +1,23 @@
 # Pilot schedule: headscale sqlite file workload (single-node canonical sqlite,
 # longhorn-strict-local). CNPG data EXCLUDED — Barman owns DB backups
 # (guide §5.3); linkding/forgejo/atuin Clusters must never land here.
-# Stagger: Velero 11:00 after Barman 10:00 (single-node NVMe I/O), TTL 30d.
+# Stagger: Barman 10:00, Velero 14:30 (single-node NVMe I/O), TTL 30d.
+# Moved off 11:00: the node reboots in that window and all 22 Failed Backups
+# landed 1-10 min after a boot (DNS/S3 refused). ADR-082 records the exception.
 apiVersion: velero.io/v1
 kind: Schedule
 metadata:
   name: headscale-daily-file-offsite
   namespace: velero
 spec:
-  schedule: "0 11 * * *"
+  schedule: "30 14 * * *"
   template:
     ttl: 720h # 30d
     includedNamespaces:
       - headscale-system
-    # CNPG data stays out: Barman owns it. Exclusion is belt-and-braces on top
-    # of the volumePolicies skip rule matching the longhorn-postgres class
-    # name (guide §5.3) — sqlite file PVCs have no CNPG resources to match.
+    # CNPG data stays out: Barman owns it. CNPG-generated PVCs carry
+    # velero.io/exclude-from-backup=true via inheritedMetadata.labels
+    # (ADR-145); excludedResources below removes the CNPG control objects.
     excludedResources:
       - clusters.postgresql.cnpg.io
       - scheduledbackups.postgresql.cnpg.io

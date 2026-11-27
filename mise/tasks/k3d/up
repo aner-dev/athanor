@@ -115,13 +115,31 @@ case "${DOCKER_HOST:-}" in
   unix://*) SOCK_PATH="${DOCKER_HOST#unix://}"; ls -l "$SOCK_PATH" 2>/dev/null || echo "==> note: socket $SOCK_PATH not listed (daemon may be down — create will fail fast)" ;;
 esac
 
+echo "==> [k3d:up] Stage 4b/6: parallelism ceiling (N=3 concurrent clusters, S8)"
+# S8 was prose until host-pressure-k3d-ci: count live clusters before paying
+# for another one. Override only with K3D_ALLOW_OVER_CEILING=1 (record why).
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] k3d cluster list | count, refuse when >= 3 unless K3D_ALLOW_OVER_CEILING=1"
+else
+  _EXISTING="$(k3d cluster list 2>/dev/null | tail -n +2 | grep -c . || true)"
+  if [[ "${_EXISTING:-0}" -ge 3 && "${K3D_ALLOW_OVER_CEILING:-0}" != "1" ]]; then
+    echo "Error: ${_EXISTING} k3d clusters already exist (ceiling N=3, S8)." >&2
+    echo "Delete one (its session's down, after capturing results) or re-run with K3D_ALLOW_OVER_CEILING=1." >&2
+    exit 1
+  fi
+  echo "==> [k3d:up] ${_EXISTING:-0} existing cluster(s), ceiling N=3 — proceeding"
+fi
+
 echo "==> [k3d:up] Stage 5/6: create cluster (image pinned, no default CNI/LB)"
 # Kubelet userns compat (T3.4 probe16): /dev/kmsg stays denied in rootless containers
 # even with delegation, and kubepods mkdir needs it → kubelet needs these flags or k3s
 # shuts down gracefully ~7s after start. Keep unconditional (deterministic loop;
 # harmless on systemd hosts where the writability probe passes).
+# Memory budget (host-pressure-k3d-ci): single-server lane, so the server cap is
+# the budget. Override per run with K3D_SERVER_MEMORY (e.g. 4g on tight hosts).
 run k3d cluster create "$SLUG" \
   --image "$K3S_IMAGE" \
+  --servers-memory "${K3D_SERVER_MEMORY:-6g}" \
   --no-lb \
   --k3s-arg '--disable=traefik@server:*' \
   --k3s-arg '--disable=servicelb@server:*' \
@@ -153,4 +171,8 @@ echo "==> [k3d:up] Stage 6/6: install Cilium CNI (flannel disabled; no pod netwo
 # cilium workloads run hostNetwork (render-proven), k3s dynamiclistens on [::]:6443,
 # and 127.0.0.1 is in the apiserver serving-cert SANs (both probe-verified).
 run cilium install --version "$CILIUM_VERSION" --set cluster.name="$SLUG" --set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443
+# Staged P4/P5 must not race Cilium CRDs/DS or the default local-path provisioner:
+# the readiness waits belong here, before 'up' reports success (S6/S7).
+run cilium status --wait
+run kubectl -n kube-system rollout status deploy/local-path-provisioner --timeout=180s
 echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

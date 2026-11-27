@@ -1,4 +1,4 @@
-# ADR-155: Workstation↔phone device bridge — KDE Connect daemon as the bridge, kcd as the scriptable alternative, messaging kept off the clipboard path
+# ADR-156: Workstation↔phone device bridge — KDE Connect daemon as the bridge, kcd as the scriptable alternative, messaging kept off the clipboard path
 
 ## Status
 

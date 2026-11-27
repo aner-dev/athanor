@@ -20,7 +20,7 @@ verdicts and evidence, never installs.
 ## Where this stopped, and what to read first
 
 **Stopped at: audit complete, decision recorded in
-[ADR-155](../../docs/adr/155-workstation-phone-device-bridge-choice.md) (Proposed), no phone paired.**
+[ADR-156](../../docs/adr/156-workstation-phone-device-bridge-choice.md) (Proposed), no phone paired.**
 Both candidates were installed under the operator's ADR-112 gate and measured over ten-minute
 windows (L7). What remains unproven is not an install: it is that the bridge actually moves
 a clipboard or a file, which needs a real phone on the other end.
@@ -59,11 +59,11 @@ Reading order for a fresh session: the Specs section (what the audit must answer
 ## Tasks
 
 - T1 [x] S2 — Measure what desk research could not: with the operator, install the top two candidates, then record idle RSS, idle CPU over 10 minutes, transitive installed size, and how many extra libraries a non-KDE desktop inherits. Route: inline. Done — L7.
-- T2 [x] S4 — Functional audit per candidate against the four classes of S6: clipboard direction and background behaviour, file size ceiling and retention, the offline case, and the phone-on-mobile-data case. Closed verdict set only. Route: inline. Done — ADR-155 §Functional audit.
-- T3 [x] S3 — Close the runtime column with Valent, kcd, clipboard-sync and rquickshare plus anything new; record adoption risk (single maintainer, months since release) as a first-class verdict. Route: inline. Done — ADR-155 §Runtime column.
-- T4 [x] S5 — Write the ADR (Proposed) with the Considered Options table, the T1 measurement table and explicit rejection reasons; run `scripts/check-adr.sh`. Route: inline. Done — ADR-155, checker green.
-- T5 [x] S7 — Cross-check the ADR against ADR-150, ADR-153, ADR-112 and ADR-111 and record each interaction. Route: inline. Done — ADR-155 §Related ADRs.
-- T6 [x] S4 — Write the maintenance-burden section, including the host-plane blast-radius precedent: a host daemon overwrote `/etc/resolv.conf` and took CoreDNS, cloudflared and headscale down (`.agents/skills/tailscale-enroll/SKILL.md:163`). Route: inline. Done — ADR-155 §Maintenance burden.
+- T2 [x] S4 — Functional audit per candidate against the four classes of S6: clipboard direction and background behaviour, file size ceiling and retention, the offline case, and the phone-on-mobile-data case. Closed verdict set only. Route: inline. Done — ADR-156 §Functional audit.
+- T3 [x] S3 — Close the runtime column with Valent, kcd, clipboard-sync and rquickshare plus anything new; record adoption risk (single maintainer, months since release) as a first-class verdict. Route: inline. Done — ADR-156 §Runtime column.
+- T4 [x] S5 — Write the ADR (Proposed) with the Considered Options table, the T1 measurement table and explicit rejection reasons; run `scripts/check-adr.sh`. Route: inline. Done — ADR-156, checker green.
+- T5 [x] S7 — Cross-check the ADR against ADR-150, ADR-153, ADR-112 and ADR-111 and record each interaction. Route: inline. Done — ADR-156 §Related ADRs.
+- T6 [x] S4 — Write the maintenance-burden section, including the host-plane blast-radius precedent: a host daemon overwrote `/etc/resolv.conf` and took CoreDNS, cloudflared and headscale down (`.agents/skills/tailscale-enroll/SKILL.md:163`). Route: inline. Done — ADR-156 §Maintenance burden.
 
 ## Log
 
@@ -179,7 +179,7 @@ Reading order for a fresh session: the Specs section (what the audit must answer
   - Functional surface, measured: **33 plugins** in the `kdeconnect` package; `kcd doctor` on this
     host reports `✓ notify-send`, `✓ xclip` (X11 path satisfied), `✓ xdotool`, `✗ sshfs` (absent),
     with config and certificate generated on first start.
-  - Decision recorded in `docs/adr/155-workstation-phone-device-bridge-choice.md` (Proposed).
+  - Decision recorded in `docs/adr/156-workstation-phone-device-bridge-choice.md` (Proposed).
   - **Still unproven, and the plan does not pretend otherwise:** no phone was ever paired, so no
     clipboard and no file actually crossed. Every functional claim above is protocol, CLI-surface or
     `doctor` evidence — not a transfer.

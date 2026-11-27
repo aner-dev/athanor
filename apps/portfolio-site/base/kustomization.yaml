@@ -8,6 +8,8 @@ resources:
   - image-automation.yaml
   - externalsecret-registry.yaml
   - externalsecret-tunnel.yaml
+  - externalsecret-origin-tls.yaml
+  - vmservicescrape.yaml
   - cloudflared-config.yaml
   - cloudflared-deployment.yaml
   - serviceaccount.yaml

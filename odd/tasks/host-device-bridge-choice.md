@@ -19,11 +19,11 @@ verdicts and evidence, never installs.
 
 ## Where this stopped, and what to read first
 
-**Stopped at: transitive closure measured on the real host, candidates not installed yet** (L6). The
-desk research below is done and the closure is measured read-only; what still needs the packages
-installed — and therefore the operator's act — is real idle RSS, idle CPU over ten minutes, and
-clipboard behaviour on this host's actual clipboard stack, which is X11 under i3 and **not** Wayland
-(L6).
+**Stopped at: audit complete, decision recorded in
+[ADR-155](../../docs/adr/155-workstation-phone-device-bridge-choice.md) (Proposed), no phone paired.**
+Both candidates were installed under the operator's ADR-112 gate and measured over ten-minute
+windows (L7). What remains unproven is not an install: it is that the bridge actually moves
+a clipboard or a file, which needs a real phone on the other end.
 
 Reading order for a fresh session: the Specs section (what the audit must answer), then **L2 below**
 (the evidence already collected, so nobody repeats it), then task T1.
@@ -58,12 +58,12 @@ Reading order for a fresh session: the Specs section (what the audit must answer
 
 ## Tasks
 
-- T1 [ ] S2 — Measure what desk research could not: with the operator, install the top two candidates, then record idle RSS, idle CPU over 10 minutes, transitive installed size, and how many extra libraries a non-KDE desktop inherits. Route: inline.
-- T2 [ ] S4 — Functional audit per candidate against the four classes of S6: clipboard direction and background behaviour, file size ceiling and retention, the offline case, and the phone-on-mobile-data case. Closed verdict set only. Route: inline.
-- T3 [ ] S3 — Close the runtime column with Valent, kcd, clipboard-sync and rquickshare plus anything new; record adoption risk (single maintainer, months since release) as a first-class verdict. Route: inline.
-- T4 [ ] S5 — Write the ADR (Proposed) with the Considered Options table, the T1 measurement table and explicit rejection reasons; run `scripts/check-adr.sh`. Route: inline.
-- T5 [ ] S7 — Cross-check the ADR against ADR-150, ADR-153, ADR-112 and ADR-111 and record each interaction. Route: inline.
-- T6 [ ] S4 — Write the maintenance-burden section, including the host-plane blast-radius precedent: a host daemon overwrote `/etc/resolv.conf` and took CoreDNS, cloudflared and headscale down (`.agents/skills/tailscale-enroll/SKILL.md:163`). Route: inline.
+- T1 [x] S2 — Measure what desk research could not: with the operator, install the top two candidates, then record idle RSS, idle CPU over 10 minutes, transitive installed size, and how many extra libraries a non-KDE desktop inherits. Route: inline. Done — L7.
+- T2 [x] S4 — Functional audit per candidate against the four classes of S6: clipboard direction and background behaviour, file size ceiling and retention, the offline case, and the phone-on-mobile-data case. Closed verdict set only. Route: inline. Done — ADR-155 §Functional audit.
+- T3 [x] S3 — Close the runtime column with Valent, kcd, clipboard-sync and rquickshare plus anything new; record adoption risk (single maintainer, months since release) as a first-class verdict. Route: inline. Done — ADR-155 §Runtime column.
+- T4 [x] S5 — Write the ADR (Proposed) with the Considered Options table, the T1 measurement table and explicit rejection reasons; run `scripts/check-adr.sh`. Route: inline. Done — ADR-155, checker green.
+- T5 [x] S7 — Cross-check the ADR against ADR-150, ADR-153, ADR-112 and ADR-111 and record each interaction. Route: inline. Done — ADR-155 §Related ADRs.
+- T6 [x] S4 — Write the maintenance-burden section, including the host-plane blast-radius precedent: a host daemon overwrote `/etc/resolv.conf` and took CoreDNS, cloudflared and headscale down (`.agents/skills/tailscale-enroll/SKILL.md:163`). Route: inline. Done — ADR-155 §Maintenance burden.
 
 ## Log
 
@@ -148,3 +148,38 @@ Reading order for a fresh session: the Specs section (what the audit must answer
     agent-executable against the real session rather than a synthetic one.
   - Artix has no `extra/kdeconnect`; the package resolves from the `world` repository at 26.08.3-2.
     `paru` 2.2.1 is present, which is how the AUR candidates (`kcd`, `rquickshare`) are reachable.
+- **L7** (T1 closed on the real host, 2026-11-27). The ten-minute windows were lost once to a host
+  reboot at 08:49, which purged `/tmp` along with the harness; the run was repeated from
+  `~/.cache/device-bridge-audit/`. Both daemons were measured **alone**, because they bind the same
+  protocol ports (UDP/TCP 1716, TCP 1739-1764) and a simultaneous run measures a port conflict rather
+  than an idle daemon.
+
+  | | `kdeconnectd` | `kcd daemon` |
+  |---|---|---|
+  | Window / samples | 592 s / 60 | 593 s / 60 |
+  | RSS mean (max / min) | 52.7 (53.5 / 40.5) MiB | 13.7 (19.1 / 8.4) MiB |
+  | **PSS** | **36.3 MiB** | **11.3 MiB** |
+  | Own heap (`Pss_Anon`) | **8.8 MiB** | **8.5 MiB** |
+  | File-backed mappings | 27.5 MiB (Qt6/KF6) | 2.8 MiB (no Qt at all) |
+  | Mapped objects | 139 | 3 |
+  | Threads | 7.0 | 15.7 |
+  | Idle CPU | 9 ticks = 0.015 % of one core | 6 ticks = 0.010 % |
+
+  Marginal disk: KDE Connect **18 packages ≈63 MiB** (≈34 MiB of it telephony: ModemManager,
+  `libqmi`, `libmm-glib`, `libmbim`, `ppp` via `qt6-connectivity`); kcd **1 package, 12.34 MiB**.
+
+  Corrections established by measurement rather than by argument:
+  - The two daemons' **own heaps are equivalent** (8.8 vs 8.5 MiB); the entire PSS gap is
+    file-backed Qt6/KF6 mapping, which is reclaimable under pressure. The "monster" is page cache,
+    not working set.
+  - **The Plasma desktop shell is not pulled.** `plasma-desktop`, `plasma-workspace`,
+    `plasma-desktoptheme`, `kded` and `kactivitymanagerd` are absent after the install, and
+    `plasma-desktoptheme`/`sshfs` are not in the package's dependency list on Artix — correcting L2.
+    What enters is 15 KF6 **framework** libraries, which are libraries, not an ecosystem.
+  - Functional surface, measured: **33 plugins** in the `kdeconnect` package; `kcd doctor` on this
+    host reports `✓ notify-send`, `✓ xclip` (X11 path satisfied), `✓ xdotool`, `✗ sshfs` (absent),
+    with config and certificate generated on first start.
+  - Decision recorded in `docs/adr/155-workstation-phone-device-bridge-choice.md` (Proposed).
+  - **Still unproven, and the plan does not pretend otherwise:** no phone was ever paired, so no
+    clipboard and no file actually crossed. Every functional claim above is protocol, CLI-surface or
+    `doctor` evidence — not a transfer.

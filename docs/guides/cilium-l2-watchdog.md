@@ -28,6 +28,9 @@ Report-only, fail-loud, nunca verde silencioso:
 
 - `exit 0` = todas las VIPs descubiertas aceptaron TCP en un puerto
   conocido. Nada más que eso.
+- `exit 0` **en ventana de arranque** = el barrido no corrió: el nodo está
+  dentro de `BOOT_GRACE` (900s) y la corrida imprime una línea `GRACE:` con
+  los segundos restantes. Es un verde explícito, nunca silencioso (§3 bis).
 - `exit 1` = una o más VIPs dark (alerta pusheada o intentada), incluyendo
   VIP sin puertos conocidos (discovery gap — fail-loud, nunca se asume sana).
 - `exit 2` = no se pudo medir: faltan herramientas, cero VIPs descubiertas y
@@ -73,6 +76,50 @@ ya no puede ocurrir.
   Gateways: en outage total la notificación humana espera a la recuperación
   y la señal durable meanwhile es el historial rojo de Jobs.
 
+## 3 bis. Gracia de arranque (por qué el watchdog calla los primeros 15 min)
+
+El nodo rebootea todos los días por `safeoff` (~08:30 local) y tarda ~6
+minutos en volver; el CronJob corre cada 5. Antes de esta gracia **cada
+reboot garantizaba 1-3 jobs rojos** y ~20 horas de pods `Error` en
+`kubectl get pods -n kube-system` para un set de VIPs que estaba dark solo
+porque todavía no escuchaba nada. Medido el 2026-11-27:
+
+```
+DARK: 192.168.100.247 — no TCP service port answered
+RESULT: 4/8 VIP(s) dark or unverifiable
+```
+
+y 30 segundos después la misma CronJob reportaba `Complete 1/1`.
+
+**El probe de boot age**: `/proc/uptime` (primer campo: segundos desde
+boot). Es el único camino sin RBAC nuevo: `get nodes` (condición Ready,
+`lastTransitionTime`) y `list pods` (start time de coredns/cilium-agent)
+están denegados al serviceAccount `arp-watchdog`, que solo tiene `list
+services` y `list gateways`. Además `/proc/uptime` **no está namespaced**,
+así que el pod (hostNetwork) lee el uptime real del nodo. Tradeoff: es un
+detalle de `/proc` de Linux, no una señal declarada de Kubernetes, y mide
+la edad del **kernel**, no la madurez del clúster. Ventaja frente a la
+condición Ready: un flap de Ready sin reboot se ve joven, `/proc/uptime` no
+puede mentir así.
+
+- `BOOT_GRACE` (env del CronJob, default 900s): dentro de la ventana el
+  barrido se **salta antes del discovery** — durante el boot la API tampoco
+  contesta y un discovery fallido es otro `exit 2`. La corrida imprime
+  `GRACE: node is 300s into boot (grace 900s); sweep skipped, 600s of grace
+  remaining` y `RESULT: boot grace — no verdict, no VIP probed`.
+- 900s es la **misma calibración** que la VMRule del plano de datapath
+  (`time() - max(node_boot_time_seconds) < 900`), o sea 2.5x el camino
+  sano de 6 minutos: las dos supresiones post-boot no pueden derivar.
+  `BOOT_GRACE=0` la apaga.
+- **Si el probe falla, no hay gracia**: `WARN: cannot read node boot age
+  from /proc/uptime` y el veredicto sale normal. Fail-loud: un guard que no
+  puede medir lo dice, nunca saltea el barrido en silencio.
+- `failedJobsHistoryLimit: 1` (era 3): a un run cada 5 minutos, 3 fallos
+  retenidos eran ~20h de pods `Error` por un solo incidente. Uno alcanza
+  para debuggear el último.
+- Prueba offline: `bash tests/scripts/test-arp-watchdog-boot-grace.sh`
+  (stubs en PATH, sin clúster).
+
 ## 4. Mapa de VIPs (dueños a la fecha)
 
 | VIP | Dueño | Puertos probados |
@@ -91,6 +138,10 @@ Pool L2: `infrastructure/controllers/core/networking/cilium/production/ipam/ip-p
 
 - `OK: <vip> datapath live` / `OK: <vip>:<puerto> accepts TCP` = veredicto.
   `INFO: ... L7 diagnostic ... (not a verdict)` = contexto, ignorable.
+- `GRACE: node is <n>s into boot (grace 900s); sweep skipped, <m>s of grace
+  remaining` = el nodo está arrancando: **no se probó nada** y por eso el
+  job queda `Complete`. Se lee como "todavía no hay veredicto", no como
+  "todas las VIPs están verdes". No es un fallo, y no requiere acción.
 - `DARK: <vip> — <motivo>` + `ALERT: ...` = veredicto rojo real.
 - `DEBUG: ... TCP open but no HTTP response` ya no existe como línea de
   veredicto (era el gate viejo); si la ves, estás leyendo un Job anterior
@@ -109,6 +160,11 @@ Pool L2: `infrastructure/controllers/core/networking/cilium/production/ipam/ip-p
   `CiliumL2WatchdogStale` sobre
   `kube_cronjob_status_last_successful_time{cronjob="arp-watchdog"}`
   espejando `fqdn-egress-rules.yaml`.
+- **Punto ciego aceptado dentro de la ventana**: los primeros 900s post-boot
+  el watchdog no da veredicto, así que un outage L2 que empiece en esos
+  minutos lo reporta el plano de agentes (VMRule del datapath), no este
+  sintético. Es el precio de no fabricar rojos en cada reboot; la alternativa
+  (reportar) fabricó 1-3 rojos por día hasta 2026-11-27.
 - **Copia `scripts/` divergente**: ver §3, follow-up abierto.
 - **Costo L7 acotado**: el diagnóstico suma hasta TIMEOUT (5s) por puerto
   que acepta TCP sin hablar HTTP (SSH, DNS). Veredicto-neutral.
@@ -141,6 +197,9 @@ Pool L2: `infrastructure/controllers/core/networking/cilium/production/ipam/ip-p
 - *¿Por qué cada 5 min y no más seguido?* Un flap de segundos no es
   accionable y cada run con L7 cuesta hasta TIMEOUT por puerto; 5 min es
   la granularidad del resto del plano (`fqdn-egress-canary` igual).
+- *¿Por qué no alerta los primeros 15 minutos?* Porque el nodo tarda ~6 min
+  en volver y el Job corre cada 5: sin gracia, cada reboot fabricaba 1-3
+  jobs rojos (§3 bis). El probe es `/proc/uptime`, sin RBAC nuevo.
 - *¿Por qué el tópico `athanor-flux` y no `athanor-system`?* Herencia del
   incidente original (todo lo de Flux iba ahí). Las VMRules de networking
   van a `athanor-system`; unificar es follow-up, no este documento.
@@ -156,3 +215,6 @@ Pool L2: `infrastructure/controllers/core/networking/cilium/production/ipam/ip-p
 - Veredicto L4-only: lane `fix/fqdn-blackhole-probe` (T3a, 2026-11-25)
 - Vecinos: `infrastructure/controllers/core/networking/cilium/base/observability/{alerts-rules,probes,scrapes}/`,
   `infrastructure/controllers/extended/observability/victoriametrics/base/observability/canary/`
+- Gracia de arranque: `odd/tasks/arp-watchdog-boot-grace.md`,
+  `docs/til/2026-11-27-arp-watchdog-boot-window.md`,
+  `tests/scripts/test-arp-watchdog-boot-grace.sh`

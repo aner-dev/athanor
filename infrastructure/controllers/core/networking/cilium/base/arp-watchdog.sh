@@ -29,7 +29,9 @@
 # never evidence of a broken datapath.
 #
 # Contract (report-only, fail-loud, never silent green):
-#   exit 0 = every discovered VIP answered TCP on a known service port.
+#   exit 0 = every discovered VIP answered TCP on a known service port, OR
+#            the node is inside its boot window and the sweep was deferred
+#            (an explicit `GRACE:` line says so — never a silent green).
 #   exit 1 = one or more VIPs dark (alert pushed, or push attempted),
 #            including a VIP with no known service ports (discovery
 #            gap — fail-loud, never assumed healthy).
@@ -38,6 +40,17 @@
 #            ntfy push failed.
 # A scheduled run with nowhere to push, or nothing checked, is a failure —
 # the exact blindness this watchdog exists to prevent.
+#
+# Boot window (2026-11-27, odd/tasks/arp-watchdog-boot-grace.md): the node
+# reboots daily through safeoff (~08:30, ~6 min to come back) and this Job runs
+# every 5 minutes, so before the grace EVERY reboot manufactured 1-3 red Jobs
+# plus ~20 hours of `Error` pods for a VIP set that was dark only because
+# nothing was listening yet — measured mid-boot: `DARK: 192.168.100.247`,
+# `RESULT: 4/8 VIP(s) dark or unverifiable`, and `Complete 1/1` 30 seconds
+# later. Inside BOOT_GRACE the sweep is skipped BEFORE discovery (the API is
+# usually not answering yet either, and a failed discovery is another exit 2)
+# and the run prints the grace with its remaining seconds and exits 0. Past the
+# window nothing changes: the grace is a time bound, never a weaker probe.
 #
 # State: per-VIP alert cooldown files under $COOLDOWN_DIR (an emptyDir in the
 # CronJob so the read-only root filesystem stays intact). State is runtime
@@ -52,6 +65,11 @@
 #                 a token is provisioned (fail-loud by design).
 #   TIMEOUT       per-probe deadline in seconds, shared by the TCP verdict
 #                 and the L7 diagnostic (default: 5).
+#   BOOT_GRACE    seconds after node boot during which the sweep is deferred
+#                 (default: 900). 900 is the calibration the datapath VMRule
+#                 already uses (time() - max(node_boot_time_seconds) < 900,
+#                 i.e. 2.5x the 6-minute healthy boot path); 0 disables it.
+#   PROC_ROOT     /proc override for tests (default /proc).
 #   ALERT_COOLDOWN seconds between repeat alerts for the same VIP (default: 300).
 #   COOLDOWN_DIR  cooldown state directory (default: /tmp/arp-watchdog).
 
@@ -63,6 +81,8 @@ NTFY_TOKEN="${NTFY_TOKEN:-}"
 TIMEOUT="${TIMEOUT:-5}"
 ALERT_COOLDOWN="${ALERT_COOLDOWN:-300}"
 COOLDOWN_DIR="${COOLDOWN_DIR:-/tmp/arp-watchdog}"
+BOOT_GRACE="${BOOT_GRACE:-900}"
+PROC_ROOT="${PROC_ROOT:-/proc}"
 NO_DISCOVER=0
 MANUAL_VIPS=()
 
@@ -72,6 +92,8 @@ Usage: $0 [options]
 Probes all L2-announced VIPs (API-discovered) with TCP; alerts via ntfy when dark.
 Verdict is TCP-only: an L7 (HTTP) response is printed as context and never
 changes the result, because TS2021 front ends answer a bare GET with 400.
+Inside the node's boot window (BOOT_GRACE, default 900s) the sweep is deferred:
+the run prints a GRACE line with the remaining seconds and exits 0.
 
 Options:
   --vip IP[:port,port]  extra VIP to probe (repeatable; appended to discovery)
@@ -142,6 +164,30 @@ done
 if ! command -v arping &>/dev/null; then
     echo "WARN: 'arping' not found; ARP context will be skipped." >&2
 fi
+
+# --- boot window: the node's boot age, from inside the pod ---
+# Prints the node's uptime in whole seconds, or returns 1 when it cannot be
+# measured. Source: /proc/uptime, whose first field is seconds since boot.
+# TRADEOFF, in one line: /proc/uptime is NOT namespaced, so a hostNetwork pod
+# reads the NODE's real boot age with no API call and no RBAC — but it is a
+# Linux /proc detail rather than a declared Kubernetes signal, and it cannot
+# tell a young kernel from a young cluster. The two Kubernetes-native
+# alternatives are unavailable here and would be worse anyway: the node Ready
+# condition's lastTransitionTime needs `get nodes` (this serviceAccount is
+# granted only `list services` / `list gateways`) and a Ready flap without a
+# reboot reads as young, and a system-pod start time needs `list pods` and
+# belongs to the cluster's age, not the node's.
+node_uptime_seconds() {
+    local raw
+    if ! raw="$(cat "$PROC_ROOT/uptime" 2>/dev/null)"; then
+        return 1
+    fi
+    raw="${raw%% *}" # first field only: "seconds_since_boot idle_seconds"
+    if [[ ! "$raw" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        return 1
+    fi
+    printf '%s\n' "${raw%%.*}"
+}
 
 # --- VIP discovery from the Kubernetes API ---
 
@@ -321,6 +367,22 @@ check_vip() {
 }
 
 main() {
+    # Boot window FIRST, before discovery: during a boot the API is often not
+    # answering yet, and a failed discovery is exit 2 — a second red Job for
+    # the same reboot. Failure mode by design: if the boot age cannot be
+    # measured, this WARNS and falls through to the normal sweep. The guard
+    # fails loud, never silently skipping the one thing it exists to do.
+    local uptime
+    if uptime="$(node_uptime_seconds)"; then
+        if (( uptime < BOOT_GRACE )); then
+            echo "GRACE: node is ${uptime}s into boot (grace ${BOOT_GRACE}s); sweep skipped, $((BOOT_GRACE - uptime))s of grace remaining"
+            echo "RESULT: boot grace — no verdict, no VIP probed"
+            return 0
+        fi
+    else
+        echo "WARN: cannot read node boot age from $PROC_ROOT/uptime; checking VIPs without a boot grace." >&2
+    fi
+
     local discovered=()
     local discovery_failed=0
     if [[ "$NO_DISCOVER" -eq 0 ]]; then

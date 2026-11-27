@@ -32,6 +32,12 @@ Per attempt:
    cAdvisor/kubelet metrics are already scraped — check runner CPU/memory
    pressure and eviction/OOM signals first. A red CI on a starved runner is
    an infra finding, not a code bug: fix capacity, then re-run.
+   - **1s-death shortcut (measured 2026-11-27, runs 1700-1704).** If ALL
+     jobs of a run die in ~1-2s without executing any step (`Failing after
+     1s` on every row), skip code diagnosis entirely: no test ran, so no
+     test can be red. Go straight to the runner-daemon ladder (S5b). Do NOT
+     burn re-run attempts against the same daemon — prove daemon health
+     first (one passing probe), then re-run.
 4. **Classify: flake vs real bug.**
    - **Flake** (transient network, mirror timeout, runner hiccup, no code
      signal): re-run with NO code change and NO alert:
@@ -41,6 +47,10 @@ Per attempt:
 5. **Re-trigger.** Failed jobs only:
    `fj-ex actions rerun --repo <owner/repo> --latest --failed-only`.
    Never re-run the whole pipeline when `--failed-only` suffices.
+   Ordering: re-run only AFTER the fix is live (config applied + runner
+   pod restarted) or daemon health is proven by probe. Re-running against
+   an unproven daemon burns attempts with zero information — run 1702
+   spent both attempts this way (STOP with nothing learned).
 6. **Budget check.** Identical failure twice → STOP + alert + blocked report.
 
 ## Tool priority (S2, measured T1/L6)
@@ -136,6 +146,43 @@ series for the runner pods (`apps/forgejo-runner/base/observability/`:
 `service-scrape.yaml`, `rule.yaml`, `probe.yaml`). Pressure, throttling, or
 OOMKilled → infra path (capacity/fix runner, re-run, no code change). Clean
 signals → code path (fix + re-run).
+
+## Runner-daemon diagnosis ladder (S5b — measured 2026-11-27)
+
+Pod `Running` does NOT mean the daemon can start containers. The runner
+pod (`forgejo-runner`, containers `main` + `sampler`) talks to rootless
+podman on the host via the `podman-socket` hostPath volume
+(`/run/user/1000/podman`). Diagnose over that socket from the `sampler`
+pod (python stdlib over the unix socket — no binaries needed, no host
+shell). Full playbook with verbatim transcripts:
+`docs/til/2026-11-27-runner-conmon-without-journald.md`.
+
+1. **Daemon alive?** `GET /v1.40/system/df` — answers + layer counts.
+2. **Binary-search the start failure** (`POST create` + `POST start` with
+   the CI image): default driver first; then `--log-driver=none`, then
+   `--network=none`, then `seccomp=unconfined`, then `Runtime: runc`.
+   `--log-driver=none` green while default red = log-driver plane (the
+   2026-11-27 outage: conmon 2.2.1 built without journald support +
+   journald default → every default-driver start exits 1).
+3. **Full error chain** (the API swallows it): run one start as the daemon
+   user (`runuser -u aner -- podman run ...`) — libpod prints the cause.
+   The telling line was `[conmon:e]: Include journald in compilation
+   path to log to systemd journal`.
+4. **Stale daemon?** `/proc/<pid>/maps` showing `(deleted)` lib mappings
+   proves the daemon predates a library upgrade — restart it before any
+   other conclusion. (2026-11-27: disproven this way; the fresh daemon
+   failed identically, which pointed at conmon itself.)
+5. **Host reads** need `kubectl debug node/<n> --profile=sysadmin`
+   (the default profile is userns-mapped; sysadmin gives real uid 0).
+   Debug pods land in `kube-system` — delete them afterwards. Read-only
+   first: `pacman.log` (upgrades), `/var/log/messages`, `podman info
+   --format '{{.Host.LogDriver}}'`, and the surviving containers'
+   `HostConfig.LogConfig.Type` (splits driver plane from runtime plane:
+   explicit-driver survivors + default-driver victims = driver bug).
+6. **Restart rule.** Killing + relaunching `podman system service` as the
+   daemon user does NOT kill running containers (conmon-supervised) — safe
+   to do once staleness is suspected. But a restart that changes nothing
+   is evidence, not a fix: keep diagnosing (S5b.2).
 
 ## Alerts (S3)
 

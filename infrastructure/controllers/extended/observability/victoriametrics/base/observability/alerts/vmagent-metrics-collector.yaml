@@ -89,12 +89,17 @@ spec:
   # B7/T0.3: vmagent is the ONLY collector (B1) and owns the persistent
   # queue; sizing it below the queue it must drain turns a scrape backlog
   # into a data-loss backlog. Requests are the floor, limits the ceiling.
+  # S2/S4 (T4, 2026-11-26): the 300m request was a default, not a measurement.
+  # The measured 7d p95 is 46.9m — under the 100m always-on-daemon floor — so
+  # the request lands on that floor. The 1000m ceiling is untouched, which is
+  # what still absorbs a scrape burst; only the idle reservation shrinks.
   resources:
     limits:
       cpu: "1000m"
       memory: "1Gi"
     requests:
-      cpu: "300m"
+      # p95 46.9m over 7d (measured 2026-11-26)
+      cpu: "100m"
       memory: "384Mi"
 
   # SCHEDULING PRIORITY (B7/T0.3, amended 2026-10-21 by R10)

@@ -32,3 +32,9 @@ forgejo_admin: read:user read:repository read:issue read:package write:repositor
 # exception). Its rotation stays human-triggered at 90d; the mint itself is this
 # wrapper with an ack.
 renovate-bot: read:repository write:repository read:issue write:issue
+
+# ocr-bot — non-admin service account (ODD pilot ocr-signal-review, L11).
+# Posts PR reviews (review API) + reads issue_comment triggers. Same scope
+# shape as renovate-bot + read:user per the glue README. Rotation stays
+# human-triggered at 90d; the mint itself is this wrapper with an ack.
+ocr-bot: read:repository write:repository read:issue write:issue read:user

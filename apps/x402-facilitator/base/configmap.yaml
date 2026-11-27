@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x402-facilitator-config
+  namespace: finance-hub
+  labels:
+    app.kubernetes.io/name: x402-facilitator
+    app.kubernetes.io/component: x402-finance
+    app.kubernetes.io/part-of: finance-hub
+    app.kubernetes.io/instance: x402-facilitator-production
+    athanor.io/role: payment-facilitator
+    athanor.io/delivery-method: gitops
+data:
+  config.toml: |
+    # x402 Facilitator Configuration
+    # Chain configuration for Base mainnet (eip155:8453)
+    chains."eip155:8453" = { rpc_url = "https://mainnet.base.org", confirmations = 1 }
+
+    # V2 Exact scheme: USDC on Base, receiver address
+    # USDC Base mainnet: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
+    schemes."eip155:8453" = {
+      exact = {
+        usdc_address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+        receiver = "0x0000000000000000000000000000000000000000"
+      }
+    }
+
+    # NOTE: receiver address MUST be updated to actual treasury/merchant address
+    # FACILITATOR_SIGNER_KEY is injected via Secret (ESO from OpenBao)
+    # RPC_URL is injected via Secret (ESO from OpenBao)

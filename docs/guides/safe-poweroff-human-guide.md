@@ -18,7 +18,7 @@ On OpenRC today the `k3s` init script has no `stop()` hook. A bare `poweroff` ha
 
 ### What single-node changes
 
-There is no second node to migrate pods to. A `PDB` with `minAvailable: 1` or `maxUnavailable: 1` (`blocky`, `instance-manager`) can **never** be satisfied, so eviction loops until the global timeout (measured: 3 minutes). The current script therefore detects one node and skips eviction and the pre-stop detach wait. Volumes stay attached until k3s stops; detachment is verified **after boot**, not waited for before the stop. The node cordon survives the reboot, so uncordon is part of the procedure.
+There is no second node to migrate pods to. A `PDB` with `minAvailable: 1` or `maxUnavailable: 1` (`blocky`, `instance-manager`) can **never** be satisfied, so eviction loops until the global timeout (measured: 3 minutes). The current script therefore detects one node and skips eviction and the pre-stop detach wait. Volumes stay attached until k3s stops; detachment is verified **after boot**, not waited for before the stop. The cordon is skipped for the same reason: `unschedulable` lives on the node object and survives the reboot, so a forgotten `uncordon` brings the cluster back with nothing schedulable (measured 2026-11-26, and the same chain fired on 2026-11-23). Pass `--cordon` on a single node only if you want the old behaviour and will remember the undo.
 
 Read the two measured bugs in the [TIL](../til/2026-11-20-longhorn-single-node-no-drain.md) if a run ever shows a PDB loop or a detach timeout again.
 
@@ -27,12 +27,12 @@ Read the two measured bugs in the [TIL](../til/2026-11-20-longhorn-single-node-n
 | Situation | Command (one line, zsh-safe) | What happens | Next action |
 |---|---|---|---|
 | Unsure / daily safety check | `scripts/safe-poweroff.sh --drain` | Plan only: prints every step, changes nothing | Choose a row below |
-| Daily shutdown | `scripts/safe-poweroff.sh --drain --poweroff` | Snapshot, cordon, skip single-node eviction/wait, stop k3s, sync, then power off | After boot: post-boot checks |
+| Daily shutdown | `scripts/safe-poweroff.sh --drain --poweroff` | Snapshot, skip single-node cordon and eviction/wait, stop k3s, sync, then power off | After boot: post-boot checks |
 | Reboot | `scripts/safe-poweroff.sh --drain --execute` | Same sequence but stops after the sync; host stays up | Only after exit `0`, run `doas reboot`, then post-boot checks |
 | Arch hook shape | `scripts/safe-poweroff.sh --drain --quiesce-only --execute` | Preflight/snapshot/cordon only, with the API still up; no k3s stop and no poweroff | Used by the systemd unit in [node maintenance](node-maintenance.md) §3 |
 | Never for daily use | `doas poweroff` | No cordon, no detach observation, no ordered sync | Replace it with one of the rows above |
 
-`--poweroff` is the **only** destructive flag. `--execute` deliberately stops before poweroff. Do not add `--force` to silence a failed check, and do not use `--no-cordon` unless a forgotten uncordon is the bigger risk for you.
+`--poweroff` is the **only** destructive flag. `--execute` deliberately stops before poweroff. Do not add `--force` to silence a failed check. On a single node the cordon is skipped by default; `--cordon` forces it back on and the post-boot `uncordon` then becomes yours to remember.
 
 ## What success looks like
 
@@ -47,7 +47,7 @@ Read the two measured bugs in the [TIL](../til/2026-11-20-longhorn-single-node-n
 Run these one at a time. Each is a single command; none needs a heredoc or a multi-line paste.
 
 1. `kubectl get nodes` — `Ready`, and not `SchedulingDisabled` after step 2.
-2. `kubectl uncordon athanor-node-01` — required after a cordoned shutdown; the script prints this reminder.
+2. `kubectl uncordon athanor-node-01` — only if a cordon actually happened (`--cordon`, or a multi-node cluster). The single-node default cordons nothing, and the script says so rather than printing a reminder for a debt it did not incur.
 3. `rc-service k3s status` on OpenRC, or `systemctl is-active k3s` on Arch — the service is back.
 4. `kubectl -n longhorn-system get volumes.longhorn.io -o custom-columns='NAME:.metadata.name,STATE:.status.state,ROBUSTNESS:.status.robustness'` — real volumes attached and healthy.
 5. `scripts/check-longhorn-health.sh` — no `FAULTED`, `UNSCHEDULABLE`, or `HEADROOM-LOW` beyond the known orphan.

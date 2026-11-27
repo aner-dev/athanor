@@ -1,0 +1,229 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mylar3
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # Mylar3 ships Docker images only (no vendor Helm chart, no chart repo to
+  # mirror), so the chartless vehicle applies: shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  #
+  # S2/S3 (odd/tasks/mylar3-comics-acquisition.md): this is infrastructure
+  # built BEFORE the VPN/provider gates. No indexer, provider, VPN tunnel,
+  # qBit credential or API key is enabled here; those are operator UI steps
+  # recorded in README.md. Metadata writing is explicitly deferred.
+  values:
+    global:
+      fullnameOverride: mylar3
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: mylar3
+
+    controllers:
+      mylar3:
+        type: deployment
+        replicas: 1
+        # Recreate, never RollingUpdate: /config is a RWO Longhorn claim
+        # holding Mylar3's own DB/cache and qbittorrent-data is RWO too. A
+        # surge pod cannot attach either while the old pod holds them.
+        strategy: Recreate
+        # ADR-085 mechanism A: same closed set as B, explicit on the primary
+        # controller so selectors agree (mold: apps/media/lidarr/base).
+        extraSelectorLabels:
+          app.kubernetes.io/name: mylar3
+
+        initContainers:
+          # The comic library root. kubelet does NOT create subdirs under a
+          # single mount (it does so only for subPath mounts), and qBit's
+          # init-data-dirs creates `torrents/*` + `media` only — so nothing
+          # else creates `media/comics`. The WRITER creates its own root
+          # folder (lidarr/chaptarr mold); no reader is involved here.
+          # Reuses qBit's pinned python image (no new pin, ADR-015).
+          # Idempotent: mkdir -p + chown on an existing dir is a no-op.
+          init-media-comics:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                mkdir -p /data/media/comics
+                chown -R 568:568 /data/media/comics
+                chmod -R 775 /data/media/comics
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                drop: ["ALL"]
+            resources:
+              # Nano tier per docs/conventions/hardware-limits.md: ephemeral
+              # init task (mkdir/chown); 10m = 0.125% of the workload CPU
+              # budget, 32Mi = 0.11% of the 28Gi RAM budget.
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+        containers:
+          mylar3:
+            image:
+              # LinuxServer Mylar3 0.11.0 — the tag published for the
+              # MylarComics/mylar3 v0.11.0 release (feature doc L3 / plan
+              # F2/F3). Never `:latest`. Upstream publishes tags; the digest
+              # is OUR pinning rule, re-read from the tag's OCI index
+              # (crane digest lscr.io/linuxserver/mylar3:0.11.0). This is the
+              # INDEX digest, not an amd64 child digest.
+              repository: lscr.io/linuxserver/mylar3
+              tag: 0.11.0
+              digest: sha256:1964a63fbb7f95e45923e74cf5174e78c8fda92f567f261e51bf8de535418a15
+            env:
+              # LSIO identity contract (mold: qbittorrent/lidarr). s6 preinit
+              # starts as root and drops to PUID/PGID itself; the pod-level
+              # 568 below is what the files on qbittorrent-data are owned by.
+              - name: PUID
+                value: "568"
+              - name: PGID
+                value: "568"
+              - name: UMASK
+                value: "002"
+              # S3: metadata is DEFERRED. No metadata provider/API key and no
+              # metadata writes in this slice; the gost egress lane in the
+              # CNP is reserved for the later metadata pass, not enabled by
+              # an unverified env knob here.
+              - name: ENABLE_META
+                value: "false"
+            # Real httpGet probes against the WebUI root on 8090. No dedicated
+            # health endpoint was verified upstream (plan F6), so this is an
+            # HTTP-liveness/readiness signal only, not an application state
+            # assertion; see README.md. 2xx/3xx answers (including a login
+            # redirect, if the build serves one) count as healthy.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 8090
+                  initialDelaySeconds: 45
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 8090
+                  initialDelaySeconds: 20
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false # LSIO writes /config on first boot
+              # LSIO s6 preinit must start as root (live-proven in the
+              # qbittorrent/lidarr lanes); these caps are exactly what it
+              # needs to chown /config and switch identity. Container-scoped
+              # only: the pod stays 568.
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+                drop: ["ALL"]
+            resources:
+              # Middle tier, same shape as lidarr's manager envelope: idle
+              # manager today, a real comic-library scan after the gates.
+              # Tune from VictoriaMetrics after imports actually run.
+              # CPU request re-sized from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md); memory keeps the Mediano
+              # tier (512Mi <2% of the RAM budget). requests-only change.
+              requests:
+                cpu: 100m # p95 3.4m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
+                memory: 512Mi
+              limits:
+                cpu: 2000m
+                memory: 2Gi
+
+    # Stable in-cluster endpoint. No HTTPRoute and no ingress/route keys:
+    # exposure is deliberately port-forward only in this slice (README.md).
+    service:
+      main:
+        controller: mylar3
+        type: ClusterIP
+        ports:
+          http:
+            port: 8090
+            protocol: TCP
+
+    persistence:
+      # /config is Mylar3's own state (config + DB/cache). Losing it loses
+      # the library graph; the comic files survive on the shared claim.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # NO `labels:` here on purpose. Per-app Longhorn groups are legacy
+        # (docs/conventions/longhorn-recurring-jobs.md / ADR-131): this slice
+        # authors no new group and no storage/ overlay. Volume membership is
+        # an operator post-merge step if the lifecycle class requires it;
+        # see README.md.
+        globalMounts:
+          - path: /config
+      # /data: L0 single-filesystem claim, ONE mount, NO subPath. subPath
+      # returns EXDEV on link(2) and would turn every import into a copy.
+      # One vfsmount keeps hardlinks working across:
+      #   download dir  /data/torrents/complete   (qBit writes here)
+      #   library root  /data/media/comics        (Mylar3 imports here)
+      # Mylar3's own paths are set in the UI (README.md); LSIO's alternate
+      # /comics and /downloads volumes are deliberately NOT mounted.
+      data:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /data
+
+    defaultPodOptions:
+      annotations:
+        # Velero FSB opt-in (backup-lanes R1 verdict `kopia-velero`): this pod's
+        # `config` volume is the comic watchlist — 264 KB of curation that no
+        # rescan recreates. The `media` Schedule runs with
+        # defaultVolumesToFsBackup=false and snapshotVolumes=false, so an
+        # unannotated pod contributes no volume bytes, and the 60 GiB library on
+        # `data` is never pulled into the mover.
+        backup.velero.io/backup-volumes: config
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        # Always: the init container re-chowns the shared comic root on
+        # every start (lidarr mold).
+        fsGroupChangePolicy: Always
+        seccompProfile:
+          type: RuntimeDefault

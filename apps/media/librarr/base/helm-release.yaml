@@ -1,0 +1,285 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: librarr
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # The image ships one binary and no native Helm chart, so the chartless
+  # vehicle applies: shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  #
+  # S4: this is the books WRITER only (ADR-133). The decisive control is the
+  # local sources registry mounted from configMaps.sources and selected by
+  # LIBRARR_SOURCES_PATH: it replaces the upstream default endpoint list, so
+  # no non-Prowlarr search driver is registered. Prowlarr itself is the
+  # config-plane driver (PROWLARR_URL + PROWLARR_API_KEY); qBittorrent is the
+  # download client (QB_URL + QB_USER + QB_PASS). Credentials are references
+  # to existing ESO-created Secrets in `media`, never values in git.
+  values:
+    global:
+      fullnameOverride: librarr
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector and the Service read.
+      nameOverride: librarr
+
+    controllers:
+      librarr:
+        type: deployment
+        replicas: 1
+        # Recreate, never RollingUpdate: /config is a RWO Longhorn claim
+        # holding the sqlite library graph and qbittorrent-data is RWO too.
+        strategy: Recreate
+        # ADR-085 mechanism A: same closed set as B, explicit on the primary
+        # controller so the selector agrees with global.nameOverride.
+        extraSelectorLabels:
+          app.kubernetes.io/name: librarr
+
+        initContainers:
+          # kubelet creates a mount root but NOT subdirectories under a
+          # single volume mount, and qBit's init-data-dirs creates only
+          # `torrents/*` + `media`. The writer creates its own roots
+          # (chaptarr/mylar3 mold); no reader is involved.
+          # Reuses qBit's pinned python image (no new pin, ADR-015).
+          # Idempotent: mkdir -p and a non-recursive chown on an existing
+          # directory are no-ops. Existing library bytes are not touched.
+          init-media-books:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                mkdir -p /data/media/books /data/incoming
+                chown 568:568 /data/media/books /data/incoming
+                chmod 775 /data/media/books /data/incoming
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+        containers:
+          librarr:
+            image:
+              # ghcr.io/jeremiahm37/librarr v1.5.0. Tag is a published
+              # release tag (crane ls, 2026-11-24); the digest is the OCI
+              # INDEX digest re-read from the tag with
+              # `crane digest ghcr.io/jeremiahm37/librarr:v1.5.0`.
+              # Never `:latest` and never the moving `canary` tag.
+              repository: ghcr.io/jeremiahm37/librarr
+              tag: v1.5.0
+              digest: sha256:adab7505c58dcbc536f66b23bf30cd02e3bd4abf8ae10875ab793c8b6536bfaf
+            env:
+              # Upstream binary defaults: port 5050 and /data/librarr.db.
+              # The DB is moved to /config so the library graph is backed up
+              # with the config claim, not scattered on the shared media
+              # volume. /data stays the single hardlink filesystem.
+              - name: LIBRARR_PORT
+                value: "5050"
+              - name: LIBRARR_DB_PATH
+                value: /config/librarr.db
+              # LIBRARR_SOURCES_PATH takes precedence over URL/default/cache.
+              # This is the allowlist that keeps the writer Prowlarr-only;
+              # see configMaps.sources and docs/research/librarr-integration.md.
+              - name: LIBRARR_SOURCES_PATH
+                value: /etc/librarr/sources.json
+              # Download client: direct WebUI API v2 against the in-cluster
+              # Service (never an internal DNS public name, per convention).
+              # Both credentials are ESO-projected; no literal values here.
+              - name: TORRENT_CLIENT
+                value: qbittorrent
+              - name: QB_URL
+                value: http://qbittorrent.media.svc.cluster.local:8080
+              - name: QB_USER
+                valueFrom:
+                  secretKeyRef:
+                    name: qbittorrent-secrets # ExternalSecret in apps/media/qbittorrent/base/security
+                    key: QBIT_USERNAME
+              - name: QB_PASS
+                valueFrom:
+                  secretKeyRef:
+                    name: qbittorrent-secrets
+                    key: QBIT_PASSWORD
+              # qBit category and save path are operator-visible plain values;
+              # the same category must be created in qBit with this save path
+              # so a grab can hardlink on import.
+              - name: QB_CATEGORY
+                value: books
+              - name: QB_SAVE_PATH
+                value: /data/torrents/complete
+              - name: INCOMING_DIR
+                value: /data/incoming
+              # Hardlink is the storage contract (ADR-114/ADR-133): copying
+              # would orphan the seeding source and double the bytes.
+              - name: IMPORT_MODE
+                value: hardlink
+              # Indexer hub: Torznab/Newznab only. The API key is projected
+              # by apps/media/base/security/external-secret.yaml.
+              - name: PROWLARR_URL
+                value: http://prowlarr.media.svc.cluster.local:9696
+              - name: PROWLARR_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: prowlarr-secrets # ExternalSecret in apps/media/base/security
+                    key: API_KEY
+              - name: TZ
+                value: America/Argentina/Buenos_Aires
+              # Rootfs is immutable; the Go runtime's scratch space is /tmp.
+              - name: TMPDIR
+                value: /tmp
+            # GET /api/health is declared by the image's OpenAPI document as
+            # an unauthenticated liveness endpoint (200 while the binary is
+            # running), so these are real probes, not listener theater.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: 5050
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: 5050
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # The image sets User: librarr but its /etc/passwd uid is 1000.
+              # The pod overrides that to the fleet's 568 identity so the
+              # shared claim and /config are group-owned consistently.
+              runAsNonRoot: true
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # Pequeno tier per docs/conventions/hardware-limits.md: idle Go
+              # binary, 256Mi <1% of RAM budget. Limits unchanged
+              # (1000m/1024Mi absorb import bursts); requests-only change affects
+              # scheduling alone, never runtime.
+              # The p95 evidence this block asked for now exists (T3 of
+              # odd/tasks/cpu-request-rightsizing.md): the 200m first pass was a
+              # placeholder because the pod had never been scheduled.
+              requests:
+                cpu: 100m # p95 0.1m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
+                memory: 256Mi
+              limits:
+                cpu: 1000m
+                memory: 1024Mi
+
+    # ClusterIP only. Gateway API owns exposure through
+    # networking/route-http.yaml (internal gateway, no public parentRef).
+    service:
+      main:
+        controller: librarr
+        type: ClusterIP
+        ports:
+          http:
+            port: 5050
+            protocol: TCP
+
+    # The registry is loaded by the chart as a ConfigMap and mounted as a
+    # single read-only file. Unknown keys are ignored by the binary; the
+    # enforcement is that no other driver key exists in the JSON at all.
+    configMaps:
+      sources:
+        data:
+          sources.json: |
+            {
+              "version": 1,
+              "prowlarr": {
+                "enabled": true,
+                "url": "http://prowlarr.media.svc.cluster.local:9696",
+                "protocols": ["torznab", "newznab"]
+              }
+            }
+
+    persistence:
+      # /config is the sqlite library graph (items, wanted list, requests,
+      # users, settings). It is not derivable from the EPUBs on the shared
+      # claim, so it gets its own claim and backup group.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned
+        # PVC); `extraPvcLabels` is a native-chart key and fails the schema.
+        # Membership still needs the imperative Volume label — see
+        # storage/recurring-jobs.yaml.
+        labels:
+          recurring-job-group.longhorn.io/librarr: enabled
+        globalMounts:
+          - path: /config
+      # /data: L0 single-filesystem claim, ONE mount, NO subPath (ADR-114).
+      # link(2) from /data/torrents/complete (qBit writes) into
+      # /data/media/books (librarr imports) must stay on one vfsmount:
+      # a subPath returns EXDEV and silently turns imports into full copies.
+      data:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /data
+      # Custom sources registry mounted from the chart-managed ConfigMap.
+      # This is read-only STATIC config, not a writer volume; the subPath is
+      # a file projection and has no bearing on the media hardlink contract.
+      sources:
+        type: configMap
+        identifier: sources
+        globalMounts:
+          - path: /etc/librarr/sources.json
+            subPath: sources.json
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        # The init container chowns the shared writer roots on every start.
+        fsGroupChangePolicy: Always
+        seccompProfile:
+          type: RuntimeDefault

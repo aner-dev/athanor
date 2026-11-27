@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Render a PKM capture note from a transcript and title spec (dry-run by default; --apply creates one new file)"
+#USAGE flag "--transcript <path>" help="Timestamped transcript Markdown (required)."
+#USAGE flag "--spec <path>" help="title.json with provenance (required)."
+#USAGE flag "--out-dir <dir>" help="Human-authorized destination directory (required)."
+#USAGE flag "--apply" help="Create the note (default: check/dry-run, no writes)."
+#
+# Thin pass-through front door. No credential is read and no vault path is
+# baked in: the human authorizes the destination directory separately.
+# Normative guide: docs/guides/podcast-transcribe-vault.md.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/podcast-vault-note.py" "$@"

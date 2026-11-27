@@ -51,6 +51,7 @@ resuelve nombres, no abre sockets TCP por vos.
   (gost, listener auto-detect) cubriendo el futuro Forgejo-socks5 real, o
   (b) UDP/DHT de los arrs debe salir por el proxy. Ninguna de las dos es
   cierta hoy: el VPN de gluetun está en `replicas: 0` y metadata es TCP/443.
-- Decisión vigente: tinyproxy HTTP-only en `media` (Nano, app-template);
-  gost queda como upgrade documentado si el SOCKS5 se vuelve requisito
-  (Forgejo real o UDP). Ver `docs/research/l7-state-roi.md` para el marco.
+- Decisión vigente (corregida 2026-11-22): gost v2 en `media` (`:8888` HTTP
+  CONNECT + `:1080` SOCKS5) es el engine de egress desplegado; tinyproxy queda
+  como fallback HTTP-only documentado, no como decisión actual. SSOT:
+  `docs/research/proxy-engine-map.md`. Marco: `docs/research/l7-state-roi.md`.

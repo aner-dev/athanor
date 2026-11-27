@@ -113,3 +113,46 @@ phone/laptop enrolls (headscale-setup T3).
   root mechanism is already canonical in
   `docs/research/postmortem-2026-11-10-gateway-pod-to-vip-hairpin.md`; this
   lane adds a TIL with the hubble `FORWARDED` discriminator, not a duplicate.
+- L8 (2026-11-22): TLS-E2E lane (ADR-136 superseded by ADR-137/138).
+  headscale v0.29.4 shares tlsConfig between HTTP and gRPC; operator v0.6.1
+  gRPC is insecure-only (upstream `infradohq/headscale-operator#144`, filed by
+  aner-dev) → TLS-in-headscale impossible. HAProxy TCP-mode TLS front in
+  headscale-system terminates the wildcard (VIP .245, LB pool + L2) and
+  forwards opaque TS2021 to headscale:8080; operator gRPC untouched. PR #819
+  merged; independent verifier found 4 blockers (digest field, LB labels,
+  rules.http on :8080, cloudflared egress) — all fixed and re-verified PASS.
+  LIVE GREEN: Certificate Ready, 2 HAProxy pods Ready 0 restarts, Service
+  LB 192.168.100.245, Blocky vpn -> .245, openssl shows LE wildcard,
+  https://vpn.athanor.fyi/health via .245 = 200 in 6.8ms. One URL LAN+road.
+  Pending: phone re-enroll (node 5 offline) to confirm via the app.
+- L9 (2026-11-24): PHONE ENROLL COMPLETE. Node 6 `honor-x6a-plus-1` 100.64.0.3
+  registered via `headscale auth register --auth-id hskey-authreq-... --user anerleon`
+  (NOTE: auth register --user is a STRING username, NOT a numeric ID unlike
+  preauthkeys create --user uint). App showed "Connected" on vpn.athanor.fyi
+  with ControlURL http://192.168.100.244; all peers visible (4/5/6/1/2).
+  Root cause of the 6h of failures: CF Tunnel (L7) strips the TS2021
+  `Upgrade: tailscale-control-protocol` header — proven by controlled probe:
+  phone -> .244 with Upgrade = 400 (header arrives), phone -> public tunnel
+  with Upgrade = 500 + "no upgrade header" warning (header lost). HAProxy .245
+  (mode tcp) DOES preserve it (400 from phone, no warning). So: LAN enrollment
+  via .244 works TODAY with full data-plane features (DERP 29 regions, subnet
+  routes autoApproved on node 4, exit node tag:exit) — NO VPS needed for LAN.
+  Road/off-LAN still needs the VPS L4 (same haproxy.cfg copied verbatim).
+  ADB input text corrupts strings on this Honor; key/URL paste via Termux
+  clipboard (termux-clipboard-set over SSH) works for the auth-key field.
+  SSH into Termux requires alias `honor` + IdentityAgent=/tmp/phone-agent.sock.
+  TIL: docs/til/2026-11-24-tailscale-mobile-enroll-discriminators.md.
+  Remaining user taps: "Use Tailscale subnets" toggle + exit node selection
+  in the Android app (Compose switches did not respond to adb input tap).
+- L10 (2026-11-24): FULL TAILNET FEATURES VERIFIED from phone (node 6).
+  Subnet routes: phone reached 192.168.100.242:4000 = 200 (LAN services via
+  tunnel). DERP: 29 public regions in netmap. Exit node: host node 4 had
+  ExitNodeOption=False / Serving empty because `tailscale set` was never run
+  with --advertise-exit-node; fixed by human via
+  `doas tailscale set --advertise-exit-node --advertise-routes=192.168.100.0/24`.
+  Then node 4 Serving(Primary)=0.0.0.0/0, ::/0, 192.168.100.0/24; app showed
+  athanor-node-01 in the EXIT NODE selector after a map refresh; final proof:
+  phone public IP = host public IP = 45.239.62.196. Phone UI: Connected on
+  vpn.athanor.fyi, ControlURL http://192.168.100.244, all peers visible,
+  EXIT NODE athanor-node-01, Allow LAN access ON. Road/off-LAN still requires
+  VPS L4 (CF Tunnel strips TS2021 Upgrade — L9); LAN coverage is 100%.

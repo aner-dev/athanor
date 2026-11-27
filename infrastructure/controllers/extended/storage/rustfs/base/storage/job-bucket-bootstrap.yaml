@@ -45,3 +45,14 @@ spec:
                   key: secret-key
             - name: AWS_DEFAULT_REGION
               value: "us-east-1"
+          resources:
+            # Efímero (docs/conventions/hardware-limits.md, doctrina de tarea
+            # esporádica): hook post-install/post-upgrade, cuatro `s3 mb` y un
+            # `s3 ls` y exit. 10m/32Mi = 0.125% de CPU y 0.11% del budget
+            # 8000m/28Gi; el Job muere a los 300s de ttlSecondsAfterFinished.
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

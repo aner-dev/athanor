@@ -1,6 +1,6 @@
 # ADR-129: The arr-stack Games Leg — DAT-First Acquisition, One Read-Only Reader, No New Volume, a Fourth Lifecycle Class
 
-- **Status:** Proposed
+- **Status:** Superseded by ADR-139
 - **Date:** 2026-11-17
 - **Deciders:** Aner
 - **Technical Domain:** arr-stack media — acquisition, storage, lifecycle

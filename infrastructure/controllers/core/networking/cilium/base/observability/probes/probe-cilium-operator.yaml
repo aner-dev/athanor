@@ -18,12 +18,15 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target with an explicit /metrics path. Two stacked defects, measured
+  # 2026-11-26 from the blackbox netns: (1) the operator runs hostNetwork, so
+  # no toEndpoints scrape-target lane can match it — its lane is toEntities:
+  # host + :9963 in blackbox-cnp; (2) GET / on :9963 answers 404 (metrics only),
+  # while /metrics answers 200. role:service builds http://svc:port/ and can
+  # express neither the host-entity lane nor the path.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "kube-system"
-        selector:
-          matchLabels:
-            io.cilium/app: operator
+    staticConfig:
+      targets:
+        - "http://cilium-operator.kube-system.svc:9963/metrics"
+      labels:
+        service: "cilium-operator"

@@ -361,8 +361,14 @@ def _book_ids(collection: dict) -> set:
     }
 
 
-def apply_collections(client, item_id: str, declared: list, remove: bool) -> tuple:
-    """Add declared memberships only; DELETE is reserved for the explicit flag."""
+def apply_collections(client, item_id: str, declared: list, remove: bool,
+                      library_id: str | None = None) -> tuple:
+    """Add declared memberships only; DELETE is reserved for the explicit flag.
+
+    ABS v2.38.0 CollectionController: create needs libraryId and a non-empty
+    books[] of library item ids; add/remove use /book and /book/:bookId with
+    the library item id, not /books or a bookId form field.
+    """
     collections = (client.get("/api/collections") or {}).get("collections", [])
     by_name = {}
     for collection in collections:
@@ -375,15 +381,23 @@ def apply_collections(client, item_id: str, declared: list, remove: bool) -> tup
     for name in declared:
         collection = by_name.get(name)
         if collection is None:
-            client.post_json("/api/collections", {"name": name})
+            if not library_id:
+                raise SpecError("collection creation needs the resolved library id")
+            created_collection = client.post_json(
+                "/api/collections",
+                {"name": name, "libraryId": library_id, "books": [item_id]})
             created += 1
-            collections = (client.get("/api/collections") or {}).get("collections", [])
-            by_name = {item.get("name"): item for item in collections}
-            collection = by_name.get(name)
+            # ABS returns the created collection with its books. Fall back to a
+            # fresh list for clients that return an empty body.
+            collection = created_collection if isinstance(created_collection, dict) else None
+            if collection is None or collection.get("name") != name:
+                collections = (client.get("/api/collections") or {}).get("collections", [])
+                by_name = {item.get("name"): item for item in collections}
+                collection = by_name.get(name)
             if collection is None:
                 raise SpecError("collection creation could not be read back")
         if item_id not in _book_ids(collection):
-            client.post_json(f"/api/collections/{collection['id']}/books", {"bookId": item_id})
+            client.post_json(f"/api/collections/{collection['id']}/book", {"id": item_id})
             added += 1
 
     if remove:
@@ -391,19 +405,62 @@ def apply_collections(client, item_id: str, declared: list, remove: bool) -> tup
             if collection.get("name") in declared:
                 continue
             if item_id in _book_ids(collection):
-                client.delete(f"/api/collections/{collection['id']}/books/{item_id}")
+                client.delete(f"/api/collections/{collection['id']}/book/{item_id}")
                 removed += 1
     return created, added, removed
 
 
-def apply_cover(client, item_id: str, spec: dict, cover_path: Path, item: dict) -> tuple:
-    """Write the declared cover only when its ABS bytes differ; verify by GET."""
+COVER_STATE_ENV = "ABS_ENRICH_STATE"
+
+
+def cover_state_path(env=None) -> Path:
+    """Host-side state for covers ABS re-encoded after upload."""
+    env = env or {}
+    configured = env.get(COVER_STATE_ENV)
+    if configured:
+        return Path(configured).expanduser()
+    root = env.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state")
+    return Path(root) / "spoken-library" / "cover-applied.json"
+
+
+def load_cover_state(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_cover_state(path: Path, state: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2, sort_keys=True), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _looks_like_image(data: bytes) -> bool:
+    """ABS transcodes covers; assert a served image, not byte identity."""
+    if len(data) < 1024:
+        return False
+    return (data.startswith(b"\xff\xd8\xff")
+            or data.startswith(b"\x89PNG\r\n\x1a\n")
+            or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
+
+
+def apply_cover(client, item_id: str, spec: dict, cover_path: Path, item: dict,
+                state: dict, state_path: Path) -> tuple:
+    """Write on hash drift; verify by a served image (ABS may re-encode)."""
     cover = spec.get("cover") or {}
     if cover.get("_review_required"):
         return "review-required", False
     path = f"/api/items/{item_id}/cover"
     desired_hash = _sha256(cover_path.read_bytes())
     current = client.get_cover_bytes(path)
+    marker = state.get(item_id) or {}
+    same_source = (marker.get("sha256") == desired_hash
+                   and marker.get("cover") == cover.get("value"))
+    if same_source and current is not None and _looks_like_image(current):
+        return "unchanged", False
     if current is not None and _sha256(current) == desired_hash:
         return "unchanged", False
     if cover["mode"] == "local_path":
@@ -411,30 +468,39 @@ def apply_cover(client, item_id: str, spec: dict, cover_path: Path, item: dict) 
     else:
         client.post_cover_file(path, cover_path)
     written = client.get_cover_bytes(path)
-    if written is None or _sha256(written) != desired_hash:
-        raise SpecError(f"readback failed: cover bytes for item {item_id} still differ")
+    if written is None or not _looks_like_image(written):
+        raise SpecError(f"readback failed: item {item_id} does not serve a valid cover image")
+    state[item_id] = {"sha256": desired_hash, "cover": cover.get("value")}
+    save_cover_state(state_path, state)
     return "updated", True
 
 
-def apply_spec(spec: dict, client, cover_path: Path, remove: bool = False) -> dict:
+def apply_spec(spec: dict, client, cover_path: Path, remove: bool = False,
+               state_path: Path | None = None) -> dict:
+    state_path = state_path or cover_state_path()
+    state = load_cover_state(state_path)
     desired = desired_media(spec)
     library_id = resolve_library(client, spec["library"])
     endpoint = item_endpoint(library_id)
     item = resolve_item(client, library_id, spec)
     item_id = item["id"]
+    # The library list is minified and omits authors/narrators; compare against
+    # the item detail endpoint, which is also the readback surface.
+    current = client.get(f"/api/items/{item_id}") or item
 
-    delta = media_delta(desired, item)
+    delta = media_delta(desired, current)
     if delta:
         client.patch_json(f"/api/items/{item_id}/media", {"metadata": delta})
 
-    cover_state, cover_written = apply_cover(client, item_id, spec, cover_path, item)
+    cover_state, cover_written = apply_cover(
+        client, item_id, spec, cover_path, current, state, state_path)
     created, added, removed = apply_collections(
-        client, item_id, list(spec.get("collections") or []), remove)
+        client, item_id, list(spec.get("collections") or []), remove,
+        library_id=library_id)
 
     # Verify by effect through the same public interface used for the lookup.
-    verified_items = library_items(client.get(endpoint))
-    verified = next((entry for entry in verified_items if entry.get("id") == item_id), None)
-    if verified is None:
+    verified = client.get(f"/api/items/{item_id}")
+    if not verified or not verified.get("id"):
         raise SpecError("readback failed: the item disappeared")
     remaining = media_delta(desired, verified)
     if remaining:
@@ -504,10 +570,11 @@ def print_dry_run(spec: dict, base_url: str, desired: dict, cover_path: Path) ->
     for name in spec.get("collections") or []:
         print("POST /api/collections")
         print(f"URL: {base_url}/api/collections")
-        print(json.dumps({"name": name}, ensure_ascii=False))
-        print("POST /api/collections/<collection_id>/books")
-        print(f"URL: {base_url}/api/collections/<collection_id>/books")
-        print(json.dumps({"bookId": "<item_id>"}, ensure_ascii=False))
+        print(json.dumps({"name": name, "libraryId": "<library_id>",
+                          "books": ["<item_id>"]}, ensure_ascii=False))
+        print("POST /api/collections/<collection_id>/book")
+        print(f"URL: {base_url}/api/collections/<collection_id>/book")
+        print(json.dumps({"id": "<item_id>"}, ensure_ascii=False))
     print("drift plan only: nothing was sent")
 
 
@@ -538,7 +605,8 @@ def main(argv=None, client_factory=None, env=None) -> int:
                             "(environment only, never argv, never printed)")
         factory = client_factory or AbsClient
         client = factory(base_url, token)
-        result = apply_spec(spec, client, cover_path, args.remove_collections)
+        result = apply_spec(spec, client, cover_path, args.remove_collections,
+                            state_path=cover_state_path(env))
         print(f"apply: {result['updated']} updated / {result['unchanged']} unchanged / "
               f"cover {result['cover_state']} / collections "
               f"+{result['collections_created']} -{result['collections_removed']} / "

@@ -1,0 +1,57 @@
+# Plantilla de dispositivos de entrada — T1 (S1, S2, S5, S6).
+#
+# Estado: SIN MEDIR. El host de trabajo no tiene el adaptador de PS2 ni el DS4
+# conectados, así que acá NO hay VID/PID: cada campo observacional vale
+# literalmente "unmeasured". Los IDs `ffff:00xx` que aparecen en la suite y en
+# la guía son centinelas de un fixture sintético, nunca mediciones y nunca
+# valores para copiar acá.
+#
+# Flujo: ejecutar `bash scripts/probe-input-devices.sh` con el hardware
+# conectado, copiar los campos observados desde la salida del probe a cada
+# perfil, y recién entonces cambiar `status` a `measured`. El script probe no
+# escribe este archivo: la plantilla es DATA revisable por diff.
+#
+# Guía operativa: docs/guides/games-input-host-probe.md
+
+version = 1
+status = "unmeasured"
+source = "unmeasured"
+
+[profiles.ps2_usb_adapter]
+status = "unmeasured"
+name = "unmeasured"
+vid = "unmeasured"
+pid = "unmeasured"
+kind = "unmeasured"
+node = "unmeasured"
+bus = "unmeasured"
+driver = "unmeasured"
+observation_source = "unmeasured"
+command = "unmeasured"
+observed_at = "unmeasured"
+
+[profiles.ds4_usb]
+status = "unmeasured"
+name = "unmeasured"
+vid = "unmeasured"
+pid = "unmeasured"
+kind = "unmeasured"
+node = "unmeasured"
+bus = "unmeasured"
+driver = "unmeasured"
+observation_source = "unmeasured"
+command = "unmeasured"
+observed_at = "unmeasured"
+
+[profiles.ds4_bluetooth]
+status = "unmeasured"
+name = "unmeasured"
+vid = "unmeasured"
+pid = "unmeasured"
+kind = "unmeasured"
+node = "unmeasured"
+bus = "unmeasured"
+driver = "unmeasured"
+observation_source = "unmeasured"
+command = "unmeasured"
+observed_at = "unmeasured"

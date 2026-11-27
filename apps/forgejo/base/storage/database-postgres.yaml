@@ -29,6 +29,8 @@ spec:
   # Hence, I should not taking them in account for these.
   inheritedMetadata:
     labels:
+      # ADR-145: keep CNPG volumes out of Velero filesystem backups.
+      velero.io/exclude-from-backup: "true"
       # Standard App Identity
       app.kubernetes.io/name: "forgejo-db"
       app.kubernetes.io/instance: "forgejo-db"

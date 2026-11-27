@@ -1,0 +1,36 @@
+# Probe B: resolver = the CoreDNS ENDPOINT IP, injected directly
+# (`dnsPolicy: None` + `dnsConfig.nameservers`). This is the form the
+# k3d-local-dev skill prescribes for any rule whose peer is a Service ClusterIP
+# ("Assert such a rule against the endpoint IP …, or defer to the post-merge
+# moment").
+#
+# __COREDNS_ENDPOINT_IP__ is substituted at apply time from
+#   kubectl -n kube-system get pod -l k8s-app=kube-dns -o jsonpath='{.items[0].status.podIP}'
+# The substituted manifest actually applied is captured verbatim in raw/.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: probe-endpoint-dns
+  namespace: fqdn-repro
+  labels:
+    app: fqdn-probe
+    probe: endpoint-dns
+spec:
+  terminationGracePeriodSeconds: 0
+  dnsPolicy: None
+  dnsConfig:
+    nameservers:
+      - __COREDNS_ENDPOINT_IP__
+    options:
+      - name: ndots
+        value: "5"
+  containers:
+    - name: probe
+      image: curlimages/curl:8.11.0
+      command: ["/bin/sleep", "infinity"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi

@@ -94,3 +94,27 @@ matters most); `config.json` reviewed + versioned in `~/sysadmin` then
 archinstall is the best of both; pure-manual remains fully acceptable and is
 the fallback if any default looks wrong. The kernel line in the config is the
 single most-reviewed line in the file.
+
+## 5. Post-switch operations backlog (NOT part of the window)
+
+Everything below is deliberately deferred until the switch is done and the host
+runs Arch/systemd. Nothing here blocks §2, and nothing here may be built on
+OpenRC first: each row would otherwise be built twice, once per init system,
+and the second build is the one that breaks.
+
+Rule for every row: re-validate against the new host before starting. A plan
+written against OpenRC paths (`/etc/user/init.d`) is stale the moment the
+switch lands.
+
+| # | Operation | Why it waits for Arch | Owner | Reference |
+| - | --------- | --------------------- | ----- | --------- |
+| P1 | Deploy KDE Connect (host bridge) | its supervision shapes are init-dependent; nothing is gained by a double build | lane `feat/host-device-bridge` | discovery is UDP broadcast, so it needs a manual `100.x` peer outside the L2; upstream `tailscale/tailscale#14476` |
+| P2 | Untagged tailnet receiver for artifacts (Taildrop target) | one more daemon to supervise, on a host about to change init systems | mobile lane | `docs/research/mobile-artifact-transfer-primitives.md` — a tagged node can neither send nor receive Taildrop, and `athanor-node-01` is `tag:exit`+`tag:router` |
+| P3 | Second `tailscaled` (userspace networking) as an untagged inbox | same as P2; the laptop enrollment is the cheaper first choice | mobile lane | same note; cost table and the flip condition are there |
+| P4 | Egress relay for the on-phone agent (credential stays on the host) | must land as a systemd unit, not an OpenRC user service | mobile lane | the phone's model egress decision: phone holds no credential, the relay injects it |
+| P5 | Node naming cleanup under `docs/conventions/tailnet-node-naming.md` | needs the tailnet stable after the switch, and stale nodes deleted before renames | mobile lane | delete stale, then rename; `-1` collisions are a signal, not a convention |
+
+Sequencing note: P1 and P2/P3 answer the same operator need (phone-initiated
+file transfer) from two different directions. Pick one after the switch — not
+both by default — and let the other stay deferred.
+

@@ -210,3 +210,15 @@ entries:
     reason: "the chart owns the Service; the repo sees values, not the rendered object. Template verification 2026-10-26 (helm template victoria-traces-single 0.1.12): vt-vt-single-server carries app.kubernetes.io/name vt-single and publishes port http (:10428), which the scrape asks for"
     owner: aner
     expires: 2026-12-31
+  - id: miniflux-miniflux-scrape
+    target: serviceScrape/miniflux/miniflux-scrape
+    chart: app-template:miniflux
+    reason: "the Service is rendered by the shared bjw-s app-template chart from HelmRelease values, so the repo cannot decide the port-name binding statically. Pre-deployment evidence 2026-11-21: values declare service.main.ports.http = 8080 and the scrape asks for port http; live /metrics on :8080 must be confirmed by the k3d/post-merge probe. Not a pass - registered UNKNOWN with expiry."
+    owner: aner
+    expires: 2027-03-31
+  - id: ente-ente-museum-scrape
+    target: serviceScrape/ente/ente-museum-scrape
+    chart: app-template:ente
+    reason: "the Service is rendered by the shared bjw-s app-template chart from HelmRelease values, so the repo cannot decide the port-name binding statically. LIVE verification 2026-11-25 against the reconciled Service: `kubectl -n ente get svc ente` publishes http=8080 today; the metrics=2112 name comes from the same values block and lands with this PR, so the binding is confirmed by the scrape target going UP post-merge, not by this note. Museum's metrics listener is the separate http.Server on :2112 — a scrape on :8080 would 404 forever. Not a pass - registered UNKNOWN with expiry."
+    owner: aner
+    expires: 2027-03-31

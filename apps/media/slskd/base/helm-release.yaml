@@ -66,6 +66,9 @@ spec:
                 add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
                 drop: ["ALL"]
             resources:
+              # Nano tier per docs/conventions/hardware-limits.md: ephemeral
+              # init task (mkdir/chown); 10m = 0.125% of the workload CPU
+              # budget, 32Mi = 0.11% of the 28Gi RAM budget.
               requests:
                 cpu: 10m
                 memory: 32Mi
@@ -250,6 +253,8 @@ spec:
               # VictoriaMetrics after a week of real load. The idle release
               # serves a UI and a few APIs; the ceiling exists for share-scan
               # and transfer bursts that arrive with the VPN month, not now.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
               requests:
                 cpu: 100m
                 memory: 256Mi

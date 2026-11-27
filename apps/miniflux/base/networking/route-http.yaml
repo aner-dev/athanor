@@ -1,0 +1,24 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: miniflux
+  namespace: miniflux
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "miniflux.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # Identity is enforced by Miniflux native OIDC: one check, in the app
+      # (ADR-119). The former edge authz filter only guarded the request and
+      # never created a Miniflux session. Local Miniflux auth remains enabled
+      # as break-glass; no edge authz filter is attached here.
+      backendRefs:
+        - name: miniflux
+          port: 8080

@@ -12,6 +12,7 @@ kind: Kustomization
 
 resources:
   # --- LIVE ---
+  - ./backup/offsite-mirror/production/ # 2026-11-26: ADR-154 offsite leg; payload converged, key minted without deleteFiles
   - ./forgejo/production/
   # Adopted 2026-10-17: the runner ran from a hand-applied HelmRelease whose
   # values had drifted, so git never reached the cluster (RUN-1 in
@@ -31,6 +32,13 @@ resources:
   # wiring measurable on a live process.
   - ./authelia/production/
   - ./dashboard/production/ # feat/homelab-dashboard Fase 1: Homepage panel único (internal, Authelia forward-auth)
+  - ./miniflux/production/ # feat/miniflux: internal RSS reader, app-template + CNPG + gost HTTP CONNECT
+  - ./x402-facilitator/testnet/ # x402 testnet facilitator: Base Sepolia, ESO payload and registry pull secret
+  # ADR-149: self-hosted Ente Photos (Museum API + web SPA + CNPG). Internal
+  # routes only; the four OpenBao payloads are declared in the contract and
+  # converged, so ESO has something to project on first reconcile.
+  - ./ente/production/
+  - ./simplex/production/ # feat/simplex: SMP+XFTP relay pair, tailnet-only VIP, no route
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):
@@ -39,13 +47,13 @@ resources:
   - ./headscale/production/
   - ./headplane/production/ # T4 headscale-access: tailnet console, internal route only
   # - ./linkding/production/
+  - ./vaultwarden/production/ # feat/vaultwarden-integration: Internal-Only + Authelia (ADR-134 Accepted); adopts on merge after fresh-session review
   - ./radicale/production/ # feat/decloud-geo-cal: internal CalDAV/CardDAV
   - ./tiles/production/ # feat/decloud-geo-cal: static PMTiles country extract
   - ./geocode/production/ # ADR-132 phase 2a: Nominatim address search
   - ./suggest/production/ # feat/photon-suggest: prefix autosuggest (Photon embedded over the Nominatim DB)
   - ./routing/production/ # ADR-132 phase 2b: Valhalla routing and isochrones
   - ./observability/ntfy/production/
-  - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)
   - ./renovate/production/ # feat/renovate-adoption: adopted (T7 config + ceremony complete, R-H6 verify-by-effect pending post-merge)
   # Stub (renders empty):
   # - ./quartz-website/production/ # not-adopted stub (resources: [])

@@ -60,3 +60,15 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    # Member lane: cilium-operator metrics (VMProbe blackbox-cilium-operator,
+    # http_2xx vs Service cilium-operator :9963). The operator runs hostNetwork,
+    # so it has no CiliumEndpoint and no toEndpoints scrape-target lane can ever
+    # match it — the pod-level label is inert here (recorded in T3). toEntities:
+    # host + :9963 is the same vehicle vmagent's own host-entity scrape lane
+    # uses; the operator answers 200 on /metrics from the host today.
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9963"
+              protocol: TCP

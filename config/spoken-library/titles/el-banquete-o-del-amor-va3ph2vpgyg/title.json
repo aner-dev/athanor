@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:vA3ph2vPGyg",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": [
+    "/audiobooks/AMA Audiolibros/vA3ph2vPGyg.webm"
+  ],
+  "abs_item_id": "7d0bbd3d-8ab8-4ffe-9d47-39d5e1f15940",
+  "metadata": {
+    "title": "El Banquete o del Amor",
+    "authors": [
+      "Platón"
+    ],
+    "narrators": [
+      "AMA Audiolibros"
+    ],
+    "series": [],
+    "genres": [
+      "banquete",
+      "sobre el amor",
+      "sympósion",
+      "del amor",
+      "el banquete o del amor",
+      "el banquete",
+      "platón",
+      "diálogos",
+      "plato",
+      "simposio",
+      "diálogo",
+      "bacanal",
+      "apolodoro",
+      "sócrates",
+      "agatón",
+      "fedro",
+      "pausanias",
+      "erixímaco",
+      "aristófanes",
+      "alcibíades",
+      "diotima",
+      "la republica",
+      "atenas",
+      "filosofo",
+      "grecia",
+      "aristóteles",
+      "academia",
+      "enseñanza",
+      "maestro",
+      "filosofía política",
+      "ética",
+      "psicología",
+      "antropología filosófica",
+      "epistemología",
+      "gnoseología",
+      "metafísica",
+      "cosmogonía",
+      "artur mas",
+      "ama audiolibros",
+      "narración",
+      "español",
+      "castellano",
+      "españa",
+      "libro",
+      "voz humana",
+      "voz real"
+    ],
+    "description": "Al ser miembro INICIADO también conseguirás la insignia del OJO DE HORUS que aparecerá junto a tu nombre en los comentarios y chats. Audiolibro en Spotify: https://sptfy.com/Banquete Merchandising: https://amaaudiolibros.creator-spring.com/ ÍNDICE En \"El Banquete\" de Platón, especulación teorética y creación estética se imbrican de tal modo que resulta difícil encuadrarlo con exclusividad en la historia de la filosofía o en la de la literatura. Consagrado a discutir sobre el amor, tras sucesivas e insatisfactorias maneras de abordar la cuestión, se expone a través de Sócrates y su supuesta mentora, la sacerdotisa Diotima, la doctrina de amor platónico que en sucesivos grados de abstracción conduce a esa especie de unio mystica con la forma ideal de la belleza a la que llega el verdadero enamorado de las cosas bellas.",
+    "isbn": null,
+    "language": "es",
+    "_review_required": {
+      "series": true,
+      "isbn": true
+    }
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/el-banquete-o-del-amor-va3ph2vpgyg/cover.jpg",
+    "provenance": "yt-dlp source thumbnail from https://www.youtube.com/watch?v=vA3ph2vPGyg"
+  },
+  "collections": [
+    "AMA Audiolibros"
+  ],
+  "pkm": {
+    "note": "el-banquete-o-del-amor-va3ph2vpgyg.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "https://www.youtube.com/watch?v=vA3ph2vPGyg",
+      "retrieved_at": "2026-11-22",
+      "sha256": "54b8fbe6c80fce0db6c7cc4f510a3e3547d0fe9a68f8cd41fba094f2e6973e73",
+      "role": "source-dump",
+      "cover_sha256": "17e7014c85bbec1baae83bf0f739bc2158735a7f7f20fb19e0ef75e1d84330ce"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=vA3ph2vPGyg",
+      "retrieved_at": "2026-11-22",
+      "role": "audio-optimization",
+      "preset": "source-copy",
+      "one_pass": false,
+      "source_dump_sha256": "54b8fbe6c80fce0db6c7cc4f510a3e3547d0fe9a68f8cd41fba094f2e6973e73",
+      "output_sha256": "000fc49e20f7d7ac09a901ede933060a24d5f191e149b5437759561bb8532736",
+      "before_bytes": 52317796,
+      "after_bytes": 142322014,
+      "script": "scripts/abs-audio-apply.py",
+      "script_sha256": "fc6097a57e170fe90d9dc53701d9fe5d4201042b99c5be39ef8e23e313374340",
+      "source_audio_sha256": "000fc49e20f7d7ac09a901ede933060a24d5f191e149b5437759561bb8532736"
+    }
+  ]
+}

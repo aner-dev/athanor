@@ -79,6 +79,18 @@ No entry is overturned by enthusiasm — only by its stated evidence.
   i.e. the R13 VPS with different storytelling, same negative ROI.
   Overturn: public inbound IP at home (then plain A records + direct LE),
   or a measured CF limit forcing exit (see R13 triggers).
+- **R15 — deSEC parked for the VPS scenario, not dropped: NO action today.**
+  Decided 2026-11-25. The writing stack (ddns-updater CronJob + ddns-gost +
+  contract payload) was retired in PR #976: the live zone is Cloudflare and
+  ingress is 100% tunnel, so the deSEC zone it updated was a shadow nobody
+  queries. The account + API token stay parked in OpenBao
+  (`k8s/ddns-updater/ddns-updater`, converge is additive-only so nothing
+  deletes it) at €0 carrying cost. deSEC's role revives ONLY if an
+  R13/R14 overturn trigger fires (VPS with public IP): then (1) move NS to
+  deSEC, (2) A records at the static VPS IP (no DDNS needed — static means
+  static), (3) enroll the VPS in the headscale tailnet + reverse-proxy to
+  the Gateway, (4) switch cert-manager DNS-01 off Cloudflare, (5) retire
+  the tunnel hostnames. Overturn: any R13/R14 trigger.
 
 ## Security history
 

@@ -57,6 +57,10 @@ reproduce after a rebuild, and settings that *look* reproduced because a documen
 - **Silent rotation.** Any script that regenerates a value it finds already present is a time bomb for
   every consumer that does not restart on its own.
 
+## Games launcher schema instance (T4)
+
+The PC-launch manifest is another instance of this pattern, not a separate registry. Its synthetic schema lives in `docs/guides/pc-launch-manifest.md`: `igdb_id`, `steam_appid`, launcher (`Steam`/`Heroic`/`umu`), executable path, `compatdata` prefix, an env allowlist (`PROTON_ENABLE_WAYLAND` opt-in, `SDL_GAMECONTROLLERCONFIG`) and a `save_profile` reference. The applier supports dry-run, `--check` drift detection and readback; values not measured on the host stay marked synthetic and never become a real title admission. PC builds do not use DAT identity.
+
 ## Verification commands (the mold)
 
 ```sh

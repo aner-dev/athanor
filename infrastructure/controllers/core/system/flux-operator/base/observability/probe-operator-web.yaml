@@ -11,6 +11,14 @@
 # There is no `flux-operator-web` Service in this cluster: the web UI is served
 # by the flux-operator Service itself (measured live 2026-10-23: flux-operator
 # and flux-system-flux-operator both carry app.kubernetes.io/name=flux-operator).
+#
+# T3 (odd/tasks/synthetic-probe-blindness.md): class d-partial first — the name
+# label alone selected BOTH Services, and the older `flux-operator` one has
+# had NO endpoints for 120d (orphan of the pre-rename Helm release). Then
+# T3b: static targets with honest expectations, measured from the blackbox
+# netns 2026-11-26. :9080 answers 200 on / (Gateway-workaround lane); :8080
+# answers 404 on / but 200 on /metrics. role:service cannot express the path,
+# so both are static on the live Service only.
 # ==============================================================================
 
 apiVersion: operator.victoriametrics.com/v1beta1
@@ -34,12 +42,9 @@ spec:
   scrapeTimeout: 5s
   honorTimestamps: true
   targets:
-    kubernetes:
-      # The only target in this probe, so the only keep rule in its job.
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "flux-system"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: flux-operator
+    staticConfig:
+      targets:
+        - "http://flux-system-flux-operator.flux-system.svc:9080/"
+        - "http://flux-system-flux-operator.flux-system.svc:8080/metrics"
+      labels:
+        service: "flux-system-flux-operator"

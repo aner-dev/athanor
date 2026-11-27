@@ -22,12 +22,14 @@
 #   2. flux note      printed only — this script never suspends Flux. A
 #                     suspended kustomization left behind after boot is a
 #                     bigger surprise than the reconcile it avoids.
-#   3. quiesce        cordon the node (stops new scheduling). On a multi-node
-#                     cluster --drain also evicts pods so volumes detach while
-#                     the API is up; on THIS single-node cluster eviction is
-#                     skipped (PDBs can never be satisfied) and the detach
-#                     wait is skipped too — volumes detach when step 4 stops
-#                     k3s and are verified post-boot, not before.
+#   3. quiesce        multi-node: cordon the node (stops new scheduling) and,
+#                     with --drain, evict pods so volumes detach while the API
+#                     is up. On THIS single-node cluster the cordon is skipped
+#                     too (--cordon forces it): there is nowhere to schedule
+#                     to, so it protects nothing, and unschedulable survives a
+#                     reboot. Eviction and the detach wait are skipped for the
+#                     same reason — volumes detach when step 4 stops k3s and
+#                     are verified post-boot, not before.
 #   4. stop k3s       `rc-service k3s stop` on OpenRC, `systemctl stop k3s` on
 #                     systemd (Arch), bounded by --timeout, then wait until the
 #                     k3s process is gone. No poweroff while k3s still runs.
@@ -41,9 +43,13 @@
 # SINGLE-NODE NOTE
 #   This cluster has one node, so drain has nowhere to migrate to: eviction and
 #   the pre-stop detach wait are SKIPPED (measured 2026-11-20: PDBs block for
-#   3m, attach wait burns 180s). Step 3 cordons; k3s stop at step 4 is what
-#   detaches the volumes, and that is verified post-boot. A cordon survives a
-#   reboot: the script prints the post-boot `kubectl uncordon` it owes you.
+#   3m, attach wait burns 180s). For the same reason the cordon in step 3 is
+#   skipped too: a cordon exists to stop new scheduling onto a node whose pods
+#   are evacuating elsewhere, and here there is no elsewhere. Its only durable
+#   effect is unschedulable=true on the node object, which survives a reboot —
+#   and a forgotten `kubectl uncordon` brings the cluster back with everything
+#   Pending (measured 2026-11-26). Pass --cordon for the old behaviour.
+#   k3s stop at step 4 is what detaches the volumes, verified post-boot.
 #   Without --drain, step 3 never attempted a detach wait anyway.
 #
 # USAGE
@@ -60,8 +66,12 @@
 #                           is mutated.
 #   --drain                 multi-node: evict pods before stopping k3s so
 #                           volumes detach while the API is still up.
-#                           single-node: cordon only; eviction and detach wait
-#                           are skipped (k3s stop performs the detach).
+#                           single-node: nothing to drain; the cordon is
+#                           skipped too (see SINGLE-NODE NOTE) and k3s stop
+#                           performs the detach.
+#   --cordon                force the cordon on a single node (the old default).
+#                           Its post-boot `kubectl uncordon` becomes yours to
+#                           remember.
 #   --no-cordon             skip the cordon in step 3
 #   --skip-etcd-snapshot    skip step 1 (also drops the k3s-binary requirement)
 #   --quiesce-only          run steps 0-3 and stop: snapshot, cordon, drain and
@@ -127,6 +137,7 @@ while [[ $# -gt 0 ]]; do
     --execute) EXECUTE=1 ;;
     --drain) DRAIN=1 ;;
     --no-cordon) CORDON=0 ;;
+    --cordon) CORDON=1; CORDON_EXPLICIT=1 ;;
     --skip-etcd-snapshot) SNAPSHOT=0 ;;
     --quiesce-only) QUIESCE_ONLY=1 ;;
     --force) FORCE=1 ;;
@@ -234,11 +245,12 @@ printf '  node: %s reachable via kubectl\n' "$NODE"
 
 NODE_COUNT="$(kubectl get nodes -o name 2>/dev/null | wc -l | tr -d ' ')" || NODE_COUNT=0
 if [[ "$NODE_COUNT" == "1" ]]; then
-  printf '  cluster: single node — eviction skipped (no node to migrate to); drain only cordons\n'
+  printf '  cluster: single node — eviction skipped (no node to migrate to) and the\n'
+  printf '  cordon is skipped too (it protects nothing here and outlives a reboot)\n'
 else
   printf '  cluster: %s nodes\n' "$NODE_COUNT"
 fi
-if [[ "$CORDON" -eq 1 && "$DRAIN" -eq 1 ]]; then
+if [[ "$CORDON" -eq 1 && "$DRAIN" -eq 1 && "${CORDON_EXPLICIT:-0}" -eq 0 && "$NODE_COUNT" != "1" ]]; then
   printf '  note: drain implies cordon (--no-cordon is ignored when --drain is set)\n'
 fi
 
@@ -272,7 +284,14 @@ printf '%s\n' \
 # -------------------------------------------------------------------- 3. quiesce
 step "3. quiesce workloads and detach Longhorn volumes"
 
-if [[ "$CORDON" -eq 1 ]]; then
+if [[ "$CORDON" -eq 1 && "${NODE_COUNT:-0}" -le 1 && "${CORDON_EXPLICIT:-0}" -eq 0 ]]; then
+  printf '  cordon skipped: single node.\n'
+  printf '  A cordon stops NEW scheduling onto a node whose pods are evacuating\n'
+  printf '  elsewhere; with one node there is nowhere to evacuate to, so it protects\n'
+  printf '  nothing. unschedulable=true lives on the node object and survives the\n'
+  printf '  reboot, so a forgotten uncordon brings the cluster back with everything\n'
+  printf '  Pending. Pass --cordon to keep the old behaviour.\n'
+elif [[ "$CORDON" -eq 1 ]]; then
   if ! act "kubectl cordon $NODE" kubectl cordon "$NODE"; then
     stop_fail "cordon failed; nothing was stopped and the host is still up"
   fi

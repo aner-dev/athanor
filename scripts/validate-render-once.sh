@@ -92,7 +92,8 @@ strip_sops() {
   '
 }
 
-BUNDLE="$(mktemp)"
+# kubeconform only validates positional files with a YAML/JSON suffix.
+BUNDLE="$(mktemp "${TMPDIR:-/tmp}/render-bundle.XXXXXX.yaml")"
 PAIRS="$(mktemp)"
 trap 'rm -f "$BUNDLE" "$PAIRS"' EXIT
 
@@ -230,7 +231,9 @@ echo "---"
 echo "Rendered ${#RENDERED[@]} overlays into one bundle."
 
 L3_RC=0
-if kubeconform "${KUBECONFORM_FLAGS[@]}" < "$BUNDLE"; then
+# kubeconform stdin streaming of this large multi-doc bundle is nondeterministic
+# in 0.8.0 (4/6 failures on an identical bundle that passed 6/6 by file path).
+if kubeconform "${KUBECONFORM_FLAGS[@]}" "$BUNDLE"; then
   echo "PASS: ${#RENDERED[@]} overlays | SKIP (build): $BUILD_FAILED | SKIP (empty): $EMPTY"
 else
   L3_RC=1

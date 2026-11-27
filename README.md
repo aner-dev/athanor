@@ -268,7 +268,7 @@ mise run k3d:validate
 mise run k3d:down
 ```
 
-What `up` does: creates a per-branch k3d cluster (`rancher/k3s:v1.34.5-k3s1`), installs Cilium, bootstraps Flux from the slice branch, validates CNPs (`cilium-dbg preflight validate-cnp`, `cilium connectivity test`) + SOPS decrypt. Full loop: `.agents/skills/k3d-local-dev/SKILL.md`.
+What `up` does: creates a per-branch k3d cluster (`rancher/k3s:v1.34.5-k3s1`), installs Cilium, and waits for Cilium plus `local-path-provisioner` readiness. `validate` keeps `cilium-dbg preflight validate-cnp` and SOPS decrypt as gates, and reports `cilium connectivity test` as INFORMATIONAL (rc + log/JUnit artifacts visible), per `.agents/skills/k3d-local-dev/SKILL.md`. The current loop does NOT run `flux bootstrap git`; stage 2 is explicitly skipped, so P7 (secrets projection) remains a SIGNAL, not a PASS.
 
 Pre-session socket recipe (rootful):
 
@@ -335,5 +335,7 @@ and the [4-bucket taxonomy](docs/conventions/) (`athanor-backups`, `athanor-vaul
 `athanor-media`, `athanor-public`).
 
 Pre-merge Kubernetes validation runs through the disposable `k3d-local-dev` loop
-(Flux bootstrap from a test branch → validate → destroy). The live cluster is
+(create branch-named cluster → validate CNPs/connectivity/SOPS → destroy). Flux
+bootstrap from a test branch is NOT performed by the current wrapper; P7 remains a
+SIGNAL because ESO is intentionally absent from this lane. The live cluster is
 post-merge, single-writer only.

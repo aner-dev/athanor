@@ -12,6 +12,22 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-27-arp-watchdog-boot-window.md
+- 2026-11-26-transport-per-job.md
+- 2026-11-26-slow-restart-loops-evade-15m-alerts.md
+- 2026-11-26-restarts-total-counts-boots-not-restarts.md
+- 2026-11-26-kubectl-hides-managedfields.md
+- 2026-11-26-eso-webhook-cert-lookahead-loop.md
+- 2026-11-26-dark-vip-needs-a-second-probe.md
+- 2026-11-26-kubeconform-stdin-bundle-is-flaky.md
+- 2026-11-26-cfs-quota-throttling-is-a-burst-artifact.md
+- 2026-11-26-cilium-egress-gateway-cannot-aim-at-a-pod.md
+- 2026-11-26-fluxinstance-owns-namespace-labels.md
+- 2026-11-26-log-pipeline-silent-empty.md
+- 2026-11-25-false-clean-search.md
+- 2026-11-23-longhorn-wffc-restore-drill.md
+- 2026-11-23-cilium-identity-allowlist.md
+- 2026-11-23-miniflux-oidc-proxy-and-cnp-dnat.md
 - 2026-11-20-longhorn-single-node-no-drain.md
 - 2026-11-20-crw-search-was-disabled.md
 - 2026-11-19-vmsingle-queue.md
@@ -185,3 +201,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-plan-output-that-mimics-side-effects.md
 - 2026-11-17-komga-double-volume-entry.md
 - 2026-11-19-hubble-forwarded-is-not-delivery.md
+- 2026-11-22-merged-fix-stale-reader-surface.md
+- 2026-11-24-tailscale-mobile-enroll-discriminators.md
+- 2026-11-23-forgejo-runner-pid1-zombie-git.md
+- 2026-11-27-runner-conmon-without-journald.md

@@ -27,6 +27,13 @@ writes generic documentation.
   its chain section; incident chains stay together in timeline order.
 - Every run ends with an Engram save (incident record, plus the reusable rule when
   one exists). No save, no close.
+- A postmortem must contain timeline, root causes, actions, an **observability
+  gap** and **declared unknowns**. Do not convert an unproven trigger into a root
+  cause, and do not mount source PVCs for comparison unless the operator grants
+  that exact scoped step.
+- When a chain of PRs closed the incident, write a separate fixes catalogue
+  (`docs/research/<date>-platform-and-gitops-fixes.md`) mapping issue → fix →
+  PR/merge commit → proof, plus protected objects and explicit non-changes.
 - Operator prose in Spanish; identifiers verbatim.
 
 ## Decision Gates
@@ -37,6 +44,7 @@ writes generic documentation.
 | Mechanism needing depth, precedents, or open threads | `docs/research/<slug>.md` + INDEX row + Engram topic note |
 | Outage/incident with hypotheses, timeline, and a verdict | `docs/research/postmortem-YYYY-MM-DD-<slug>.md` + INDEX row |
 | All three (incident taught a rule AND needed depth) | All of the above, each holding only its own layer |
+| Multi-PR incident closeout | Fixes catalogue in `docs/research/` with PR/evidence map and preserved-object list |
 | Nothing reusable (one-off, no lesson) | Engram incident note only, and say so |
 
 ## Execution Steps

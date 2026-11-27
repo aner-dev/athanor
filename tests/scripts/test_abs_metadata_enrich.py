@@ -51,6 +51,12 @@ def delete_path(document, dotted):
     del node[parts[-1]]
 
 
+def fake_cover_bytes(raw: bytes) -> bytes:
+    """Model ABS transcoding: keep source-specific bytes, serve a valid image."""
+    body = b"\xff\xd8\xff\xe0" + raw
+    return body + b"\x00" * max(0, 1024 - len(body)) + b"\xff\xd9"
+
+
 class FakeClient:
     """In-memory stand-in for the small client surface the applier uses."""
 
@@ -77,6 +83,8 @@ class FakeClient:
             return {"items": self.items}
         if path == "/api/collections":
             return {"collections": self.collections}
+        if path.startswith("/api/items/"):
+            return self.items[0]
         raise AssertionError(f"unexpected GET {path}")
 
     def patch_json(self, path, payload):
@@ -85,27 +93,33 @@ class FakeClient:
             self.items[0]["media"]["metadata"].update(copy.deepcopy(payload["metadata"]))
         elif path.endswith("/cover"):
             self.items[0]["media"]["coverPath"] = "/metadata/items/itm1/cover.jpg"
-            self.cover_bytes[path.split("/")[3]] = Path(payload["cover"]).read_bytes()
+            self.cover_bytes[path.split("/")[3]] = fake_cover_bytes(
+                Path(payload["cover"]).read_bytes())
         else:
             raise AssertionError(f"unexpected PATCH {path}")
 
     def post_json(self, path, payload):
         self.calls.append(("POST", path, copy.deepcopy(payload)))
         if path == "/api/collections":
+            assert "libraryId" in payload
+            assert payload.get("books")
             new_id = f"col{len(self.collections) + 1}"
-            self.collections.append({"id": new_id, "name": payload["name"], "books": []})
-        elif path.endswith("/books"):
+            self.collections.append({"id": new_id, "name": payload["name"],
+                                     "libraryId": payload["libraryId"],
+                                     "books": [{"id": b} for b in payload["books"]]})
+        elif path.endswith("/book"):
             collection_id = path.split("/")[3]
             for collection in self.collections:
                 if collection["id"] == collection_id:
-                    collection["books"].append({"id": payload["bookId"]})
+                    collection["books"].append({"id": payload["id"]})
         else:
             raise AssertionError(f"unexpected POST {path}")
 
     def post_cover_file(self, path, file_path):
         self.calls.append(("POST_COVER", path, str(file_path)))
         self.items[0]["media"]["coverPath"] = "/metadata/items/itm1/cover.jpg"
-        self.cover_bytes[path.split("/")[3]] = Path(file_path).read_bytes()
+        self.cover_bytes[path.split("/")[3]] = fake_cover_bytes(
+            Path(file_path).read_bytes())
 
     def get_cover_bytes(self, path):
         self.calls.append(("GET", path, None))
@@ -130,6 +144,8 @@ class ApplierTests(unittest.TestCase):
         self.applier = load_applier()
         self.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
         self.fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        ENV["ABS_ENRICH_STATE"] = str(
+            Path(tempfile.mkdtemp()) / "cover-applied.json")
 
     def spec(self, directory, *, metadata=None, cover=None, collections=None):
         """Write a derived spec into a tempdir; absent overrides use the fixture."""
@@ -161,7 +177,7 @@ class ApplierTests(unittest.TestCase):
         self.assertEqual(self.fixture["identity"]["p0"], "AMA Audiolibros:uJEYcCgZ7mI")
         self.assertEqual(self.fixture["library"], "audiobooks")
         self.assertEqual(self.fixture["paths"], ["/audiobooks/tao-te-king-library.mp3"])
-        self.assertEqual(self.fixture["cover"]["mode"], "local_path")
+        self.assertEqual(self.fixture["cover"]["mode"], "repo_file")
 
     def test_schema_rejects_missing_required_fields_and_wrong_version(self):
         for dotted in ("identity.p0", "identity.isbn", "metadata.narrators",
@@ -177,11 +193,13 @@ class ApplierTests(unittest.TestCase):
         with self.assertRaises(self.applier.SpecError):
             self.applier.validate_document(document, self.schema)
 
-    def test_fixture_marks_unknown_human_owned_fields_for_review(self):
+    def test_fixture_keeps_only_undiscovered_fields_for_review(self):
         review = self.fixture["metadata"]["_review_required"]
-        for field in ("authors", "narrators", "series", "genres", "description", "isbn"):
+        for field in ("series", "isbn"):
             self.assertTrue(review[field], field)
-        self.assertTrue(self.fixture["cover"]["_review_required"])
+        for field in ("authors", "narrators", "genres", "description", "language"):
+            self.assertNotIn(field, review, field)
+        self.assertNotIn("_review_required", self.fixture["cover"])
         self.assertIn("_why_json", self.fixture)
 
     # -- zero-socket preview modes -----------------------------------------
@@ -317,22 +335,31 @@ class ApplierTests(unittest.TestCase):
         with mock.patch.object(url_request, "urlopen", not_found):
             self.assertIsNone(real_client.get_cover_bytes(path))
 
-    def test_cover_readback_mismatch_fails_closed_without_other_deletes(self):
+    def test_cover_readback_accepts_abs_reencoded_image(self):
+        # ABS transcodes uploaded covers (measured: 256 KiB JPEG -> 16 KiB JPEG),
+        # so byte equality is not a valid post-write assertion. A served image is.
+        reencoded = b"\xff\xd8\xff\xe0" + b"\x00" * 2048 + b"\xff\xd9"
         with tempfile.TemporaryDirectory() as tmp:
             cover = Path(tmp) / "cover.jpg"
-            cover.write_bytes(b"fake jpeg bytes")
+            cover.write_bytes(b"\xff\xd8\xff\xe0" + b"\x11" * 4096 + b"\xff\xd9")
+            spec_path = self.spec(tmp, metadata={"_review_required": True},
+                                  cover={"mode": "local_path", "value": str(cover),
+                                         "_review_required": False})
+            client = FakeClient()
+            client.get_cover_bytes = lambda path: reencoded
+            code, _, err = self.run_cli(["--apply", "--title", str(spec_path)], client=client)
+        self.assertEqual(code, 0, err)
+
+    def test_cover_readback_empty_fails_closed_without_other_deletes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cover = Path(tmp) / "cover.jpg"
+            cover.write_bytes(b"\xff\xd8\xff\xe0" + b"\x11" * 4096 + b"\xff\xd9")
             spec_path = self.spec(tmp, metadata={"_review_required": True},
                                   cover={"mode": "local_path", "value": str(cover),
                                          "_review_required": False},
                                   collections=["Philosophy"])
             client = FakeClient()
-            original_get = client.get_cover_bytes
-
-            def corrupt_readback(path):
-                current = original_get(path)
-                return current + b"-corrupt" if current is not None else None
-
-            client.get_cover_bytes = corrupt_readback
+            client.get_cover_bytes = lambda path: None
             code, _, err = self.run_cli(["--apply", "--title", str(spec_path)], client=client)
         self.assertNotEqual(code, 0)
         self.assertIn("readback", err.lower())
@@ -405,9 +432,8 @@ class ApplierTests(unittest.TestCase):
                 ["--apply", "--title", str(spec_path)], client=client)
         self.assertEqual(first_code, 0, first_err)
         self.assertEqual(second_code, 0, second_err)
-        self.assertIn("updated", first_out)
-        self.assertNotIn("0 updated", first_out)
-        self.assertIn("0 updated", second_out)
+        self.assertIn("apply: 10 updated", first_out)
+        self.assertIn("apply: 0 updated", second_out)
         self.assertEqual(len(client.writes()), writes_after_first)
 
     def test_collections_added_only_when_declared_and_removal_is_explicit(self):
@@ -426,7 +452,7 @@ class ApplierTests(unittest.TestCase):
                 ["--apply", "--remove-collections", "--title", str(spec_path)],
                 client=client)
             self.assertEqual(code, 0, err)
-            self.assertIn(("DELETE", "/api/collections/col0/books/itm1", None), client.writes())
+            self.assertIn(("DELETE", "/api/collections/col0/book/itm1", None), client.writes())
 
     def test_readback_is_a_get_after_all_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -438,7 +464,7 @@ class ApplierTests(unittest.TestCase):
         self.assertIn("readback", out)
         self.assertTrue(client.calls)
         self.assertEqual(client.calls[-1][0], "GET")
-        self.assertEqual(client.calls[-1][1], "/api/libraries/lib1/items")
+        self.assertEqual(client.calls[-1][1], "/api/items/itm1")
         last_write = max(index for index, call in enumerate(client.calls)
                          if call[0] != "GET")
         self.assertGreater(len(client.calls) - 1, last_write)
@@ -545,14 +571,12 @@ class ApplierTests(unittest.TestCase):
         client = FakeClient()
         code, _, err = self.run_cli(["--apply"], client=client)
         self.assertEqual(code, 0, err)
-        # Only the known title may be compared; no empty author/narrator arrays
-        # or placeholder cover are pushed into the live item.
+        # Source-derived P1 is writable; only fields with no source evidence
+        # stay suppressed. Cover bytes now come from the repo, not a placeholder.
         for call in client.writes():
-            self.assertNotEqual(call[1], "/api/items/itm1/cover")
             if call[1].endswith("/media"):
-                self.assertNotIn("authors", call[2]["metadata"])
-                self.assertNotIn("narrators", call[2]["metadata"])
-                self.assertNotIn("description", call[2]["metadata"])
+                self.assertNotIn("series", call[2]["metadata"])
+                self.assertNotIn("isbn", call[2]["metadata"])
 
     # -- mise task regression ----------------------------------------------
 

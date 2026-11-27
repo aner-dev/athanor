@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+#MISE description="Seed host CBZ files into the RWO media claim for RO readers"
+#MISE alias="media:seed"
+#USAGE arg "<source>" help="Host directory with .cbz/.cbr/.cb7/.pdf files"
+#USAGE flag "--kind <comics|manga>" help="Target subtree under media/ (default comics)"
+#USAGE flag "--dry-run" help="List candidates and exit without touching the cluster"
+#USAGE flag "--yes" help="Confirmed: write into the shared claim"
+#
+# Why this exists: qbittorrent-data is a ReadWriteOnce Longhorn claim on
+# athanor-node-01. The host cannot mount it, so bytes must cross through a
+# throwaway pod. ADR-114 requires ONE shared filesystem for hardlinks; this
+# task copies into the producer-owned claim, never into a second volume.
+#
+# Safety: fail-closed. Without --yes nothing is written. Dry-run is the default
+# diagnostic. The pod uses one volume entry with one subPath mount (the
+# 2026-11-17 kubelet hang had two entries for the same PVC) and the PSS-restricted
+# context proven by the original seeder throwaway (uid/gid 568, fsGroup 568).
+#
+# Normative source: ADR-114, ADR-133, docs/til/2026-11-17-komga-double-volume-entry.md,
+# apps/media/komga/base/helm-release.yaml (mount contract).
+
+set -euo pipefail
+
+source_dir=""
+kind="comics"
+dry_run=0
+confirmed=0
+
+usage() {
+  echo "Usage: mise run media:seed <source> [--kind comics|manga] [--dry-run] [--yes]" >&2
+  echo "  Writes flat files into qbittorrent-data:/media/<kind> as 568:568." >&2
+  echo "  Dry-run is the diagnostic default; --yes is required for a write." >&2
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --kind)
+      [ $# -ge 2 ] || { echo "media:seed: --kind needs comics or manga" >&2; exit 2; }
+      kind="$2"; shift 2 ;;
+    --dry-run) dry_run=1; shift ;;
+    --yes) confirmed=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    -* ) echo "media:seed: unknown flag $1" >&2; usage; exit 2 ;;
+    * )
+      [ -z "$source_dir" ] || { echo "media:seed: only one source directory" >&2; exit 2; }
+      source_dir="$1"; shift ;;
+  esac
+done
+
+[ -n "$source_dir" ] || { usage; exit 2; }
+case "$kind" in comics|manga) ;; *) echo "media:seed: --kind must be comics or manga" >&2; exit 2 ;; esac
+[ -d "$source_dir" ] || { echo "media:seed: not a directory: $source_dir" >&2; exit 1; }
+
+src="$(cd "$source_dir" && pwd -P)"
+mapfile -t files < <(find "$src" -maxdepth 1 -type f \
+  \( -iname '*.cbz' -o -iname '*.cbr' -o -iname '*.cb7' -o -iname '*.pdf' \) -print | sort)
+
+if [ ${#files[@]} -eq 0 ]; then
+  echo "media:seed: no CBZ/CBR/CB7/PDF files at the top level of $src" >&2
+  exit 1
+fi
+
+echo "media:seed: ${#files[@]} file(s) -> qbittorrent-data:/media/$kind"
+printf '  %s\n' "${files[@]##*/}"
+
+if [ "$dry_run" -eq 1 ]; then
+  echo "media:seed: dry-run, nothing written"
+  exit 0
+fi
+if [ "$confirmed" -ne 1 ]; then
+  echo "media:seed: write refused; pass --yes after reviewing the list" >&2
+  exit 2
+fi
+
+command -v kubectl >/dev/null 2>&1 || { echo "media:seed: kubectl not in PATH (use mise)" >&2; exit 1; }
+
+namespace="media"
+claim="qbittorrent-data"
+pod="media-seed-$$"
+target="/media/$kind"
+subpath="media/$kind"
+
+cleanup() {
+  kubectl -n "$namespace" delete pod "$pod" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+printf '%s\n' \
+  'apiVersion: v1' \
+  'kind: Pod' \
+  'metadata:' \
+  "  name: $pod" \
+  "  namespace: $namespace" \
+  'spec:' \
+  '  restartPolicy: Never' \
+  '  containers:' \
+  '    - name: seed' \
+  '      image: busybox:1.36' \
+  '      command: ["sh", "-c", "sleep 3600"]' \
+  '      securityContext:' \
+  '        runAsNonRoot: true' \
+  '        runAsUser: 568' \
+  '        runAsGroup: 568' \
+  '        allowPrivilegeEscalation: false' \
+  '        capabilities:' \
+  '          drop: ["ALL"]' \
+  '        seccompProfile:' \
+  '          type: RuntimeDefault' \
+  '      volumeMounts:' \
+  '        - name: media-library' \
+  '          mountPath: /seed' \
+  "          subPath: $subpath" \
+  '  securityContext:' \
+  '    fsGroup: 568' \
+  '  volumes:' \
+  '    - name: media-library' \
+  '      persistentVolumeClaim:' \
+  "        claimName: $claim" \
+  | kubectl apply -f - >/dev/null
+
+kubectl -n "$namespace" wait --for=condition=Ready "pod/$pod" --timeout=120s >/dev/null
+
+for f in "${files[@]}"; do
+  kubectl -n "$namespace" cp "$f" "$pod:/seed/${f##*/}"
+  echo "media:seed: copied ${f##*/}"
+done
+
+echo "media:seed: verifying through the pod interface"
+kubectl -n "$namespace" exec "$pod" -- sh -c "ls -1 /seed" | sort
+
+echo "media:seed: done; ask Komga to rescan its $kind library"

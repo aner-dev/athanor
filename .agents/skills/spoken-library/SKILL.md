@@ -41,11 +41,24 @@ host-plane, nunca en el repo ni en el chat). Sin UI salvo el setup inicial.
    ```
    (`provider` es solo matcher de metadata; con NFO locales es inerte.
    ID de biblioteca devuelto → guardar en la nota de la obra.)
-5. **Scan** vía API tras cada vendoreo batch (`POST /api/libraries/<id>/scan`).
-6. **Nota PKM**: frontmatter (`origen`, `identidad`, `dedup`,
+5. **Verificar el archivo bajado** con `ffprobe` (duración, tamaño, canales);
+   sin escribir nada. Un archivo truncado se reporta y se detiene antes del
+   gate de optimización.
+6. **Optimización de audio — OBLIGATORIA para TODO audiolibro**: antes de crear
+   el ítem ABS ni disparar el scan (paso 7), invocar la skill `audio-optimization`
+   (`.agents/skills/audio-optimization/SKILL.md`). Aplica el preset default
+   `opus40` a todo audiolibro descargado para ABS; ningún re-encodeo por criterio
+   propio. Presets, regla de one-pass, tolerancias y prohibición de UI viven en
+   `docs/conventions/audio-optimization.md` (SSOT); el harness de conversión es
+   `scripts/abs-audio-optimize.py` y la guía operativa es
+   `docs/guides/spoken-library-audio-optimization.md`. El reemplazo en vivo
+   exige backup verificado y autorización explícita; sin eso, STOP.
+7. **Scan** vía API tras cada vendoreo batch (`POST /api/libraries/<id>/scan`),
+   ya con el audio optimizado.
+8. **Nota PKM**: frontmatter (`origen`, `identidad`, `dedup`,
    `watch_status`) + compuerta a-d escrita. Sin nota que la cite, la obra
    no tiene asiento (puente PANSOFÍA).
-7. **Progreso**: el poller (`scripts/sync-listening-log.sh` en cron)
+9. **Progreso**: el poller (`scripts/sync-listening-log.sh` en cron)
    apenda hechos; el agente enriquece a demanda. Nunca interrogar en
    origen mobile: raw entra, en PC se refina.
 
@@ -68,10 +81,25 @@ Invariantes API (no negociables):
 - `match` es explícito (`overrideCover`/`overrideDetails`) y requiere allowlist del operador: el scan
   local no busca providers. El orden default de `metadataPrecedence` NO está verificado: no depender de él.
 
+## Metadata Enrichment Discovery (pre/post-vendoreo)
+
+Cuando la metadata P1 todavía no está declarada, se deriva de la fuente de vendoreo, no de la memoria
+del operador. Norma completa:
+[`.agents/skills/spoken-library/references/metadata-enrichment-discovery.md`](references/metadata-enrichment-discovery.md).
+
+La captura se hace con `yt-dlp --dump-single-json --skip-download --no-playlist` sobre la URL pública
+del video; el dump es caché efímera fuera del repo y se identifica por sha256 en `provenance[]`. La CLI
+de discovery es `python3 scripts/abs-metadata-discover.py --check --info <dump> --title <title.json>
+--cover <thumbnail>`: `--check` imprime el candidato sin escribir; la corrida sin `--check` actualiza
+el spec y la portada local. El candidato trae marcadores de confianza; las celdas no deterministas pasan
+por revisión antes de entrar en `title.json`. Después se usan los comandos ya documentados
+(`--check` → `--dry-run` → `--apply` → readback). Sin UI clicks, sin providers nuevos y sin inventar
+un nombre humano: esta sección no relaja ninguna de las prohibiciones de abajo.
+
 ## Prohibiciones
 
 - Cero UI clicks fuera del setup inicial (`Admin` + garbage KeePassXC).
-- Cero Goodreads/Amazon/Z-Library/Anna's Archive como fuentes (DENY del vault).
+- Cero Goodreads/Amazon ni las fuentes denegadas del vault como fuentes: See XREF-009 in docs/research/external-research-index.md (DENY del vault).
 - Cero Google Books como fuente (prohibido por `docs/research/spoken-library-topology.md:22-23`).
 - Cero proveedores por defecto: sólo `match` explícito con allowlist del operador.
 - Cero portadas fetched por URL desde el applier (sería egress + cambio de CNP; otro slice).

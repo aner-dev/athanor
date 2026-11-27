@@ -231,8 +231,12 @@ spec:
               # an OOMKilled pod — masking the bug this pilot exists to find.
               # The 1024Mi limit IS the cap; verify after 48h of real load
               # before moving a single number.
+              # CPU request re-sized 500m -> 100m from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md): the 500m "Mediano" number
+              # was a tier guess, not a measurement. Memory and both limits keep
+              # the Mediano values above; this edit moves neither.
               requests:
-                cpu: 500m # Ver docs/conventions/hardware-limits.md: Mediano, 6.25% de 8000m disponible
+                cpu: 100m # p95 20.0m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
                 memory: 512Mi # Ver docs/conventions/hardware-limits.md: <2% de 28GB disponible
               limits:
                 cpu: 1000m # Ver docs/conventions/hardware-limits.md: 12.5% de 8000m disponible

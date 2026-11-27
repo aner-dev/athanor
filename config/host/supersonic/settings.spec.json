@@ -1,0 +1,40 @@
+{
+  "_why_json": "DATA applied by `mise run supersonic:config`, not a Flux manifest and not prose. JSON keeps the declared values reviewable as a diff; the upstream TOML schema is vendored byte-identical in vendor/config.go with vendor/PROVENANCE.md. There are no credentials here: Supersonic has no password field in config.toml (v0.22.1), first-run credentials are entered in the app UI and held by the OS keyring. Undeclared keys are never deleted by the applier.",
+  "schema_version": 1,
+  "upstream_tag": "v0.22.1",
+  "active_profile": "lan-http",
+  "profiles": {
+    "lan-http": {
+      "_why": "Temporary LAN endpoint: Navidrome is served over plain HTTP on port 80 while the tailnet name is not yet in service. The HTTPS hostname is kept as AltHostname (a fallback name on the SAME server entry), not as a second active server. Switch the named profile deliberately when the tailnet phase is live; never declare both endpoints as active servers.",
+      "_not_declared": [
+        "ReplayGain.Mode: vendor/config.go types it as a plain string and uses ReplayGainNone, but the permitted enum is not proven in that file; leave the upstream default untouched.",
+        "Servers[].Password: no password field exists in v0.22.1; the agent-generated password lives in the KeePassXC machine DB entry `navidrome-supersonic` and is entered by the human at first Navidrome login.",
+        "Codec / MaxBitRateKBPS / Scrobbling / Theme: upstream defaults are left alone; see vendor/PROVENANCE.md."
+      ],
+      "settings": {
+        "Application": {
+          "SavePlayQueue": true,
+          "SaveQueueToServer": true,
+          "EnablePasswordStorage": true
+        },
+        "Servers": [
+          {
+            "ServerType": "Subsonic",
+            "Username": "nd-ae8reqj1lm",
+            "Hostname": "http://navidrome.athanor.local",
+            "AltHostname": "https://navidrome.athanor.local",
+            "LegacyAuth": false,
+            "SkipSSLVerify": false,
+            "ID": "af19adaf-516e-4706-ab38-0ba79a3638fb",
+            "Nickname": "navidrome",
+            "Default": true
+          }
+        ],
+        "Transcoding": {
+          "ForceRawFile": true,
+          "RequestTranscode": false
+        }
+      }
+    }
+  }
+}

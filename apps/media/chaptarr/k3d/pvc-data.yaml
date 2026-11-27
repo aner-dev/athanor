@@ -1,0 +1,15 @@
+# K3D-ONLY fixture. Stand-in for apps/media/qbittorrent/base/storage/pvc-data.yaml
+# (live: Longhorn, 60Gi) so Chaptarr's `existingClaim: qbittorrent-data` binds on
+# k3d's local-path provisioner (rancher.io/local-path). Never referenced by live
+# topology; the namespace is pinned by this overlay's kustomization.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qbittorrent-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

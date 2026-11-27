@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:cU8RBNHpp3I",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": [
+    "/audiobooks/AMA Audiolibros/cU8RBNHpp3I.webm"
+  ],
+  "abs_item_id": "c4710527-5395-4908-8eb7-bdc3bf6d0080",
+  "metadata": {
+    "title": "Critias o de la Atlántida",
+    "authors": [
+      "Platón"
+    ],
+    "narrators": [
+      "AMA Audiolibros"
+    ],
+    "series": [],
+    "genres": [
+      "critias",
+      "atlantida",
+      "platón",
+      "diálogos",
+      "plato",
+      "la republica",
+      "timeo",
+      "atenas",
+      "guerra",
+      "imperio",
+      "isla",
+      "misterio",
+      "hercules",
+      "columnas",
+      "mitología",
+      "hermetismo",
+      "ubicación",
+      "solón",
+      "simoblismo",
+      "mito",
+      "historia",
+      "filosofo",
+      "grecia",
+      "sócrates",
+      "aristóteles",
+      "academia",
+      "enseñanza",
+      "maestro",
+      "filosofía política",
+      "ética",
+      "psicología",
+      "antropología filosófica",
+      "epistemología",
+      "gnoseología",
+      "metafísica",
+      "cosmogonía",
+      "cosmología",
+      "artur mas",
+      "ama audiolibros",
+      "narración",
+      "español",
+      "castellano",
+      "españa",
+      "libro",
+      "narrado",
+      "voz humana",
+      "voz real",
+      "atlantis",
+      "atlantes",
+      "misterios"
+    ],
+    "description": "Al ser miembro INICIADO también conseguirás la insignia del OJO DE HORUS que aparecerá junto a tu nombre en los comentarios y chats. Critias o De La Atlántida es uno de los últimos diálogos de Platón. Parece ser una continuación de La República y el Timeo, es de carácter inconcluso y su contenido describe la guerra entre la Atenas prehelénica y la Atlántida, hipotético imperio occidental e isla misteriosa descrita por el sofista Critias. Éste sostiene que la Atlántida existió en una época muy remota, y la sitúa «más allá de las columnas de Heracles». Dicha isla mitológica fue tragada por el mar y se perdió para siempre. El contenido del diálogo inconcluso remite a la geografía y organización política de las fuerzas enfrentadas, siendo evidente en el caso de Atenas, no así la Atlántida, objeto de múltiples hipótesis a lo largo de la historia. En un intento de aprender su oculta verificabilidad y eterno hermetismo se han dilucidado planteamientos que van desde la consideración aproximada a la literalidad de Platón hasta la ubicación más variada, llegándose inclusive a considerar la existencia de múltiples Atlántidas. Sin excluir por ello la crítica fundamentada en juzgar la obra recopilada por Solón un producto del simbolismo, la mitología, o la proyección histórica del mundo de las ideas de su autor.",
+    "isbn": null,
+    "language": "es",
+    "_review_required": {
+      "series": true,
+      "isbn": true
+    }
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/critias-o-de-la-atl-ntida-cu8rbnhpp3i/cover.jpg",
+    "provenance": "yt-dlp source thumbnail from https://www.youtube.com/watch?v=cU8RBNHpp3I"
+  },
+  "collections": [
+    "AMA Audiolibros"
+  ],
+  "pkm": {
+    "note": "critias-o-de-la-atl-ntida-cu8rbnhpp3i.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "https://www.youtube.com/watch?v=cU8RBNHpp3I",
+      "retrieved_at": "2026-11-22",
+      "sha256": "b2c11b773e899e0bc6f85f916341e65b9b0ff22e3d28b995052e33da6a77ff2a",
+      "role": "source-dump",
+      "cover_sha256": "8fe76ba9036879b62ba43897f2aa712fce5f2e00577df6cd90f1dc0fe8a02cd7"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=cU8RBNHpp3I",
+      "retrieved_at": "2026-11-22",
+      "role": "audio-optimization",
+      "preset": "source-copy",
+      "one_pass": false,
+      "source_dump_sha256": "b2c11b773e899e0bc6f85f916341e65b9b0ff22e3d28b995052e33da6a77ff2a",
+      "output_sha256": "f69b80cc7cd1be597919dd5c370fc60f51843a7b91f318451d078eaeed4d9fef",
+      "before_bytes": 21621090,
+      "after_bytes": 73430487,
+      "script": "scripts/abs-audio-apply.py",
+      "script_sha256": "fc6097a57e170fe90d9dc53701d9fe5d4201042b99c5be39ef8e23e313374340",
+      "source_audio_sha256": "f69b80cc7cd1be597919dd5c370fc60f51843a7b91f318451d078eaeed4d9fef"
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+# Miniflux feed registry — configuration as code (ODD A, S5-S7).
+# This file is the SSOT; the Miniflux UI is a reader, not an authority.
+# ADR-141: domain profiles are category navigation, not identity switching.
+# There is one Miniflux user and one instance; ADR-141 forbids extra users or instances
+# for reading domains. hide_globally hides deliberate domains such as anime_manga;
+# politics/macro stay visible in the default unread view.
+# source_class is our audit metadata (primary evidence vs commentary), not a
+# Miniflux field. Feeds are keyed by URL so renames and moves are updates.
+version: 1
+base_url: https://miniflux.athanor.local
+
+categories:
+  - id: breaking_events
+    title: Breaking Events
+    hide_globally: false
+  - id: politics_diplomacy
+    title: Politics / Diplomacy
+    hide_globally: false
+  - id: macro_data_cb
+    title: Macro & Central Banks
+    hide_globally: false
+  - id: markets_fin_stability
+    title: Markets / Financial Stability
+    hide_globally: false
+  - id: policy_regulation_law
+    title: Policy / Regulation / Law
+    hide_globally: false
+  - id: crypto_digital_assets
+    title: Crypto / Digital Assets
+    hide_globally: false
+  - id: tech_ai_cyber
+    title: Tech / AI / Cyber
+    hide_globally: false
+  - id: energy_climate_commodities
+    title: Energy / Climate / Commodities
+    hide_globally: false
+  - id: society_demographics_health
+    title: Society / Demographics / Health
+    hide_globally: false
+  - id: security_advisories
+    title: Security Advisories
+    hide_globally: false
+  - id: anime_manga
+    title: Anime / Manga
+    hide_globally: true
+
+feeds:
+  # Breaking events: official readouts first.
+  - url: http://en.kremlin.ru/events/all/feed
+    title: Kremlin — Events (EN)
+    category: breaking_events
+    source_class: primary
+    enabled: true
+    crawler: false
+
+  # Politics / diplomacy and named interpretation.
+  - url: https://www.cfr.org/feed
+    title: Council on Foreign Relations
+    category: politics_diplomacy
+    source_class: commentary
+    enabled: true
+    crawler: false
+  - url: https://www.piie.com/rss/update.xml
+    title: Peterson Institute (PIIE)
+    category: politics_diplomacy
+    source_class: commentary
+    enabled: true
+    crawler: false
+  - url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCmHv37aBniCJK0ihYmHDqAg'
+    title: TOP DE IMPACTO
+    category: politics_diplomacy
+    source_class: commentary
+    enabled: true
+    crawler: false
+  - url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC7ah60G8vVmj4S1bF3D5JlA'
+    title: Café Kyoto
+    category: politics_diplomacy
+    source_class: commentary
+    enabled: true
+    crawler: false
+
+  # Macro data, central banks and statistical releases.
+  - url: https://www.federalreserve.gov/feeds/press_monetary.xml
+    title: Federal Reserve — Monetary Press
+    category: macro_data_cb
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://www.federalreserve.gov/feeds/speeches.xml
+    title: Federal Reserve — Speeches
+    category: macro_data_cb
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://www.federalreserve.gov/feeds/sloos.xml
+    title: Federal Reserve — SLOOS
+    category: macro_data_cb
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://apps.bea.gov/rss/rss.xml
+    title: Bureau of Economic Analysis
+    category: macro_data_cb
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://www.bis.org/doclist/all_pressrels.rss
+    title: Bank for International Settlements — Press
+    category: macro_data_cb
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://www.ecb.europa.eu/rss/press.html
+    title: ECB — Press Releases
+    category: macro_data_cb
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://ec.europa.eu/eurostat/api/dissemination/catalogue/rss/en/statistics-update.rss
+    title: Eurostat — Statistics Updates
+    category: macro_data_cb
+    source_class: primary
+    enabled: true
+    crawler: false
+
+  # Rules, enforcement and docketed regulators.
+  - url: https://www.sec.gov/news/pressreleases.rss
+    title: SEC — Press Releases
+    category: policy_regulation_law
+    source_class: primary
+    enabled: true
+    crawler: false
+
+  # Protocol and regulator sources first, named commentary separately.
+  - url: https://bitcoincore.org/en/rss.xml
+    title: Bitcoin Core
+    category: crypto_digital_assets
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://blog.ethereum.org/feed.xml
+    title: Ethereum Foundation Blog
+    category: crypto_digital_assets
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCkHR9m-tscD3ojD7_viIfTA'
+    title: Rubén Gisbert
+    category: crypto_digital_assets
+    source_class: commentary
+    enabled: true
+    crawler: false
+
+  # Deliberate-visit cultural mode; this category is hidden globally.
+  - url: https://www.animenewsnetwork.com/news/rss.xml
+    title: Anime News Network
+    category: anime_manga
+    source_class: primary
+    enabled: true
+    crawler: false
+  - url: https://myanimelist.net/rss/news.xml
+    title: MyAnimeList — News
+    category: anime_manga
+    source_class: primary
+    enabled: true
+    crawler: false
+
+  # Manga coverage: outlet feed plus explicitly labelled community release feeds.
+  # Dark Horse and Hakusensha XML parse directly but Miniflux's gost fetcher
+  # receives 503 for both, so they are research gaps, not active feeds.
+  - url: https://api.mangaupdates.com/v1/series/55099564912/rss
+    title: MangaUpdates — One Piece Releases
+    category: anime_manga
+    source_class: commentary
+    enabled: true
+    crawler: false
+  - url: https://api.mangaupdates.com/v1/series/51239621230/rss
+    title: MangaUpdates — Berserk Releases
+    category: anime_manga
+    source_class: commentary
+    enabled: true
+    crawler: false
+  - url: https://cr-news-api-service.prd.crunchyrollsvc.com/v1/en-US/rss
+    title: Crunchyroll News
+    category: anime_manga
+    source_class: primary
+    enabled: true
+    crawler: false
+
+  # Host advisories consumed by ODD B.
+  - url: https://security.archlinux.org/advisory/feed.atom
+    title: Arch Linux Security Advisories
+    category: security_advisories
+    source_class: primary
+    enabled: true
+    crawler: false

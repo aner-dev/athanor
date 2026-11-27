@@ -45,6 +45,7 @@ spec:
       serviceMonitor:
         enabled: false
     # -- Cilium Agent Resource Management --
+    # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
     resources:
       limits:
         cpu: 4000m
@@ -148,6 +149,12 @@ spec:
       podLabels:
         app.kubernetes.io/component: "operator"
         athanor.io/role: "cni-operator"
+        # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+        # reaches pods carrying athanor.io/scrape-target. NOTE (measured
+        # 2026-11-26): the operator runs hostNetwork and has no CiliumEndpoint,
+        # so the :9963 series stays 0 (132 us local reject, i.e. host entity)
+        # even with this label — that lane needs `toEntities: host` in a CNP.
+        athanor.io/scrape-target: "pod"
       # -- Cilium Operator Priority Class --
       priorityClassName: "infra-foundation"
       # -- Cilium Operator Dns Policy --
@@ -271,6 +278,7 @@ spec:
           port: 9901
 
       # Resource constraints suited for a single-node homelab setup
+      # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
       resources:
         requests:
           cpu: 100m
@@ -379,6 +387,7 @@ spec:
           server:
             enabled: false # Kept false for internal-only relay gRPC access
 
+        # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
         resources:
           limits:
             cpu: 200m
@@ -390,6 +399,11 @@ spec:
         podLabels:
           app.kubernetes.io/component: "relay-server"
           athanor.io/role: "operator"
+          # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+          # reaches pods carrying athanor.io/scrape-target; without it both
+          # relay probes (:80 and the -metrics :9966 twin) read 0 against a
+          # healthy pod.
+          athanor.io/scrape-target: "pod"
 
         podDisruptionBudget:
           enabled: true
@@ -450,6 +464,10 @@ spec:
         podLabels: # labels in the `spec.template.spec.labels` pod template key.
           app.kubernetes.io/component: "ui"
           athanor.io/gateway: "internal"
+          # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+          # reaches pods carrying athanor.io/scrape-target; without it the probe
+          # is 0 in 5 s (policy drop) against a healthy target.
+          athanor.io/scrape-target: "pod"
 
         podDisruptionBudget:
           enabled: false
@@ -478,6 +496,7 @@ spec:
           readinessProbe:
             enabled: false
 
+          # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
           resources:
             requests:
               cpu: 50m

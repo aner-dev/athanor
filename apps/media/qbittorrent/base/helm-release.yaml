@@ -37,7 +37,9 @@ spec:
         # and restarts forever. The kill-switch is the point of this workload,
         # so "no VPN" really does mean "cannot transfer"; the honest state is
         # 0 replicas, not a restart loop. Flip this to 1 in the purchase slice,
-        # in the same diff that lands the provider credentials.
+        # in the same diff that lands the provider credentials. Pre-purchase
+        # proofs and the ordered cutover live in
+        # docs/guides/airvpn-activation-runbook.md.
         replicas: 0
         # Single RWO PVC + WireGuard stale-rule trap (torrent-plane skill):
         # Recreate, never RollingUpdate (surge would deadlock on attach and
@@ -313,8 +315,14 @@ spec:
       main:
         controller: qbittorrent
         type: ClusterIP
-        labels:
-          athanor.io/probe: blackbox
+        # NO `athanor.io/probe: blackbox` here (retired 2026-11-26). This
+        # workload is `replicas: 0` — frozen pre-VPN, so the Service has no
+        # endpoints — and the label made the cluster-wide discovery probes
+        # (`blackbox-discovery-probe` / `blackbox-global-http-2xx`) publish two
+        # `probe_success = 0` series for a target that does not exist. Those
+        # zeros were truthful and useless: the lie was the label claiming a
+        # probe lane. Re-add it only together with a serving pod, and record the
+        # measurement that justifies it (scrape-contract §7).
         ports:
           http:
             port: 8080
@@ -371,7 +379,10 @@ spec:
 
     defaultPodOptions:
       # Blackbox probe egress selects the destination POD by this label
-      # (ADR-042); the Service carries athanor.io/probe: blackbox above.
+      # (ADR-042). The Service probe label was retired 2026-11-26 (replicas: 0,
+      # no endpoints — see the service block); this pod label stays because it
+      # is the destination half of the shared probe path and costs nothing
+      # while the deployment is scaled to zero.
       labels:
         athanor.io/scrape-target: "pod"
       automountServiceAccountToken: false # no Kubernetes API access needed

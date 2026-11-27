@@ -97,10 +97,10 @@ spec:
           # T2 (odd/tasks/jellyfin-sso.md, S1/S2/S3): the SSO-Auth plugin and
           # its configuration seed. Two payloads, one container, because both
           # are "before the server reads them" facts:
-          #   a) the plugin itself — the release ZIP is VENDORED in git
-          #      (base/plugins/sso-auth_6.1.0.0.zip, sha256
+          #   a) the plugin itself — the release ZIP is VENDORED in git as
+          #      base/provisioning/sso-auth_6.1.0.0.zip.b64 (decoded sha256
           #      6311d6b1…64cd00) and rendered into the `jellyfin-plugin-seed`
-          #      ConfigMap's binaryData, so the server never dials
+          #      ConfigMap's `data` as one base64 line, so the server never dials
           #      repo.jellyfin.org and the egress stays enumerated. The server's
           #      PluginManager reads any `_<version>` folder under
           #      /config/plugins and honours the zip's own meta.json
@@ -160,7 +160,7 @@ spec:
                 else:
                     # The zip arrives as base64 text (provisioning/
                     # sso-auth_6.1.0.0.zip.b64) in the jellyfin-plugin-seed
-                    # ConfigMap: Flux's artifact filter drops *.zip and the
+                    # ConfigMap: the Flux artifact filter drops *.zip and the
                     # kubelet has no ImageVolume gate, so decode first.
                     import base64 as _b64
                     z = zipfile.ZipFile(io.BytesIO(_b64.b64decode(
@@ -315,15 +315,15 @@ spec:
             resources:
               # Requests = idle footprint + first-scan headroom; limits = the
               # transcode burst ceiling. Direct play is the intended path (a
-              # Roku plays H.264/AAC 1080p as-is, no CPU), so the request stays
-              # in the Pequeño/Mediano band from
-              # docs/conventions/hardware-limits.md; the 2000m limit is the
+              # Roku plays H.264/AAC 1080p as-is, no CPU), so the CPU request is
+              # 100m from p99 5.6m over 48h (measured 2026-11-26) — the floor,
+              # not the old Pequeño/Mediano tier figure. The 2000m limit is the
               # Grande tier's CPU ceiling and exists as a guard so one
               # transcode storm cannot starve the single node. Tune from
               # VictoriaMetrics (container_cpu_usage_seconds / RSS) after real
               # playback — never from a guess here.
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 5.6m over 48h (measured 2026-11-26); 100m floor
                 memory: 512Mi
               limits:
                 cpu: 2000m
@@ -416,10 +416,10 @@ spec:
             seed-sso-plugin:
               - path: /sso-secret
                 readOnly: true
-      # NOTE: no plugin-artifact volume. The plugin ZIP ships as a base64
-      # binaryData entry in the `jellyfin-plugin-seed` ConfigMap (plugins/
-      # configmap-zip.yaml, ~574 KB): the source-controller filters *.zip from
-      # its artifact, and the kubelet here has no ImageVolume feature gate (an
+      # NOTE: no plugin-artifact volume. The plugin ZIP ships as a one-line
+      # base64 `data` entry in the `jellyfin-plugin-seed` ConfigMap
+      # (provisioning/sso-auth_6.1.0.0.zip.b64, ~581 KB): the source-controller
+      # filters *.zip from its artifact, and the kubelet here has no ImageVolume feature gate (an
       # OCI/image volume mounts EMPTY — proven with a throwaway pod), so the
       # ConfigMap is the only vehicle that reaches the pod.
       # /cache is 100% regenerable: transcodes, trickplay tiles and the image

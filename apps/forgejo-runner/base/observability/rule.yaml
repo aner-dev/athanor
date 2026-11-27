@@ -88,3 +88,27 @@ spec:
               remains in VMSingle. Compare the sampler sidecar log timestamp
               to wall clock and restart the pod if the loop stopped; a frozen
               tail is not liveness.
+
+        # Canary (odd/tasks/runner-canary.md): the sampler starts a throwaway
+        # ci-canary container every 5m with the job log driver and re-emits
+        # the last result every cycle, so plain threshold semantics apply.
+        # Three consecutive bad samples (15m) means the daemon cannot start
+        # containers while the pod may still report Running — the exact
+        # 2026-11-27 outage shape (conmon without journald, runs 1700-1714).
+        # Critical (not warning): a dead start path blocks every lane, which
+        # is the athanor-ci paging case. On fire, enter the S5b ladder in
+        # forgejo-ci-self-healing (socket-API probes first) and do not
+        # re-run jobs until one probe passes.
+        - alert: ForgejoRunnerCanaryFailing
+          expr: |
+            forgejo_ci_canary_ok == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Forgejo runner cannot start containers"
+            description: >-
+              The sampler canary (create+start+logs+remove of ci-canary
+              with the job log driver) has been failing for 15m. The runner
+              pod may still be Running — pod liveness does not cover daemon
+              start capability. Diagnose the daemon before re-running jobs.

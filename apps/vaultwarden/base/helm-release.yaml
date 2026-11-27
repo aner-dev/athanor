@@ -1,0 +1,217 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  targetNamespace: vaultwarden
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  # ADR-066 class 3: `helm show crds oci://ghcr.io/bjw-s-labs/helm/app-template
+  # --version 5.3.0` returns no CRDs, so install.crds/upgrade.crds are omitted
+  # deliberately, not forgotten.
+  upgrade:
+    # Recreate means there is no old pod serving while the new one starts.
+    # Bound the rollback budget to minutes, not Flux's 10m default x retries
+    # (docs/conventions/helmrelease-baseline.md, upgrade remediation).
+    timeout: 3m
+    remediation:
+      strategy: rollback
+      retries: 1
+  values:
+    global:
+      # ADR-085 branch B: the CNP endpointSelector pins this name.
+      nameOverride: vaultwarden
+      fullnameOverride: vaultwarden
+    controllers:
+      vaultwarden:
+        type: deployment
+        replicas: 1
+        # One SQLite writer on one ReadWriteOnce volume: a surge pod cannot
+        # attach the claim and two processes on db.sqlite3 would corrupt it.
+        strategy: Recreate
+        annotations:
+          # ADMIN_TOKEN is read at container start; a rotated ESO Secret must
+          # produce a new pod (same guard the radicale release uses).
+          reloader.stakater.com/auto: "true"
+        containers:
+          vaultwarden:
+            image:
+              repository: docker.io/vaultwarden/server
+              tag: "1.37.5"
+              # crane digest docker.io/vaultwarden/server:1.37.5 ->
+              # sha256:4fe17f41... (2026-11-21). This is the OCI INDEX digest
+              # (linux/amd64 + linux/arm64), not a per-platform child.
+              digest: sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f
+            ports:
+              - name: http
+                containerPort: 8080
+                protocol: TCP
+            env:
+              # The parent-owned HTTPRoute backendRef targets Service :80.
+              # The Service translates that to unprivileged container :8080
+              # (see service.ports.http.targetPort), so Rocket never needs
+              # NET_BIND_SERVICE and kube-linter's privileged-ports stays clean.
+              - name: ROCKET_PORT
+                value: "8080"
+              - name: DATA_FOLDER
+                value: /data
+              # Only secret in this workload. ESO projects it from OpenBao;
+              # no value, length or hint exists in git. It protects the native
+              # admin panel left in place behind the Authelia edge (ADR-134).
+              - name: ADMIN_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultwarden-admin
+                    key: ADMIN_TOKEN
+              # Single human, no demonstrated sharing need (ODD S7): no public
+              # signups and no invitations without an explicit later decision.
+              - name: SIGNUPS_ALLOWED
+                value: "false"
+              - name: INVITATIONS_ALLOWED
+                value: "false"
+              - name: WEB_VAULT_ENABLED
+                value: "true"
+              # Native Authelia OIDC (T2/S2/S5): the web vault offers
+              # "Sign in with Authelia" and creates its own session. The edge
+              # ExternalAuth filter is removed so identity is checked once
+              # (ADR-119, Miniflux precedent).
+              - name: SSO_ENABLED
+                value: "true"
+              # Local email/password remains the break-glass path (S6); the
+              # master password is still required after SSO to decrypt the
+              # vault (S3, upstream limitation).
+              - name: SSO_ONLY
+                value: "false"
+              - name: SSO_AUTHORITY
+                value: "https://auth.athanor.local"
+              - name: SSO_SCOPES
+                value: "profile email"
+              - name: SSO_PKCE
+                value: "true"
+              - name: SSO_CLIENT_ID
+                value: "vaultwarden"
+              - name: SSO_CLIENT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultwarden-config
+                    key: SSO_CLIENT_SECRET
+              # Server-side discovery/JWKS/token legs must reach the in-cluster
+              # issuer directly, not through any HTTP proxy. Values copied from
+              # the Miniflux OIDC precedent (helm-release.yaml L82-85).
+              - name: NO_PROXY
+                value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"
+              - name: no_proxy
+                value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"
+              - name: SSL_CERT_FILE
+                value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
+            probes:
+              # Verified at the exact image revision (label
+              # org.opencontainers.image.revision=6ed6921cc2b0e03b4d74189574d2a5e71c512e97):
+              # docker/healthcheck.sh curls `${base_path}/alive`, and Rocket
+              # registers GET /alive in both src/api/web.rs and
+              # src/api/core/mod.rs with a DbConn (DB connectivity included).
+              # `/health` does NOT exist in 1.37.5; do not "fix" these to it.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /alive
+                    port: http
+                  initialDelaySeconds: 15
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /alive
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            # docs/conventions/hardware-limits.md, "Pequeño" web service.
+            # CPU request 200m → 100m: p99 0.1m over 48h (measured 2026-11-26);
+            # 100m is the floor. The CPU limit stays absent (latency-sensitive)
+            # and the 512Mi memory limit is untouched.
+            resources:
+              requests:
+                cpu: 100m  # p99 0.1m over 48h (measured 2026-11-26); 100m floor
+                memory: 256Mi
+              limits:
+                memory: 512Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    defaultPodOptions:
+      # auth.athanor.local resolves only inside this pod to the pinned issuer
+      # ClusterIP (apps/authelia/base/networking/in-cluster-issuer/service.yaml),
+      # so OIDC discovery/token calls never traverse the Gateway VIP. Same
+      # mechanism as Miniflux (helm-release.yaml L209-214).
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"
+      securityContext:
+        # The image declares no USER (root by default); pin a non-root uid so
+        # restricted PSS admits the pod. fsGroup gives that uid the PVC.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      vaultwarden:
+        controller: vaultwarden
+        ports:
+          http:
+            # Route-facing port is the parent's contract; the app listens on
+            # 8080. Cilium's post-DNAT evaluation of this hop is the one item
+            # the parent's k3d gate must confirm (CNP pins the post-DNAT 8080).
+            port: 80
+            targetPort: 8080
+    persistence:
+      # Vaultwarden's whole mutable state: db.sqlite3 (+ WAL/SHM), attachments/,
+      # config.json and rsa_key* under /data. See base/storage/README.md.
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 5Gi
+        annotations:
+          # ADR-098: never let a Helm prune take the vault with it.
+          helm.sh/resource-policy: keep
+        labels:
+          # Intent only: Longhorn does NOT copy a PVC label onto the Volume.
+          # Class membership needs the imperative Volume label in the README.
+          recurring-job-group.longhorn.io/irreplaceable: "enabled"
+        globalMounts:
+          - path: /data
+      # readOnlyRootFilesystem needs a writable scratch dir for multipart
+      # uploads and Rocket temp files; durable state stays on the PVC above.
+      tmp:
+        enabled: true
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      # Trust roots for the pod-side OIDC TLS legs. Same house bundle and
+      # mount path as the Miniflux OIDC consumer (helm-release.yaml L198-203);
+      # SSL_CERT_FILE above points at ca.crt in this mount.
+      trust-manager-root-ca:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca
+            readOnly: true

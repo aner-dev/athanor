@@ -36,9 +36,9 @@ spec:
         containers:
           gost:
             image:
-              repository: docker.io/ginuerzh/gost
-              tag: 2.12.0
-              digest: sha256:d4506de12cdd4c5977ee77ddcd4b9a50af32588da3c64f3207c047523a07fcc4
+              repository: docker.io/gogost/gost
+              tag: 3.3.3
+              digest: sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67
             # One pod, two listeners: HTTP CONNECT proxy for metadata APIs
             # (lidarr, beets) + SOCKS5 for the Tor/Forgejo future. Single
             # auto-detect listener would be nicer, but v2's explicit pair is

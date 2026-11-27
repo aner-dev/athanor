@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - ./scrape-service.yaml
   - ./probe.yaml
+  - ./probe-tls.yaml
   - ./alerts-rules.yaml

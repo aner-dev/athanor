@@ -41,14 +41,20 @@ External Services (anything reachable off-cluster: LAN or internet) MUST be
 - Migrating an enrolled consumer to a new URL costs a re-enrollment
   ceremony per node (phone taps + fresh pre-auth key). Cheap with 1–2
   nodes; do it early, never after fleet growth.
-- LB does NOT fix L7-edge behavior (Gateway Envoy still 403s non-websocket
-  upgrades) and does NOT expose UDP the pod doesn't publish (embedded DERP
-  STUN `:3478`/udp needs a chart-level port first). LB is hygiene, not a
-  data-path upgrade — see TIL 2026-10-29-tailscale-android-silent-death.
+- **Control-plane exception (2026-11-24):** LB is not an L7-edge fix —
+  Cilium Envoy still cannot carry TS2021 and Cloudflare Tunnel strips the
+  `Upgrade` header. `vpn.athanor.fyi` uses the in-cluster HAProxy `mode tcp`
+  (`.245`, ADR-137) for TLS, plus the plaintext LB `.244` for enrollment;
+  road access needs the VPS L4 with the same `haproxy.cfg`. See TIL
+  2026-11-24-tailscale-mobile-enroll-discriminators.md. UDP DERP STUN
+  `:3478` still needs a chart-level port before LB can expose it.
 
 ## Example
 
 `apps/headscale/base/service-plaintext.yaml`: LB `.244`, `port: 80 →
 targetPort: http`, `loadBalancerIP` static, `allocateLoadBalancerNodePorts:
-false`, pool label. Clients use `http://192.168.100.244` (plaintext,
-bypasses Gateway Envoy for Noise); `server_url` stays `https`.
+false`, pool label. This is the **LAN enrollment path** (plaintext, bypasses
+both Gateway Envoy and CF Tunnel for TS2021). `server_url` stays `https`.
+Companion: HAProxy `mode tcp` LB `.245` terminates the public wildcard and
+forwards opaque TS2021 to headscale:8080 (ADR-137). Both are control-plane
+exceptions, not the general public-site pattern.

@@ -1,0 +1,57 @@
+# ADR-134 Option A: internal-only web vault. `parentRefs` names
+# `internal-gateway` in `kube-system`; there is no external-gateway parent and
+# none may be added without a new threat sketch plus a website-exposure
+# amendment. TLS (`*.athanor.local` SAN on the existing internal wildcard) and
+# DNS (Blocky customDNS) are inherited, not created here.
+#
+# IDENTITY (T2/S2/S5). The browser vault now speaks native Authelia OIDC: the
+# Authelia SSO button in the Vaultwarden UI creates a Vaultwarden session, so
+# the former edge authz filter is removed (ADR-119 either/or, Miniflux
+# precedent). With both mechanisms, Authelia validates the request but never
+# creates a Vaultwarden session, which is the reported bug. Local login stays
+# enabled (SSO_ONLY=false) as break-glass; the master password is still needed
+# after SSO to decrypt the vault (S3). No Remote-* headers are requested: the
+# app does not read them and an injected header would be spoofable.
+#
+# BREAK-GLASS: the native Vaultwarden login remains enabled (SSO_ONLY=false),
+# so a failed Authelia login can be bypassed at the app without touching this
+# route. No gateway-wide switch exists or may be added; see
+# docs/guides/sso-break-glass.md §1. The former cross-namespace external-auth
+# reference-grant is no longer consumed by this route.
+#
+# NATIVE CLIENTS: Bitwarden mobile/desktop/CLI speak the app API and cannot
+# complete an interactive Authelia redirect. This route therefore serves the
+# browser web vault only. No unfiltered `/api` lane is opened here because no
+# consumer is proven (ADR-134 records that gap); a native-client path is a
+# separate decision, not an implicit exemption on this route. With the edge
+# filter gone, a session-less API probe reaches the app and gets its native
+# 401; the browser UI is where the Authelia SSO redirect appears (k3d test
+# plan).
+#
+# This route has exactly one backend-serving rule and no filters: do not add
+# a second identity check here while the app owns the session.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "vaultwarden.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # No `filters`: native OIDC owns the browser session (ADR-119).
+      backendRefs:
+        # app-template service.main with fullnameOverride: `vaultwarden`,
+        # container port 80 (Vaultwarden's default ROCKET_PORT). This name/port
+        # is the contract with the HelmRelease slice; a rename there must be
+        # changed in this same work unit.
+        - name: vaultwarden
+          port: 80

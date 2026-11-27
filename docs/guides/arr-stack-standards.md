@@ -2,6 +2,7 @@
 
 Status: Active (feat/arr-stack, base forgejo/main@ba00ca0c). Foundation: `odd/tasks/arr-stack-first-deployment.md` (DECIDED 2026-11-09: single PVC Retain, Tailnet+LAN, movies-first, VPN pending).
 Scope: Todo el arr-stack, independiente de pelis/series/música. Shapes, no valores. Sin MATERIAL secreto.
+Mapa de lectura terminológica: `docs/guides/arr-stack-vocabulary.md` (puntero a las definiciones canónicas en `docs/conventions/ubiquitous-language.md`).
 
 ## L0 invariantes (valen para todo manager)
 - Un filesystem: un solo PVC **`qbittorrent-data`** sobre StorageClass `longhorn-media-retain` (replica 1, xfs, Retain, allowVolumeExpansion). Los **managers lo montan entero en `/data`, sin `subPath`** (qBittorrent, Radarr, Lidarr): un `subPath` es otra vista del filesystem, así que `link(2)` entre `torrents/complete` y `media/<kind>` devuelve `EXDEV`, el import se degrada a copia 2x y el torrent sembrado queda huérfano — sin error, el seed simplemente deja de coincidir. Los **consumidores** sí pueden montar un subpath `readOnly` porque un lector nunca hardlinkea (Navidrome: `media/music` → `/music`). Verificación: mismo `stat -c %d` e inodo idéntico entre ambos lados de un hardlink (probe de `odd/tasks/lidarr-deployment.md` L16). Q2e (`docs/guides/storage-management.md:108-109`): partir PVCs degrada import a copia 2x y rompe seeding. TRaSH hardlinks: no hay hardlink entre filesystems distintos.
@@ -28,6 +29,7 @@ Scope: Todo el arr-stack, independiente de pelis/series/música. Shapes, no valo
 - Boundary: **Prowlarr NO syncea download clients** (wiki `prowlarr/settings#applications`). qBit se configura en cada Radarr/Sonarr/Lidarr. Esperar grab end-to-end de `feat/prowlarr` es error de slice.
 - `Full Sync` hace a Prowlarr SSOT y choca con config-as-code posterior (Recyclarr/Guide-Sync). Decidir antes de click-ops.
 - Criterio de selección: `docs/guides/torrent-provider-criteria.md` (firewall de 5 gates + scoring). Ningún provider se admite sin un `coverage-gap` con nombre, y los dominios salen solo de la `indexer-definition`.
+- Egress: qué app puede salir por `gost` y cuál no (`qbittorrent` no lee env y el CONNECT no lleva DHT/µTP), env var vs proxy in-app vs proxy por indexer, y por qué el VPN no va en todo el stack: `docs/guides/arr-egress-proxy-granularity.md`. Gate = lookup `200` desde el pod **y** línea `CONNECT` en el log del proxy, con el RED medido antes.
 
 ## L3a pelis & series (feat/radarr, Sonarr fase 2)
 - Hardlinks + atomic moves default, mismo FS obligatorio; Remote Path Mapping es "DUMB search/replace" y rara vez needed en containers — si lo necesitás, divergieron los mount roots (regresión decisión 2).

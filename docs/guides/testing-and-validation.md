@@ -208,6 +208,15 @@ rule 3 (exempt class) and rule 5 (this section is the rule-5 record).
 | Envelope half (`conformance`, S1/S2/S3) | `scripts/check-testing-contract.sh` via `mise run testing:contract` — fixed seven-probe `k8s-envelope` checklist, fail-closed (`0 PASS \| 1 FAIL \| 2 INCOMPLETE \| 3 usage`); `CONFORMANCE_CLUSTER` declared by the lane, never discovered | lane-proven (worktree `INCOMPLETE 2 PASS/5 SKIP`, k3d is the only pre-merge `PASS` lane) |
 | Plan half (`workload-conformance`, S4/S5) | `scripts/check-workload-plan.sh` via `mise run testing:workload` — `odd/<feat>/testing-plan.md` presence + filled shape (full phase, fetch/census/assertions/verdict complete, §6 fail-closed) | lane-proven (27-fixture RED/GREEN + `FILLED` shape) |
 
+A third verifier, `tests/scripts/test-vaultwarden-live-verdicts.sh`, is a
+**post-merge behavioral signal**, not a pre-PR gate: it needs a reconciled
+workload and is registered as lane-local in `docs/conventions/verifier-registry.md`.
+Its offline fixture (`tests/scripts/test-vaultwarden-live-verdicts-fixture.sh`)
+proves the 0/1/2 exit contract with stubbed tools (3/3 paths PASS); the live
+verdicts belong to `odd/vaultwarden/testing-plan.md`. It is never wired into
+`.forgejo/workflows/pr-gate.yaml` and never becomes an eighth probe in
+`testing:contract`.
+
 ## Storage Smoke Testing (Longhorn)
 
 ### The Objective

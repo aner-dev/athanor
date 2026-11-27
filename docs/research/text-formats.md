@@ -304,14 +304,16 @@ Solo el hecho de formato; nada de legalidad (§10).
   contra EPUB 11, AZW3 12, MOBI 10 — así que un perfil default prefiere EPUB y un "upgrade automático"
   reemplaza el archivo de menor peso. Consecuencia: **el formato se decide en la selección**, y el importador
   ya tiene una opinión al respecto; la nuestra es §7.
-- **REPO** (mismo log, L5): Anna's Archive no vende títulos por unidad; lo pagado es donación (acceso de
-  miembro por API, y la propia AA declara que no hay search API) y el nivel enterprise (SFTP sobre la
-  colección completa). El camino de un usuario individual es el índice de metadata + plano torrent.
-- **UNVERIFIED**: que Anna's Archive exponga un **filtro por tipo de archivo** y distribuya epub/pdf/mobi/azw3.
-  El sitio primario no resolvió desde este host el 2026-11-17 (DNS/conexión: `curl` sin respuesta), así que la
-  afirmación queda como reportada por la investigación de la feature, no re-verificada acá. Lo que sí se
-  sigue de ella, si es cierto: **el PDF no es la única opción** en la selección, y por lo tanto elegir formato
-  es una decisión disponible, no una restricción del proveedor.
+- **REPO** (mismo log, L5): el proveedor denegado no vende títulos por unidad; lo pagado es una donación
+  (acceso de miembro por API, sin search API declarada) y un nivel enterprise (SFTP sobre la colección
+  completa). El camino de un usuario individual es el índice de metadata + plano torrent.
+  See XREF-005 in docs/research/external-research-index.md.
+- **UNVERIFIED**: que el proveedor denegado exponga un **filtro por tipo de archivo** y distribuya
+  epub/pdf/mobi/azw3. El sitio primario no resolvió desde este host el 2026-11-17 (DNS/conexión: `curl`
+  sin respuesta), así que la afirmación queda como reportada por la investigación de la feature, no
+  re-verificada acá. Lo que sí se sigue de ella, si es cierto: **el PDF no es la única opción** en la
+  selección, y por lo tanto elegir formato es una decisión disponible, no una restricción del proveedor.
+  See XREF-005 in docs/research/external-research-index.md.
 - Si el filtro no existiera, la doctrina **no cambia**: se registra el formato que llegó como archival y se
   deriva el working lo antes posible (§7). Lo único que cambia es cuánto margen hay en la selección.
 
@@ -323,8 +325,9 @@ feature, S7); el ladder y la topología del arr-stack (`docs/guides/arr-stack-st
 
 UNVERIFIED en este slice, con lo que faltaría para cerrar cada uno:
 
-1. **Filtro por tipo de archivo de Anna's Archive** — el sitio primario no resolvió (§9). Cerraría con una
-   lectura del sitio desde una red donde resuelva, o con la evidencia de la feature de adquisición.
+1. **Filtro por tipo de archivo del proveedor denegado** — el sitio primario no resolvió (§9). Cerraría con
+   una lectura del sitio desde una red donde resuelva, o con la evidencia curada; See XREF-005 in
+   docs/research/external-research-index.md.
 2. **Cifras de recuperación de palabras en conversión de escaneos** — son blogs (SECONDARY) y las cifras no
    están capturadas (§6). Cerraría midiendo en este host: un PDF escaneado → `ebook-convert` → conteo de
    palabras, con y sin pre-pase de OCR.

@@ -86,7 +86,7 @@ P1 con P3.
 | Open Library / BNE / BNMM | **condicionada** | sólo como provider detrás de `POST /api/items/:id/match`, con entrada explícita en la allowlist del operador |
 | Audible, AudiobookCovers, Audnexus, CustomProviderAdapter, FantLab, MusicBrainz, iTunes | **ni permitidas por defecto ni prohibidas por nombre** | existen en el árbol pinneado; requieren allowlist explícita para un título |
 | Google Books / `GoogleBooks` | **prohibida** | `docs/research/spoken-library-topology.md:22-23`, aunque el proveedor exista upstream |
-| Goodreads, Amazon, Z-Library, Anna's Archive | **prohibidas** | `.agents/skills/spoken-library/SKILL.md` (DENY del vault) |
+| Goodreads, Amazon y corpora de adquisición denegados | **prohibidas** | See XREF-007 in docs/research/external-research-index.md (DENY del vault) |
 | URL de portada fetched por el applier | **fuera de este slice** | sería egress + cambio de CNP; requiere work-unit aperturado por el operador |
 
 Un `scan` local **no** busca providers: la metadata externa entra sólo por `match` explícito con

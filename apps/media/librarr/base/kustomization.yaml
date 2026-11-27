@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Librarr lives in the `media` family namespace (L0.5 / ADR-114): its library
+# root is a writer subdir of the producer-owned `qbittorrent-data` claim, and
+# a PVC cannot mount cross-namespace. No namespace.yaml here on purpose —
+# apps/media/base/namespace.yaml owns the family Namespace and its labels.
+# This kustomization only pins the namespace of librarr's own namespaced
+# resources.
+namespace: media
+
+resources:
+  - helm-release.yaml
+  - networking
+  # No security/: credentials are references to the two ESO-created Secrets
+  # that already exist in `media` (prowlarr-secrets, qbittorrent-secrets).
+  # Adding a new ExternalSecret would require a contract payload, which is
+  # outside this slice's edit surface.
+  # No storage/: RecurringJobs live in longhorn-system and are wired
+  # pin-free from production (docs/conventions/kustomize-overlays.md).
+
+# ADR-045: labels live ONLY here, never duplicated in the resources.
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "librarr"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

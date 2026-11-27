@@ -12,9 +12,11 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "gost"
   ingress:
-    # Family lane: lidarr/beets (and future prowlarr) live in `media` and
-    # drive the proxy with HTTP_PROXY/HTTPS_PROXY. Namespace-pinned like
-    # slskd's family lane; kubelet probes bypass CNP evaluation entirely.
+    # Family lane: lidarr/beets/radarr/chaptarr (and future prowlarr) live in
+    # `media` and drive the proxy with HTTP_PROXY/HTTPS_PROXY. Namespace-pinned
+    # like slskd's family lane; kubelet probes bypass CNP evaluation entirely.
+    # 2026-11-20: mylar3 is covered by this same family selector — no per-app
+    # lane added (its metadata pass is deferred behind ENABLE_META=false).
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "media"

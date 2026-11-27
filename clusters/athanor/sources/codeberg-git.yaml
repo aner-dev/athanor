@@ -7,7 +7,10 @@ metadata:
 spec:
   interval: 10m
   url: ssh://git@codeberg.org/aner/homelab.git
+  # Recovery deploy-key Secret created by tofu/codeberg-recovery (and the
+  # FluxInstance pullSecret of the same name). Keep the two in step: nothing
+  # else in tofu/ or clusters/ declares this Secret.
   secretRef:
-    name: flux-system-codeberg
+    name: flux-system-codeberg-recovery
   ref:
     branch: main

@@ -3,14 +3,12 @@
 Fecha: 2026-11-18. Un solo rondín (suficiente: los 4 repos se deciden por
 doctrina existente, no por benchmarks).
 
-## heartleo/zlib — RECHAZADO (doctrina, no técnica)
+## Denied-source harness — RECHAZADO (doctrina, no técnica)
 
-Z-Library CLI + TUI + MCP + agent skills. Bien construido (Go, skills
-publicadas, MCP con modo read-only). Pero:
-- Z-Library está en la DENY list de `~/pkm/book-metadata-sources-reference.md`
-  (indictment criminal EDNY 2022): usarlo mete ese linaje al sistema y
-  contradice una decisión propia ya tomada (el lane pdf-acquisition también
-  la excluye).
+A CLI + TUI + MCP + agent skills from a denied acquisition corpus. Well built
+(Go, published skills, read-only MCP mode). But:
+- The tool is on the vault DENY list: using it would bring that lineage into
+  the system and contradict a decision already taken (See XREF-004 in docs/research/external-research-index.md).
 - Es para ebooks de texto (EPUB), no audiobooks: tipo de dato equivocado
   para este lane.
 - Lo rescatable es la FORMA (CLI + MCP + skills versionadas), no la
@@ -47,5 +45,5 @@ para hablar con modelos (que además pide sus propias provider keys).
 ## Conclusión
 
 Ninguno de los 4 se adopta. Uno presta forma (Fabric patterns), uno queda
-en radar UX (read-along), dos se rechazan con causa registrada (zlib por
-DENY legal, safaribooks por muerto + ToS).
+en radar UX (read-along), dos se rechazan con causa registrada (denied-source
+harness por DENY legal, safaribooks por muerto + ToS).

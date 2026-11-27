@@ -9,6 +9,12 @@ metadata:
     # See docs/guides/namespace-label-contract.md §2.
     athanor.io/network-zone: "apps"
     athanor.io/gateway: external
+    # T3 synthetic-probe-blindness (class b): the INGRESS half of the probe
+    # lane. `ccnp-metrics-target-ingress` matches this NAMESPACE label, while
+    # blackbox egress selects the target POD on `athanor.io/scrape-target`.
+    # Missing this key here (repo AND live until T3) made every
+    # `portfolio-site:8080` probe read 0 against a healthy target.
+    athanor.io/metrics-scrape: "true"
     # Internal CA trust (ADR-070, label-gated): trust-manager writes the
     # athanor-homelab-root-ca-bundle secret here; the image trio consumes
     # it via certSecretRef (fix-image-automation-trio).

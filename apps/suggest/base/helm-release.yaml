@@ -54,6 +54,18 @@ spec:
                   exit 1
                 fi
                 echo "photon jar verified: sha256 $actual"
+            # Ephemeral (Nano class, docs/conventions/hardware-limits.md): one
+            # curl plus one sha256sum per pod start, then exit. 10m/32Mi
+            # requests is 0.125% of the 8000m CPU budget and 0.11% of the 28Gi
+            # RAM budget — the nominal Nano 50m/64Mi would be pure scheduling
+            # waste on a process that lives seconds.
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
         containers:
           photon:
             image:
@@ -188,11 +200,16 @@ spec:
                   periodSeconds: 15
                   timeoutSeconds: 5
                   failureThreshold: 3
+            # Grande mem per docs/conventions/hardware-limits.md (1Gi = 3.6% of
+            # the 28Gi RAM budget). CPU request 200m → 100m: p99 38.3m over 48h
+            # (measured 2026-11-26) — 100m is the floor and still 2.6x the
+            # measured tail, never request == limit. The limits below are the
+            # import-time ceiling, not a tier.
             resources:
               # Idle suggest server, 1 replica. The import is the only CPU peak
               # and it is bounded by the startup gate, not by the limit.
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 38.3m over 48h (measured 2026-11-26); 100m floor
                 memory: 1Gi
               limits:
                 cpu: "2"

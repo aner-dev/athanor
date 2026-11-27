@@ -49,8 +49,8 @@ configMapGenerator:
   # as a base64 text file. The ZIP rides a ConfigMap because Flux's source
   # artifact filters *.zip by default and the kubelet here has no ImageVolume
   # feature gate (image volumes mount empty) — the base64 text survives both.
-  # The generator emits it as binaryData; the init container reads it from
-  # /seed and unpacks it into /config/plugins.
+  # The generator emits it as a single-line `data` value (never a folded
+  # literal block); the init container base64-decodes /seed/... and unpacks it.
   - name: jellyfin-plugin-seed
     namespace: media
     files:

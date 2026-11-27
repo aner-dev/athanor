@@ -176,6 +176,10 @@ KUBECONFIG = "{{env.HOME}}/.kube/config"
 description = "Report week-over-week Forgejo CI per-job CPU cost drift (report-only, never a gate)"
 run = "./scripts/check-ci-job-cost.sh"
 
+[tasks."gga:check"]
+description = "Report GGA guardian wiring: binary, .gga config, pre-commit hook (report-only, never a gate)"
+run = "./scripts/check-gga.sh"
+
 # ------------------------------------------------------------------------------
 # OpenTofu Task Cookbook (Explicit Sub-Tasks)
 # ------------------------------------------------------------------------------

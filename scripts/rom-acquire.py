@@ -55,6 +55,7 @@ import tempfile
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 # --- Registro de procedencia ----------------------------------------------
 # La clase de origen describe CÓMO se obtuvo un archivo; no decide si entra.
@@ -71,6 +72,12 @@ ADMITTED = {
     "public_domain": "obra en dominio público; grantor es la norma o el archivo que lo declara",
     "manual": "archivo aportado a mano con procedencia declarada",
 }
+REFUSED_HINT = (
+    "Origen no admitido. Pertenecer a la gate requiere poder nombrar QUIÉN te "
+    "otorgó el derecho sobre el archivo. Si el grantor es un sitio de descarga "
+    "que no es el titular ni su agente, no hay concesión que registrar."
+)
+
 DEFAULT_SOURCE_TYPE = "manual"
 
 DEFAULT_LIBRARY = Path.home() / "roms"
@@ -121,13 +128,21 @@ def append_manifest(library: Path, record: dict) -> Path:
     return mf
 
 
-def record_for(path: Path, platform: str, args) -> dict:
+def record_for(path: Path, platform: str, args, library: Path | None = None) -> dict:
+    """Registra la ruta respecto de la biblioteca, no del cwd que la escribió."""
     source_type, grantor = provenance(getattr(args, "source_type", None), getattr(args, "grantor", None))
+    root = library if library is not None else Path(getattr(args, "library", "."))
+    root = Path(root).expanduser().resolve()
+    absolute = path.expanduser().resolve()
+    try:
+        relpath = str(absolute.relative_to(root))
+    except ValueError:
+        relpath = str(absolute)
     return {
         "ts": now(),
         "platform": platform,
         "file": path.name,
-        "relpath": str(path),
+        "relpath": relpath,
         "size": path.stat().st_size,
         "sha256": sha256_file(path),
         "source_type": source_type,
@@ -143,12 +158,48 @@ def cmd_admit(args) -> int:
     return 0
 
 
+def recorded_path(library: Path, relpath: str) -> Path:
+    """Resuelve un relpath contra la biblioteca, aceptando líneas legacy.
+
+    Las entradas nuevas son relativas a la biblioteca; las viejas pueden ser
+    absolutas o relativas al cwd que las escribió.
+    """
+    path = Path(relpath).expanduser()
+    if path.is_absolute():
+        return path
+    in_library = library / path
+    if in_library.is_file():
+        return in_library
+    return path
+
+
+def source_provenance(library: Path, source: Path, platform: str) -> dict:
+    """Devuelve la concesión registrada para los bytes que originan el CHD."""
+    mf = library / MANIFEST_NAME
+    if not mf.is_file():
+        return {}
+    target = source.expanduser().resolve()
+    for line in mf.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue  # una línea corrupta no puede aportar procedencia
+        if rec.get("platform") != platform:
+            continue
+        if recorded_path(library, rec.get("relpath", "")).resolve() == target:
+            return rec
+    return {}
+
+
 def cmd_add(args) -> int:
     src = Path(args.file).expanduser()
     if not src.is_file():
         print(f"no existe: {src}", file=sys.stderr)
         return 3
-    dest_dir = Path(args.library).expanduser() / args.platform
+    library = Path(args.library).expanduser()
+    dest_dir = library / args.platform
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / src.name
     if dest.exists() and not args.force:
@@ -156,8 +207,8 @@ def cmd_add(args) -> int:
         return 3
     if src.resolve() != dest.resolve():
         shutil.copy2(src, dest)
-    rec = record_for(dest, args.platform, args)
-    mf = append_manifest(Path(args.library).expanduser(), rec)
+    rec = record_for(dest, args.platform, args, library)
+    mf = append_manifest(library, rec)
     print(f"registrado {dest}")
     print(f"  sha256  {rec['sha256']}")
     print(f"  origen  {rec['source_type']} / {rec['grantor'] or 'sin grantor'}")
@@ -186,8 +237,34 @@ def cmd_convert(args) -> int:
     if not script.is_file():
         print(f"falta {script}", file=sys.stderr)
         return 3
-    cmd = ["bash", str(script), args.file, "--out", str(Path(args.library).expanduser() / args.platform)]
-    return subprocess.call(cmd)
+    library = Path(args.library).expanduser()
+    out_dir = library / args.platform
+    origin = source_provenance(library, Path(args.file), args.platform)
+    source_type = (origin.get("source_type") or "").strip()
+    grantor = (origin.get("grantor") or "").strip()
+    if not source_type or not grantor:
+        print(
+            "RECHAZADO: convert exige procedencia registrada para el origen. "
+            f"Registrá {args.file} con `add` antes de convertirlo "
+            f"(manifiesto: {library / MANIFEST_NAME}). {REFUSED_HINT}",
+            file=sys.stderr,
+        )
+        return 7
+    cmd = ["bash", str(script), args.file, "--out", str(out_dir)]
+    rc = subprocess.call(cmd)
+    if rc != 0:
+        return rc
+    chd = out_dir / (Path(args.file).stem + ".chd")
+    if not chd.is_file():
+        return rc
+    derived = SimpleNamespace(
+        source_type=source_type,
+        grantor=grantor,
+        ref=origin.get("ref"),
+        url=origin.get("origin_url"),
+    )
+    append_manifest(library, record_for(chd, args.platform, derived, library))
+    return rc
 
 
 def cmd_verify_manifest(args) -> int:
@@ -203,7 +280,7 @@ def cmd_verify_manifest(args) -> int:
             continue
         rec = json.loads(line)
         n += 1
-        p = Path(rec["relpath"])
+        p = recorded_path(library, rec["relpath"])
         if not p.is_file():
             print(f"FALTA      {rec['file']}")
             bad += 1

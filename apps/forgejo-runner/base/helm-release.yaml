@@ -178,6 +178,14 @@ spec:
               # the otel-collector namespace (networking/cnp.yaml).
               - name: OTLP_ENDPOINT
                 value: http://otel-collector-agents.otel-collector.svc.cluster.local:4318
+              # Canary image (odd/tasks/runner-canary.md): the exact CI job
+              # image, so the canary exercises the real start path (same
+              # registry, same pull-through, same layers). Coupling: this
+              # digest MUST move together with the debian-slim label below
+              # (same pin, same bump) — a rotted digest pages athanor-ci
+              # with a pull failure that looks like a dead daemon.
+              - name: CANARY_IMAGE
+                value: forgejo.athanor.local/athanor/ci/debian-runner@sha256:db03dacebe6d71bf4d70e49a0bdd4a915e5847e161e2df816570bd7d5065d7bc
               - name: SAMPLE_INTERVAL_SECONDS
                 value: "15"
               - name: PYTHONDONTWRITEBYTECODE

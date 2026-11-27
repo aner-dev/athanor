@@ -543,15 +543,10 @@ class EmuProfileScaffoldTest(unittest.TestCase):
         self.assertIn("controller-device-missing", output)
         self.assertNotIn("[controller] PASS", output)
 
-    def test_guide_lists_three_current_profiles_without_rpcs3_profile(self):
-        guide = (REPO / "docs" / "guides" / "emu-config-as-code.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertNotIn("el único que existe hoy", guide)
-        self.assertNotIn("config/arr-stack/emu/rpcs3.toml", guide)
-        for name in ("duckstation.toml", "pcsx2.toml", "dolphin.toml"):
-            self.assertIn(f"config/arr-stack/emu/{name}", guide)
-        self.assertIn("RPCS3", guide)
+    # NOTE (ADR-139 retirement, 2026-11-22): the guide this test pinned is a
+    # retired stub in main; the live profiles live in config/arr-stack/emu/
+    # and are covered by the scaffold/smoke tests above. Test removed, not
+    # skipped: its premise (a live guide listing profiles) no longer holds.
 
 
 if __name__ == "__main__":

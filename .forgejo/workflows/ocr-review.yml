@@ -58,7 +58,7 @@ jobs:
       - name: Classify diff (semaforo)
         id: semaforo
         env:
-          FORGEJO_API_URL: https://forgejo.athanor.local/api/v1
+          FORGEJO_API_URL: http://10.43.122.247:3000/api/v1
           FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
         run: |
           # SSOT: docs/conventions/ocr-review-activation.md.
@@ -122,7 +122,7 @@ jobs:
           # Backend: OCR_BOT_TOKEN + OCR_GATEWAY_KEY are repo action secrets
           # (operator-owned, human-set). Single model until the bake-off
           # names a winner; Go endpoint is OpenAI-protocol.
-          FORGEJO_API_URL: https://forgejo.athanor.local/api/v1
+          FORGEJO_API_URL: http://10.43.122.247:3000/api/v1
           FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
           OCR_BOT_LOGIN: ocr-bot
           OCR_LLM_MODEL: glm-5.3-flash

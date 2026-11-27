@@ -67,14 +67,10 @@ jobs:
           set -euo pipefail
           BASE_REF="${{ github.base_ref }}"
           if [ -z "$BASE_REF" ]; then BASE_REF="main"; fi
-          git fetch --no-tags --depth=50 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-          # Shallow sides may share no ancestor on a fast-moving main:
-          # deepen until merge-base exists (cap 800), else fail loud.
-          DEPTH=50
-          while [ "$DEPTH" -le 800 ] && ! git merge-base "origin/${BASE_REF}" HEAD >/dev/null 2>&1; do
-            DEPTH=$((DEPTH * 2))
-            git fetch --no-tags --deepen="$DEPTH" origin "$BASE_REF"
-          done
+          # Shallow single-ref checkouts lack origin/<base>. One deep fetch
+          # (not a deepen loop: back-to-back fetches race the shallow file
+          # on a fast-moving main) — depth 400 covers days of trunk movement.
+          git fetch --no-tags --depth=400 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
           git merge-base "origin/${BASE_REF}" HEAD >/dev/null
           ./scripts/classify-ocr-review.sh --base "origin/$BASE_REF" --head HEAD > /tmp/semaforo.env
           cat /tmp/semaforo.env

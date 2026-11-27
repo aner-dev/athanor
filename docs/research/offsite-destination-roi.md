@@ -79,6 +79,116 @@ Two working assumptions were corrected by measurement: **Infomaniak has no perma
 tier**, and **IDrive e2's free tier is contradicted by its own pricing FAQ**. The only two
 providers genuinely giving 10 GB forever are R2 and B2.
 
+### 2.1 The prohibited class: excluded by doctrine, not by arithmetic
+
+**Owner decision, recorded 2026-11-27.** §2 prices the destinations that are candidates. This
+subsection records the three that never become candidates — **Google Drive, OneDrive and
+iCloud** — for a reason that has no column in the matrix: the filter is on the *provider*, and it
+is applied before any arithmetic runs. Their ceilings are listed here only because a future
+session will meet them as a temptation. A "free 15 GB" is not an optimisation against a filter
+that was never about gigabytes.
+
+| Provider | Free tier | Shared with | Re-verification (2026-11-27) | Status |
+| --- | --- | --- | --- | --- |
+| **Google Drive** | **15 GB** | Gmail **and** Google Photos — one quota across three products | vendor page re-read: *"Each Google Account includes up to 15 GB of storage, which is shared across Gmail, Google Drive, and Google Photos"* (<https://support.google.com/drive/answer/9312312>) | **prohibited** |
+| **OneDrive** | **5 GB** | Microsoft 365 apps, Outlook attachments | **not re-read this pass**: `microsoft.com/en-us` and `/en-gb` both answered HTTP 200 with the body *"Your request has been blocked"*, so 5 GB is the last known vendor figure and is *carried*, not verified | **prohibited** |
+| **iCloud** | **5 GB** | device backups, iCloud Photos, Mail, Drive | vendor page re-read: *"The first time you sign in to an iPhone, iPad, or Mac with your Apple Account, you'll get 5GB of free iCloud storage"* (<https://www.apple.com/icloud/>) | **prohibited** |
+
+Each figure was re-read from the vendor page in this pass rather than carried from memory, and
+the one read that was refused says so instead of presenting the memory as a measurement — the
+same discipline §10 applies to every other number here. That carried figure cannot move the
+decision: the class is excluded by provider, so a corrected ceiling changes nothing on this
+page.
+
+**Why client-side encryption does not rehabilitate them.** The strongest counter-argument is
+the one `docs/conventions/backup-classes.md` §5 already accepts for photos: a vendor holding
+unreadable ciphertext is not *seeing* the library, so the objection is visibility rather than
+custody. That argument holds where a destination is a *class home*. Here it fails for six
+technical reasons, and none of them is a matter of taste.
+
+1. **`crypt` is the only workable shape, and Cryptomator is not a shape at all.** rclone has no
+   Cryptomator vault backend — its remote list contains no vault-format reader (<https://rclone.org/overview/>,
+   read 2026-11-27: zero occurrences of "Cryptomator"), so to the transport a Cryptomator vault
+   is a tree of opaque encrypted blobs. The only transfer is then a blind `copy` with nothing
+   comparable at rung 1 — which is the coverage lie
+   `docs/research/cloud-provider-protocol-matrix.md` §4 item 1 forbids reporting as a PASS. A
+   destination that can only be written blind fails **T7**
+   (`docs/conventions/cloud-storage-transport.md:51`) before it is priced.
+2. **`crypt` breaks the cheap rung too.** rclone's crypt page states *"Hashes are not stored for
+   crypt"* and directs integrity checking to `rclone cryptcheck` *"instead of rclone check which
+   can't"* (<https://rclone.org/crypt/>). `cryptcheck` is not in the wrapper's allowlist
+   (`scripts/cloud-transport.sh:65`) and is refused at `:157` as not in the allowlist, so the
+   weekly hash rung disappears and the leg's only verification becomes
+   `check --one-way --download` — the whole payload, quarterly. The protocol matrix reaches the
+   same conclusion from the backend table (§3.7, `:134`); the vendor wording above is the primary
+   source. A leg whose only proof is a quarterly full download is a leg nobody schedules.
+3. **Encryption hides content; behaviour stays visible.** rclone concedes the first half itself:
+   *"Crypt stores modification times using the underlying remote"* (<https://rclone.org/crypt/>).
+   What the provider keeps regardless of blob opacity is object count, size distribution,
+   mtimes, upload cadence, source IPs, account identity and the access graph. The legal reach
+   question is about the **account**, not the blob: ADR-154 `:57-58` records exactly that for an
+   accepted destination — *"the controller is a US company, so CLOUD Act reach applies wherever
+   the bucket sits"* — which is why that ADR calls its EU region a posture choice and names the
+   credential and the producer's own encryption as the controls that actually bind. All three
+   providers here are US-controlled, so encrypting the payload changes what a compelled
+   disclosure yields *in content*, not what the account is or who it belongs to.
+4. **Using the infrastructure is itself the signal, and the filter is on providers.** ToS
+   acceptance, account linkage (the 15 GB is one identity across Gmail, Photos and Drive — the
+   same account that reads mail), demonstrated demand for the product line, and behavioural data
+   usable for product and model decisions are all bought by storing 11.3 GB there, whether or not
+   one byte is readable. "The vendor cannot read my bytes" and "I am not a customer of this
+   vendor" are different claims, and only the second is what the filter asks for.
+5. **B9 turns the crypt key into C4 material — the heaviest custody in the system, bought to save
+   cents.** `docs/conventions/backup-classes.md:82` (B9): *"Ciphertext without an offsite-verified
+   key is not a copy"* — the key must itself be offsite **and** air-gapped, and its restore must be
+   proven by opening one object on a fresh device. A `crypt` layer therefore mints a new C4
+   object: its password (with the salt and any config carrying them) under air-gap custody plus a
+   decryption drill, whose loss converts a verified copy into permanently unreadable bytes. The
+   accepted destination adds no such object — ADR-154 d6 keeps the producer's encryption as the
+   control and interposes no layer — so the ≈$6.70/yr leg carries a credential ceremony and no
+   new key-custody burden. Seven dollars a year to *avoid* an air-gap drill is the arithmetic; a
+   free tier that mandates one is the expensive option.
+6. **The T5 irony: the only tier big enough fits exactly the shape T5 forbids.** The
+   offsite-mandatory unit is one bucket, **10.5 GiB = 11.3 GB** (`backup-classes.md` §6), and the
+   destination peak is `S × (N + 1)`. Against Google's 15 GB: one mutable copy (11.3 GB) fits;
+   `N = 1` (22.5 GB) is already over by 7.5 GB; `N = 7` (90.2 GB) is six times the tier — all
+   before the crypt layer's own overhead. And the row that fits is the one **T5** rejects
+   (`cloud-storage-transport.md:49`: *"Destinations are dated, never a single mutable mirror"*),
+   because the next run overwrites the last good copy and destroys the evidence while doing it.
+   Even on arithmetic's own terms the bypass buys the forbidden shape: 15 GB accommodates a design
+   that is not a backup.
+
+**Two failures that are independent of encryption**, recorded because they disqualify the class
+under the transport convention whatever a future reader thinks of the filter:
+
+- **T3 fails on the credential, not on the crypto.** rclone's `drive` scopes are `drive`,
+  `drive.readonly`, `drive.file`, `drive.appfolder` and `drive.metadata.readonly`
+  (<https://rclone.org/drive/>); OneDrive's are `Files.Read`, `Files.ReadWrite`, `Files.Read.All`,
+  `Files.ReadWrite.All` (<https://rclone.org/onedrive/>). No scope in either set grants write while
+  withholding delete, so append-only cannot be minted (`cloud-storage-transport.md:47`). That is
+  the difference from B2, where `b2_create_key` takes capabilities as a list and
+  write-without-delete is a product (ADR-154 d3).
+- **iCloud is not an automatable remote at all.** rclone's `iclouddrive` backend requires the
+  regular Apple ID password **plus 2FA** — *"App-specific passwords are not accepted"* — and on
+  an account with Advanced Data Protection it requests PCS cookies after 2FA, which *"Apple may
+  require approval on a trusted device before … issued"* (<https://rclone.org/iclouddrive/>). A
+  full account password in the cluster is T3's worst case, and a leg that can block on a human
+  tapping a trusted device is the unattended failure **T4** exists to prevent.
+
+None of the three is in T9's supported backend set (`cloud-storage-transport.md:53`), so each
+would also need a T9 amendment before it could be named in a plan. No such amendment is proposed
+here: the class is out on doctrine, and the transport failures above only mean the doctrine is
+not being paid for in lost capability.
+
+**Explicit non-goals.** This subsection does not claim that Google Drive, OneDrive or iCloud are
+insecure, that their client-side encryption is broken, or that nobody should use them — for
+another threat model they are ordinary products, and none of that is at issue. It does not
+re-open §2 or §7: paid cents on B2 remain the destination answer, and no decided verdict is
+revised. It makes no jurisdiction argument either, because the class is excluded before
+jurisdiction is reached — which is why the matrix has no row for it. What it records is one
+owner's filter and its technical consequences, so a future session reads a decision instead of
+rediscovering a temptation.
+
 ## 3. Price curve, with the answer at 100 GB
 
 Monthly / per year, single copy, restore included:
@@ -216,6 +326,10 @@ justified by closing this gap, because it does not close it.
 5. **If the NAS is bought anyway**, it is copy #2 indoors; the offsite leg still exists
    for the small canonical set.
 
+**Rung 0, before any rung above:** Google Drive, OneDrive and iCloud are excluded by doctrine
+rather than by arithmetic, and no ceiling they offer reopens them. §2.1 records the decision and
+why client-side encryption does not rehabilitate them.
+
 ## 8. What this changes in the repo
 
 - **ADR-047's "media needs no offsite" clause stays true for the bytes** and gains a named
@@ -306,6 +420,19 @@ not a skill — a skill loads by description match and cannot detect silence.
     therefore confirmed rather than revisited: **paid cents on B2 remain the answer**. Stacking
     free tiers would buy a mint, a rotation path, a remote definition, a freshness alert and a
     silent-stop failure mode *per provider*, to displace a bill of ≈$6.70/yr.
+11. **Hetzner Object Storage clears T3 on paper — the one EU result that changes the
+    comparison.** Unlike the Storage Box rows in §2 (SFTP, no scoping), the S3 object product
+    documents per-action bucket policies: an Allow on `s3:PutObject` + `s3:GetObject` +
+    `s3:ListBucket` without any `s3:DeleteObject*` is a genuine write-without-delete key
+    (`docs.hetzner.com/storage/object-storage/faq/s3-credentials/`, "restrict the key
+    permissions to specific actions"), plus Object Lock (legal hold + retention),
+    versioning, lifecycle and SSE-C. So on capability it stands next to B2, under
+    DE/EU jurisdiction instead of a US company — at roughly **EUR 11.70/TB/mo
+    (secondary-sourced)** against B2's $6.95/TB/mo, i.e. ≈€11/yr vs ≈$6.70/yr at this
+    payload, and with egress pricing still unread. It is therefore the named EU fallback
+    (jurisdiction hardening, or B2 repricing), not a free-tier play: there is no permanent
+    free tier to stack. Live-test before adopting: mint the scoped key, prove a denied
+    delete, and confirm egress fees — documentation-read, not measured.
 
 ## References
 

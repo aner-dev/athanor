@@ -204,11 +204,13 @@ measurement — it tests the control, not the data.
 Rung 2 is the one people skip, and the wrapper cannot produce it: `delete` exits
 64 before rclone reaches the network, so the refusal observed would be the
 wrapper's, not B2's. The honest shape is one human-authorized API operation with
-the mirror key — `b2_hide_file` is the cheapest, because B2 documents it as
-needing **`writeFiles` *and* `deleteFiles`**, so a delete-less key must be
-refused (`401 unauthorized`); and if it were not refused, a hide is a
-recoverable version state, not a destruction (`--b2-hard-delete` stays off). Run
-it against a **throwaway object inside a dated prefix**, record the status code,
+the mirror key — a real delete (`b2_delete_file_version`, or S3 `DeleteObject`)
+against a **throwaway object inside a dated prefix**, expecting refusal
+(`401`/`403 unauthorized`). Do NOT use `b2_hide_file` as the probe: the vendor
+capability page lists it under **`writeFiles` only**, so the delete-less mirror
+key returns 200 and a refusal-probe built on it reads as a failed credential.
+A hide is a recoverable version state, not a destruction (`--b2-hard-delete`
+stays off) — but it proves nothing about the key. Record the status code,
 and never retry it to "make sure".
 
 *Unverified:* rungs 0–2 have not been run against the live bucket yet — the leg

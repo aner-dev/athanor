@@ -1,0 +1,237 @@
+# Unit tests for the datapath/storage container-health alert.
+#
+# rule_crd: infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/datapath-container-health-rule.yaml
+#
+# Rule under test: group `datapath.container.rules` of the CRD named above
+# (odd/tasks/datapath-alerting.md, specs S1-S6; T5 calibration, L6-L7 evidence).
+# The `rule_crd:` header above is what `tests/observability/run-rule-tests.sh`
+# reads to decide which VMRule to extract; without it the runner would extract
+# plane-coverage-rule.yaml and every alertname below would be unknown to the tool.
+#
+# Runner: `tests/observability/run-rule-tests.sh` (extracts `.spec.groups` from
+# the VMRule and runs vmalert-tool against it; this file declares the scratch
+# name `rules.yaml`).
+#
+# ONE ARM, CrashLoopBackOff ONLY. The second arm
+# (`DatapathContainerRestartingRepeatedly`, `restarts > 3` per hour) was removed:
+# it paged on the healthy 2026-11-24 control boot, and its input metric is the
+# reason - at 2026-11-24T12:15:00Z `kube_pod_container_status_restarts_total`
+# for `cilium-agent` matches ONE series with value 6, `increase(...[1h:1m])` = 6
+# and `resets(...)` = 0, i.e. the counter really grows by 6 in the hour of a boot
+# other measurements treat as a single restart. There is no grace that makes a
+# 6-restart boot look like a 1-restart boot, so the arm was removed rather than
+# tuned (L7). Every assertion below therefore targets
+# `DatapathContainerCrashLooping` only.
+#
+# WHAT THESE TESTS EXIST TO PREVENT
+#   (1) The 2026-11-26 incident: a datapath agent died and NOTHING fired - not
+#       for the container, not for the pods stuck in `PodInitializing` behind
+#       it. The fix cannot be "alert on any restart", because this cluster is
+#       powered off and on every day and the boot kills ~40 containers
+#       cluster-wide with `reason=Unknown` (8 boots in 7 days, L4). A rule that
+#       pages on a restart pages every morning and is muted within a week (S4).
+#   (2) The T5 CALIBRATION DEFECT, which is why this file has a healthy-boot
+#       case at all. The first cut sized the grace from the worst observed storm
+#       (2h / 3h). On 2026-11-22T12:10Z the node had been up 2317s (38m) with
+#       `longhorn-csi-plugin` crash-looping for ~70 minutes and the rule was
+#       loaded with `health=ok` while returning an EMPTY set: a valid rule
+#       silently suppressing a real incident. A suite that only encoded the storm
+#       could not see it, so this file encodes the CONTROL BOOT too, and every
+#       case sits at a stated distance from boot.
+#
+# THE HEALTHY-BOOT CONTROL IS THE FIRST CASE (marked `HEALTHY-BOOT CONTROL`).
+#   It is the 2026-11-24 boot: node not cordoned, nothing in CrashLoopBackOff,
+#   the plane's expected boot restart, asserted at boot+20m - which is OUTSIDE
+#   the 15m grace (the real 12:00Z instant was 1706s after boot, inside it; 20m
+#   is the stricter point). Two things are pinned together: the grace is short
+#   enough that boot+20m is already armed, and the arm is still silent because
+#   the container recovered, not because the rule is sleeping. With the shipped
+#   7200s grace this assertion passed for the wrong reason; the incident case at
+#   boot+38m is what fails under it.
+#
+# CLOCK: vmalert-tool's unittest clock is NOT the wall clock - it is a fixed
+# epoch, and this file depends on it exactly. Measured against the committed
+# image (2026-11-26, `docker.io/victoriametrics/vmalert-tool:latest`):
+#
+#     time() == 946684800 + eval_time          (946684800 = 2000-01-01T00:00:00Z)
+#
+#   verified by recording `time()` at `eval_time: 4m` -> 946685040, and by
+#   `time() - max(node_boot_time_seconds)` with the boot pinned to 946684800 ->
+#   240s. The earlier version of this header claimed `time()` was the real wall
+#   clock; it is not, and the two sentinels it used (`1` = far past,
+#   `9999999999` = far future) only proved the coarse inside/outside split.
+#
+#   So a boot at the clock base gives `elapsed == eval_time`, which is what makes
+#   an exact "boot + N minutes" expressible:
+#     - `node_boot_time_seconds: 946684800` -> `time() - boot` == eval_time, so
+#       `eval_time: 5m` IS "boot + 5 minutes" (inside the 900s grace) and
+#       `eval_time: 38m` IS "boot + 38 minutes" (outside it).
+#     - `node_boot_time_seconds: 1` -> `time() - boot` is ~9.47e8: the far-past
+#       sentinel for "no boot anywhere near this sample" (steady state).
+#   If a future vmalert-tool changes that base, the inside-the-grace cases fail
+#   LOUDLY (they would move outside the grace and page); they cannot silently
+#   pass. The grace is 900s (15m) with `for: 10m` on top, so the page for a
+#   boot+38m observation is already firing at boot+25m - 38m is not near an edge.
+#
+# vmalert-tool exports the rule group's own labels with an `exported_` prefix
+# (the runner passes --disableAlertgroupLabel), so `alertgroup` arrives here as
+# `exported_alertgroup`. That is a harness quirk, not something the production
+# rule does.
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+tests:
+  # ================================================ THE HEALTHY-BOOT CONTROL
+  # THE CASE THAT GUARDS THE SHORTENED GRACE. The 2026-11-24 control boot
+  # (docs/research/postmortem-2026-11-26-cordon-csi-outage.md §3): the node was
+  # NOT cordoned, `longhorn-csi-plugin` was ready 6 minutes after boot, and
+  # nothing failed. Nothing is in CrashLoopBackOff and the plane's expected boot
+  # restart is there (reason=Unknown - the CRI signature of the shutdown).
+  # Asserted at boot+20m, i.e. past the 15m grace: the shortened budget must NOT
+  # page on a healthy boot, and the arm must be silent because the container
+  # recovered - not because it is still inside a 2h window.
+  - name: "HEALTHY-BOOT CONTROL: the 2026-11-24 boot recovers and pages nothing at boot+20m"
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '946684800+0x120'
+      - series: 'kube_pod_container_status_restarts_total{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin"}'
+        values: '0x1 1x119'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="Unknown"}'
+        values: '1x120'
+    alert_rule_test:
+      # boot+20m = 1200s is past the 900s grace, and the container is running:
+      # silence here is "nothing failed", which is the whole claim of the
+      # shortened budget. Note the rule no longer reads restarts_total at all
+      # (one arm, CrashLoopBackOff only), so the count above can never page.
+      - eval_time: 20m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []
+
+  # ----------------------------------------------------- S4 (a) storm in grace
+  # THE DAILY BOOT STORM, INSIDE THE GRACE: the plane crash-loops and restarts up
+  # to 9 times in the first minutes of the boot. This is the expected morning,
+  # not a failure, and it must NOT page. Timed at boot+5m (300s, well inside the
+  # 900s grace) and boot+14m (840s, the last whole minute inside it), because the
+  # budget is now minutes, not hours.
+  - name: the boot storm inside the grace restarts and crash-loops the plane without paging
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '946684800+0x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_restarts_total{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin"}'
+        values: '0+1x10 9x110'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="Unknown"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []
+
+  # ------------------------------------------------ S1/S2 the real 11-22 shape
+  # THE INCIDENT THE OLD GRACE HID: 2026-11-22T12:10Z, node cordoned, the CSI
+  # plugin crash-looping for ~70 minutes, node up 2317s = 38m. Under the shipped
+  # 7200s grace this returned an empty set; under 900s it pages, with the reason
+  # in the payload (S2). The `for: 10m` means the page lands at boot+25m.
+  - name: the 2026-11-22 cordoned boot pages on the crash-loop arm
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '946684800+0x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_restarts_total{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin"}'
+        values: '0+1x10 9x110'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="Unknown"}'
+        values: '1x120'
+    alert_rule_test:
+      # boot+14m = 840s: still inside the 15m grace, so a 70-minute loop is not
+      # yet loud. This is the deliberate cost of the grace: 14 minutes of
+      # patience, not two hours of it.
+      - eval_time: 14m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []
+      # boot+38m = 2280s = the real observation (node up 2317s).
+      - eval_time: 38m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: longhorn-system
+              pod: longhorn-csi-plugin-lb2sj
+              container: longhorn-csi-plugin
+              last_reason: Unknown
+              exported_alertgroup: infrastructure
+            exp_annotations:
+              summary: "longhorn-csi-plugin in longhorn-system/longhorn-csi-plugin-lb2sj is stuck in CrashLoopBackOff"
+              description: "reason=CrashLoopBackOff, last termination reason=Unknown. The longhorn-csi-plugin container of pod longhorn-csi-plugin-lb2sj in namespace longhorn-system has not started successfully for more than 10 minutes outside the 15 minute post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
+
+  # ------------------------------------------------- S1 (one pod, two containers)
+  # THE CSI FAILURE CHAIN, and the accepted cost of covering it: the pod that
+  # breaks volume attach fails on TWO containers (the plugin and the node driver
+  # registrar that waits on `/csi/csi.sock`), so one pod event raises TWO alerts.
+  # There is no dedupe by design - this case pins both facts so a future reader
+  # does not "fix" the duplication by dropping node-driver-registrar.
+  - name: both containers of the CSI pod are covered and each raises its own alert
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '1+0x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="node-driver-registrar",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="Error"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="node-driver-registrar",reason="Error"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: longhorn-system
+              pod: longhorn-csi-plugin-lb2sj
+              container: longhorn-csi-plugin
+              last_reason: Error
+              exported_alertgroup: infrastructure
+            exp_annotations:
+              summary: "longhorn-csi-plugin in longhorn-system/longhorn-csi-plugin-lb2sj is stuck in CrashLoopBackOff"
+              description: "reason=CrashLoopBackOff, last termination reason=Error. The longhorn-csi-plugin container of pod longhorn-csi-plugin-lb2sj in namespace longhorn-system has not started successfully for more than 10 minutes outside the 15 minute post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
+          - exp_labels:
+              severity: critical
+              namespace: longhorn-system
+              pod: longhorn-csi-plugin-lb2sj
+              container: node-driver-registrar
+              last_reason: Error
+              exported_alertgroup: infrastructure
+            exp_annotations:
+              summary: "node-driver-registrar in longhorn-system/longhorn-csi-plugin-lb2sj is stuck in CrashLoopBackOff"
+              description: "reason=CrashLoopBackOff, last termination reason=Error. The node-driver-registrar container of pod longhorn-csi-plugin-lb2sj in namespace longhorn-system has not started successfully for more than 10 minutes outside the 15 minute post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
+
+  # ------------------------------------------------------------- S4 boundary
+  # A RESTART IS NOT A FAILURE, and with one arm it is not even an input: this
+  # case keeps a single restart outside any grace window and asserts silence.
+  # It is the boundary the removed rate arm used to cross (a healthy boot can
+  # report 6 restarts in an hour - L7), so it also documents what "no rate-based
+  # alert" means: a lone restart is a rollout, a config reload or a kubelet
+  # quirk, and it stays quiet.
+  - name: a single restart outside the grace window stays silent
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '1+0x120'
+      - series: 'kube_pod_container_status_restarts_total{namespace="kube-system",pod="cilium-operator-75cbb6d94b-jmmfj",container="cilium-operator"}'
+        values: '0x5 1x115'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="kube-system",pod="cilium-operator-75cbb6d94b-jmmfj",container="cilium-operator",reason="Error"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []

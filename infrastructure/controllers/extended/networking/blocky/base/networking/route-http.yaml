@@ -1,4 +1,16 @@
 # apps/dns-system/blocky/base/httproute.yaml
+#
+# T5 (ADR-119 §4): gated at the edge like every other browser-only UI. This is
+# the LIVE copy — infrastructure/controllers/extended/networking/kustomization.yaml
+# includes ./blocky/production and not ./blocky-ui/production.
+#
+# There is a second, identical HTTPRoute in blocky-ui/base/networking/route-http.yaml
+# that ships the same namespace/name/hostname. It is dormant (its overlay is
+# commented out), but it is not absent: the identity-plane coverage check reads
+# files, not the cluster, and it takes the FIRST route it finds for a hostname.
+# Gating BOTH copies is what keeps the gate honest — a filter here and none there
+# could pass or fail depending on file iteration order. When the blocky-ui
+# duplicate is retired, this note and that copy go with it.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -18,6 +30,33 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # Edge ExternalAuth — the DNS admin UI is browser-only. Unreachable
+      # Authelia ⇒ 403 (no failOpen in the CRD). Break-glass = revert this block.
+      # Cross-namespace backendRef ⇒ apps/authelia/base/networking/
+      # reference-grant.yaml names the `blocky` namespace.
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401, never the 302 login redirect (post-#425 proof).
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
       backendRefs:
         - name: blocky
           port: 4000

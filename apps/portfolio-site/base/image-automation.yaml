@@ -22,7 +22,12 @@ metadata:
   name: portfolio-site
   namespace: portfolio-site
 spec:
-  image: registry.athanor.local/athanor/portfolio-site
+  # TEMPORARY PLAINTEXT DOWNGRADE (gateway-envoy-repair R2): ClusterIP
+  # plain HTTP to dodge the broken Envoy :443 leg. REVERT to
+  # registry.athanor.local (+ TLS) when odd/tasks/gateway-envoy-repair.md
+  # Envoy leg is fixed.
+  image: forgejo-forgejo-http.forgejo.svc.cluster.local:3000/athanor/portfolio-site
+  insecure: true
   interval: 5m
   secretRef:
     name: portfolio-site-secrets

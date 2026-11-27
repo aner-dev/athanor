@@ -47,12 +47,14 @@ Two facts drive every rule below:
    - Do **not** tick `audit_log` (org-admin read), `notifications` (that is
      C3), `write:discussion`, `public_repo` (redundant with `repo`),
      `user:email` or `user:follow` (write on your own account).
-4. In the terminal that runs the agent, log in. **Answer "Skip" to the SSH
-   key upload** — the key is already registered, and re-uploading it fails
-   with "key is already in use" and aborts the flow:
+4. **Human-only, interactive:** in the human's own terminal, log in. An agent
+   never runs this command — it writes to the keyring; agents use the harness
+   (`c1a`/`c3`) instead. **Answer "Skip" to the SSH key upload** — the key is
+   already registered, and re-uploading it fails with "key is already in use"
+   and aborts the flow:
 
    ```sh
-   gh auth login
+   gh auth login   # human-only: interactive keyring path, never an agent command
    # GitHub.com -> HTTPS -> Skip (SSH key upload) -> Paste an authentication token
    ```
 
@@ -86,15 +88,23 @@ mise run gh:agent -- --credential c1 api user     # C1 from OpenBao, no keyring 
 mise run gh:issue:new -- --credential c1 --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
 ```
 
+Every `mise run gh:*` entry point defaults to an **OpenBao** class — `c1a`
+for `gh:whoami`, `gh:issue:new` and `gh:agent`, `c3` for `gh:notify:poll` and
+`gh:notify:push`, `broker` for `gh:token` — and a failed OpenBao read is
+fatal: it names the record path and the property and never falls back to the
+keyring. The keyring is reachable only by asking for it, with `--credential
+human` (or `--profile human` on the harness).
+
 Rotating C1 means writing the new value to **both** places (one mint, two
 writes), then revoking the old token in the GitHub UI.
 
 ### Verify (by effect, never by printing the value)
 
 ```sh
-mise run gh:whoami          # profile, host, gh version, account name
-gh auth status              # names + "Token scopes:" line — no token value
-gh api user --jq .login     # the account that will act
+mise run gh:whoami                            # profile, host, record/property, account name
+mise run gh:whoami -- --credential c1         # the human acting account, from OpenBao
+scripts/gh-harness.sh --credential c1 run api user --jq .login   # the account that will act
+gh auth status                                # human/keyring path only: names + "Token scopes:"
 ```
 
 Expect: account `aner-dev` (or `aner` if you switched), scopes
@@ -294,8 +304,8 @@ works.
   `GH_TOKEN`:
 
   ```sh
-  mise run gh:notify:poll -- --credential c3
-  mise run gh:notify:push -- --credential c3
+  mise run gh:notify:poll     # c3 is the default for both notify tasks
+  mise run gh:notify:push
   ```
 
   The host copy and the workload copy are two records with one rotation
@@ -304,7 +314,7 @@ works.
 ### Verify
 
 ```sh
-gh api -i /notifications | grep -i '^expires-at:'
+scripts/gh-harness.sh --credential c3 run api -i /notifications | grep -i '^expires-at:'
 ```
 
 A classic PAT carries an expiry header. The poller prints it on every run
@@ -361,14 +371,15 @@ Never derive an expiry by reading a token. Read the header, or the
 
 | Command | Expected |
 | :--- | :--- |
-| `mise run gh:whoami` | profile, host, version, account name — no token line |
-| `gh auth status` | account + `Token scopes:` (classic) |
-| `gh api user --jq .login` | the acting account |
-| `mise run gh:issue:new -- --repo OWNER/REPO --title "..." --body-file B` | a DRAFT with the acting account, nothing published |
-| `mise run gh:issue:new -- --credential c1a --repo OWNER/REPO --title "..." --body-file B` | the same, under the agent identity |
+| `mise run gh:whoami` | profile, host, gh version, account name and the OpenBao record/property it came from — no token line, no keyring read |
+| `gh auth status` | human/keyring path only: account + `Token scopes:` (classic) |
+| `scripts/gh-harness.sh --credential c1 run api user --jq .login` | the acting account of that credential (OpenBao, no keyring read) |
+| `mise run gh:issue:new -- --repo OWNER/REPO --title "..." --body-file B` | a DRAFT with the acting account from OpenBao (c1a default), nothing published |
+| `mise run gh:issue:new -- --credential c1 --repo OWNER/REPO --title "..." --body-file B` | the same draft under the human credential — still from OpenBao, no keyring read |
 | `mise run gh:agent -- api user` | the **agent** acting account, materialised from OpenBao — no token in the output |
 | `mise run gh:agent -- --credential c1 api user` | the **human** acting account, materialised from OpenBao — no keyring read, no access dialog |
-| `gh api -i /notifications` | HTTP 200 + `expires-at` header (C3) |
+| `mise run gh:token -- --purpose repo-metadata --ttl 15` | an installation token on stdout once, plus the `token_sha256=` audit line on stderr |
+| `scripts/gh-harness.sh --credential c3 run api -i /notifications` | HTTP 200 + `expires-at` header (C3) |
 | `mise run bao:audit --live` | green (C3/C2 payloads) |
 
 ## Troubleshooting
@@ -381,10 +392,10 @@ Never derive an expiry by reading a token. Read the header, or the
 | the agent profile behaves like the human account | the profile has no `hosts.yml` entry for the host and `gh` fell back to the keyring — provision the profile (standard §1) |
 | `gh api notifications` → 403 | fine-grained token; the API needs a classic `notifications` PAT (C3) |
 | `gh api` → 401 right after injecting a token | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
-| every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the agent path (`--credential c1a`/`c3`), which reads OpenBao instead — standard §1 |
-| `cannot read the agent credential from OpenBao` | `BAO_ADDR` / `BAO_TOKEN` missing, or the OpenBao port-forward is down (`eval "$(mise run bao:auth)"` for the token) |
+| every `gh` command pops a KeePassXC access dialog | a bare `gh` (or an explicit `--credential human`) reads the keyring, and KeePassXC 2.7 authorises per D-Bus connection. Route the command through `scripts/gh-harness.sh` / `mise run gh:*`, whose defaults are the OpenBao classes (`c1a`, `c3`) — standard §1. A dialog on `mise run gh:*` instead means the one `bao:auth` root-token pop-up, or that the KeePassXC machine DB is not provisioned: both live outside the gh credential path |
+| `cannot read property '…' from OpenBao (secret/data/host/agent/gh)` | the harness names the record and the property and stops there — there is no keyring fallback. Reachability before the token (`mise run` already defaults `BAO_ADDR=https://bao.athanor.local`, ADR-118, and a manual forward is break-glass), then one authorised pop-up per shell: `eval "$(mise run bao:auth)"`, keyfile-first so it is dialog-free once the machine DB exists. `property '…' not found` means the record lacks that property — fix the record, never the harness |
 | `an env token (GH_TOKEN/GITHUB_TOKEN) is already set` | exactly one credential in play: unset the inherited token, or ask for the class you want |
-| `gh` fails with `{"message": "Requires authentication"}` | the credential is in the keyring and the vault is closed: the Secret Service exposes nothing. Use the OpenBao path (`--credential c1`/`c1a`/`c3`) |
+| `gh` fails with `{"message": "Requires authentication"}` | a bare `gh` is reading the keyring while the vault is closed, so the Secret Service exposes nothing. Use the OpenBao path instead: `mise run gh:*` (defaults `c1a`/`c3`) or `--credential c1`/`c1a`/`c3` on the harness |
 
 ## References
 

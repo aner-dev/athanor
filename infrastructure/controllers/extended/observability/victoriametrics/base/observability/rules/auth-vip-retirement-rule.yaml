@@ -1,0 +1,90 @@
+# The retirement condition of the identity-plane TLS bridge, as an alert.
+#
+# POSITIVE-ALERT FILE - unusual for this repository, and labelled as such.
+# Almost every rule here fires when something breaks. `AuthVipHandoffWorking`
+# fires when something STARTS WORKING: pod-originated traffic to the internal
+# Gateway VIP (192.168.100.241) has completed for 30 minutes with
+# `Host: auth.athanor.local`, which makes the workaround redundant.
+#
+# The condition it watches, from docs/research/postmortem-2026-11-15-datapath-handoff.md
+# §6 S2/S3: a pod dialling the Gateway VIP does not complete, so Authelia is
+# published to in-cluster OIDC clients through the TLS bridge
+# `authelia-in-cluster-issuer` (ClusterIP 10.43.250.10) plus `hostAliases` in
+# the consumers (Forgejo, Grafana). The bridge must be deleted once the
+# hand-off works; the upstream defect (Cilium) is still open with no date, so
+# the condition is "the path works", never "a date arrived". Nobody should have
+# to remember to re-test it: the measurer is
+# probes/auth-vip-probe.yaml (VMProbe job `blackbox-auth-vip`, module
+# `auth_vip_tls_host`, blackbox-exporter config).
+#
+# Why `severity: info` and not warning: a red probe is the documented, expected
+# state today. The only thing worth notifying is its success. It routes through
+# the default receiver (alertgroup observability is not in the ntfy route
+# table), fires once, and repeats on the 12h cycle until the bridge is retired
+# - which also retires this rule, so it cannot become permanent noise.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: auth-vip-retirement
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+    athanor.io/environment: production
+    athanor.io/criticality: tier-2
+    athanor.io/network-zone: observability
+spec:
+  groups:
+    - name: identity.auth-vip.rules
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        # The positive condition. `for: 30m` is the dwell time: vmalert has to
+        # evaluate it true on every cycle for half an hour, so one successful
+        # probe after a restart, or an intermittent path, does not count.
+        - alert: AuthVipHandoffWorking
+          expr: probe_success{job="blackbox-auth-vip"} == 1
+          for: 30m
+          labels:
+            severity: info
+            job: "blackbox-auth-vip"
+          annotations:
+            summary: "Pod traffic to the Gateway VIP now completes - the identity-plane TLS bridge is retirable"
+            description: >-
+              probe_success{job="blackbox-auth-vip"} has been 1 for 30 minutes:
+              a blackbox pod reaches https://192.168.100.241/ with Host and SNI
+              auth.athanor.local and gets the identity plane's answer back
+              (200 or 302). ACTION: retire the bridge - delete
+              authelia-in-cluster-issuer (Deployment, Service 10.43.250.10,
+              ConfigMap, Certificate, CNP) and the hostAliases that send
+              consumers to it (Forgejo, Grafana), then drop the
+              forgejo/grafana -> bridge ingress and egress CNP lanes. EXPIRY OF
+              THE CONDITION: the upstream pod->VIP hand-off defect is open with
+              no date (docs/research/postmortem-2026-11-15-datapath-handoff.md
+              S3), so this alert is the trigger, not a schedule; if the path
+              regresses the alert resolves and the down rule below says
+              whether the watcher itself went blind.
+        # The down-side rule every probe job needs (C1/C2/C5 in
+        # scripts/check-vmrules.sh: absent() arm, static labels.job, and the
+        # inventory coverage the job is registered under in
+        # tests/observability/expected-targets.yaml). It is NOT the retirement
+        # condition, and it is not "the bridge is still needed": it means the
+        # WATCHER stopped watching - the probe job has no scrape at all, so no
+        # one would ever see the positive rule fire. A silent watcher on the
+        # only signal that retires a workaround is the failure mode this arm
+        # exists to end (B5).
+        - alert: SyntheticAuthVipProbeDown
+          expr: up{job="blackbox-auth-vip"} == 0 or absent(up{job="blackbox-auth-vip"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-auth-vip"
+          annotations:
+            summary: "The identity-plane VIP watcher is not running"
+            description: >-
+              The blackbox probe job "blackbox-auth-vip" reports no successful
+              scrape for more than 10 minutes, so the retirement condition of
+              authelia-in-cluster-issuer is unmeasured. Expected probe_success
+              today is 0 (pod -> Gateway VIP does not complete); a missing
+              probe job is a different fault: the VMProbe, the blackbox module
+              auth_vip_tls_host, or the probe scrape is broken.

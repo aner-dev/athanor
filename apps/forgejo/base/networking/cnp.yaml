@@ -30,11 +30,14 @@ spec:
             - port: "2222"
               protocol: TCP
 
-    # 1b. Internal SSH access from the Flux source-controller.
-    #     source-controller is the pod that fetches GitRepository; it is not
+    # 1b. Internal SSH + HTTP/registry access from the Flux source-controller.
+    #     source-controller fetches GitRepository over SSH and OCIRepository
+    #     over the in-cluster Forgejo service HTTP port. It is not
     #     notification-controller and does not arrive as world, host, or
-    #     ingress. The least-privilege lane is its SA + namespace pin on SSH.
-    #     Egress is already allowed by the flux-operator CNP.
+    #     ingress. The least-privilege lane is its SA + namespace pin on both
+    #     ports. Egress is already allowed by the flux-operator CNP. The :3000
+    #     half was proven necessary on 2026-11-20 when the Tankarr
+    #     OCIRepository SYN timed out at the Forgejo endpoint.
     - fromEndpoints:
         - matchLabels:
             io.cilium.k8s.policy.serviceaccount: "source-controller"
@@ -42,6 +45,8 @@ spec:
       toPorts:
         - ports:
             - port: "2222"
+              protocol: TCP
+            - port: "3000"
               protocol: TCP
 
     # 1c. Internal SSH access from the Flux image-automation-controller.
@@ -61,6 +66,42 @@ spec:
             - port: "2222"
               protocol: TCP
 
+    # 1d. Internal HTTP access from the Flux image-reflector-controller.
+    #     TEMPORARY (gateway-envoy-repair R2): the reflector scans the
+    #     registry over ClusterIP plain HTTP while the Envoy :443 leg is
+    #     broken; it was never on the allow-list (always via gateway).
+    #     Same lane as 1b/1c: Tier 1 SA + namespace pin per ADR-086.
+    #     REVERT (remove this rule) when the Envoy leg is fixed and the
+    #     ImageRepository points back at registry.athanor.local via gateway.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "image-reflector-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
+    # 1e. Internal HTTP from the Authelia in-cluster TLS bridge to :3000.
+    #     WHY: odd/tasks/forgejo-registry-in-cluster-bridge.md S1/S3 — the
+    #     bridge proxies forgejo.athanor.local and registry.athanor.local to
+    #     this backend, so the realm + /v2/ legs arrive with the bridge pod's
+    #     identity, not source-controller's. The Service is DNAT'd to the pod,
+    #     and Cilium evaluates after DNAT, so an address lane would miss; the
+    #     Tier 0 peer (app name + namespace, ADR-086, Gate A exact / Gate C
+    #     short form) is the same one already used by the bridge's own egress
+    #     (this file, egress rule 2). Port 3000 is the Forgejo container port.
+    #     This lane is additive only: source-controller's 1b and the world /
+    #     ingress lane 3 are unchanged, so no scope is widened.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
     # 2. Internal HTTP access from Forgejo Runner
     # Namespace-only match: runner pods carry the chart-generated name
     # (forgejo-runner-forgejo-runner-hr), never the bare app name, so a
@@ -74,11 +115,30 @@ spec:
             - port: "3000"
               protocol: TCP
 
+    # 2b. Internal HTTP access from Renovate CronJob.
+    # Namespace-only match (ADR-040 style, same as rule 2): the renovate
+    # namespace holds only the CronJob, so namespace IS the trust boundary.
+    # Proven by cilium-dbg monitor: `Policy denied ... identity
+    # 118266->79189 ... -> :3000 tcp SYN` at the forgejo endpoint while the
+    # renovate egress map already allowed :3000 (renovate CNP toEndpoints).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "renovate"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
     # 3. HTTP UI/API/registry through the Gateway Envoy lanes (:80/:443).
-    # TLS terminates at the Gateway, so the backend sees plain HTTP and the
-    # L7 allow-all is restored (F2 ran pure-L4 here because Forgejo served
-    # TLS itself for the retired :9443 lane). `fromEntities` untouched — F1
-    # world handling is slice B, separate trigger.
+    # TLS terminates at the Gateway, so the backend sees plain HTTP.
+    # Pure L4 (no L7 `http: - {}`): the L7 allow-all added no security value
+    # (it allowed all HTTP anyway) but forced all host/world/ingress traffic
+    # through the Cilium Envoy L7 proxy (port 15565). On 2026-11-02 that proxy
+    # upstream broke cluster-wide (SYN_RECV pile-up, CT ProxyRedirect Tx 0,
+    # Envoy ingress-cluster cx_connect_fail, Gateway 503 global) while L4
+    # direct worked (kube-probe via L4, ClusterIP, vmagent). L4 restores
+    # readiness/endpoints without changing the allowed L3/L4 scope.
+    # `fromEntities` untouched — F1 world handling is slice B, separate trigger.
     - fromEntities:
         - ingress
         - world
@@ -87,9 +147,6 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
-          rules:
-            http:
-              - {}
 
     # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:
@@ -121,6 +178,38 @@ spec:
       toPorts:
         - ports:
             - port: "3000"
+              protocol: TCP
+
+  # EGRESS — native OIDC login via the public issuer (odd/tasks/forgejo-oidc-gateway.md
+  # S1/S3). Every server-side leg (discovery, token, userinfo, jwks) goes to
+  # https://auth.athanor.local over the internal Gateway: pod -> Gateway ClusterIP.
+  # `toCIDRSet` by address (not toServices/toEndpoints/toEntities): the Gateway
+  # ClusterIP is a Cilium L7 LB with no backend pod, so no peer selector can match
+  # it. ClusterIP reconfirmed by the feat/authelia lane at handoff (10.43.249.204);
+  # reconfirm at PR time with
+  # `kubectl -n kube-system get svc cilium-gateway-internal-gateway -o jsonpath`.
+  # DNS rides ccnp-global-dns-egress (ADR-037).
+  egress:
+    - toCIDRSet:
+        - cidr: 10.43.249.204/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. In-cluster OIDC issuer endpoint (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+    # an nginx proxy inside ns authelia terminates TLS for auth.athanor.local with
+    # the internal certificate and forwards to Authelia, so the issuer survives
+    # without ever touching the Gateway VIP. Identity lane: the proxy Service has
+    # pods behind it, so the flow is DNAT'd to a pod IP and the policy is evaluated
+    # post-DNAT against that identity (an address lane would match pre-DNAT and miss).
+    # This lane is additive: rule 1 above stays until the hand-off works.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "8443"
               protocol: TCP
 ---
 apiVersion: "cilium.io/v2"

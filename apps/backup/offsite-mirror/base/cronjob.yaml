@@ -1,0 +1,337 @@
+# offsite-mirror — the first working offsite leg: `athanor-backups` → Backblaze B2.
+#
+# Spec: odd/tasks/offsite-mirror.md (S3 credential shape, S4 the job).
+# Binding rules: docs/conventions/cloud-storage-transport.md (T1-T12).
+# Destination + key custody: docs/adr/154-backblaze-b2-as-offsite-destination.md.
+# Procedure: .agents/skills/rclone-transport/SKILL.md.
+#
+# vehicle: raw (ADR-113 / docs/conventions/chart-vehicle.md "raw ONLY for the
+# CronJob/static-route class with a recorded reason"). The reason, recorded
+# here and in base/README.md: this CronJob runs the repo's transport wrapper,
+# it needs no Service, no ingress and no PVC — app-template would add a
+# HelmRelease and an OCI digest pin for a pod spec that is already the whole
+# workload.
+#
+# THE B2 LEG RIDES AN IN-NAMESPACE FORWARD PROXY (the one release-managed
+# object in this tree, `helm-release-gost.yaml`). `toFQDNs` has no working
+# vehicle on this cluster — ADR-122 d1, measured `policy_l7_total{proxy_type=
+# "fqdn",received}=0` with 34 selectors loaded and an empty `fqdn cache list`
+# — so the FQDN peer this manifest used to declare never matched a packet and
+# the first real run died `no route to host` (see base/README.md, "Two first-
+# run signatures"). ADR-122 d2 ranks the in-cluster forward proxy FIRST, and this
+# namespace gets its own instance for the same reason `miniflux` runs
+# `miniflux-gost`: the `media` proxy admits namespace `media` only.
+# `HTTP(S)_PROXY` below points the mirror container at it and `NO_PROXY`
+# keeps the in-cluster legs (RustFS, the proxy's own Service name) direct.
+#
+# THE SOURCE IS THE S3 API, NOT THE DATA VOLUME. The first version mounted the
+# `rustfs-data` PVC read-only; the 2026-11-26 first run never scheduled
+# (`persistentvolumeclaim "rustfs-data" not found`) because a PVC is namespaced
+# and that claim lives in namespace `rustfs`. That error was only half of it:
+# a filesystem copy of RustFS's data directory moves its on-disk layout (data
+# plus metadata sidecars), not the bucket's objects, so it was not restorable
+# through the same API every producer writes with. Both halves, and why the
+# design was replaced instead of repaired, are in base/README.md.
+#
+# Retention of dated prefixes, N=7 (ADR-154 d5):
+#   The destination keeps the last 7 `YYYY-MM-DD/` prefixes. This manifest does
+#   NOT prune them, and it must not: executing retention needs the pruner key,
+#   which per ADR-154 d3 NEVER enters the cluster (the mirror key has no
+#   `deleteFiles`), and the wrapper refuses `delete`/`purge`/`sync`/`cleanup`
+#   in code (T11). Pruning is a human operation with the human-held pruner key,
+#   outside the cluster — "a provider-side lifecycle rule or a console action",
+#   which ADR-154 d4 narrows to the deliberate, reviewed human run.
+#   Peak at the destination is `S × (N + 1)` = 8 × ≈10.5 GiB ≈ 84 GiB
+#   (backup-classes.md §6 carries the same arithmetic).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-mirror
+  namespace: offsite-mirror
+spec:
+  # Daily at 17:00 UTC, after every producer this leg carries has written:
+  # Forgejo CNPG `ScheduledBackup` 10:00, Velero `file-daily` 14:30 and
+  # `media-canonical-daily` 14:45, Longhorn recurring jobs 03:00 (and the
+  # weekly backup Sunday 04:00). One run per day keeps RPO ≤ 24 h (C1) and
+  # costs one new dated prefix per day.
+  schedule: "0 17 * * *"
+  timeZone: "Etc/UTC"
+  # A second copy while the first is still writing would race on the same
+  # prefix; Forbid turns overlap into a skipped run instead of a torn one.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # One retry, then stop. A persistent failure (revoked key, wrong bucket,
+      # refused verb) must surface as a red Job — not disappear into an endless
+      # retry loop, and not be retried with a fresh dated prefix each attempt.
+      backoffLimit: 1
+      # 11 GiB at ~5 MB/s ≈ 40 min; a 20 Mbit/s upstream ≈ 80 min. Four hours
+      # is a ceiling that no healthy run reaches and that still bounds a hung
+      # transfer (rclone's own `--max-transfer` bounds bytes, not wall time).
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          # The cnp endpointSelector keys off this label — without it the job
+          # pod matches no policy and the cluster-wide default-deny
+          # (ccnp-global-zero-trust-baseline) drops every packet, so the run
+          # fails on DNS alone.
+          labels:
+            app.kubernetes.io/name: "offsite-mirror"
+            # Client half of the RustFS S3 AND (ADR-052 two-layer boundary):
+            # `ccnp-rustfs-s3-access` grants :9000 egress only to a pod whose
+            # namespace carries `athanor.io/s3-client: "true"` (namespace.yaml)
+            # AND whose pod carries this label. It is not only about egress:
+            # rustfs-policy's ingress is default-deny for cluster peers (it
+            # admits ingress/world/host), and `ccnp-rustfs-s3-ingress-contract`
+            # admits a *cluster client* on the same pair. Without this label the
+            # pod resolves DNS, passes its own egress rule, and is dropped at the
+            # server with no useful symptom.
+            athanor.io/requires-s3: "true"
+        spec:
+          serviceAccountName: default
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          # The official image runs as UID 0 (its config declares no `User`);
+          # an unattended transfer has no reason to be root. 65534 with an
+          # fsGroup keeps the emptyDir scratch writable and matches the
+          # restricted PSS profile of the namespace.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # WHY two images: scripts/cloud-transport.sh is bash (arrays,
+            # `${@:2}`), and the official rclone image is Alpine with busybox
+            # ash only — no bash. So the mirror runs in the official bash
+            # image and the *official rclone binary* is seeded into it from
+            # the digest-pinned rclone image: the enforcement wrapper and the
+            # transport binary both come from a pinned, official source, and
+            # the rclone binary is a statically linked Go executable (verified
+            # 2026-11-26: `file` on it reports "statically linked"), so copying
+            # it across images is safe.
+            - name: seed-rclone
+              image: docker.io/rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-c"]
+              args:
+                - cp /usr/local/bin/rclone /tools/rclone && chmod 0755 /tools/rclone
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # SEEDING A ~58 MiB FILE NEEDS MORE THAN 64Mi. Run 2
+                # (2026-11-26) died `Init:OOMKilled`: `cp` reads the rclone
+                # 1.76.0 binary (≈61 MB decimal ≈ 58 MiB, the size recorded in
+                # this file when the seeder was written) and writes it into the
+                # `tools` emptyDir, and the dirty page cache backing that write
+                # is charged to this container's cgroup — so peak ≈ binary size
+                # + `cp`'s buffer + ash RSS (~2 MiB). 64Mi was below the file
+                # alone; the copy never completed.
+                #   request 64Mi ≈ the measured footprint (so the scheduler
+                #     reserves what it really uses), limit 128Mi = 2.2× the
+                #     58 MiB write, which is also the Nano class ceiling in
+                #     docs/conventions/hardware-limits.md (50m/64Mi ->
+                #     100m/128Mi). No privileged bit and no writable rootfs is
+                #     needed: the only write target is the mounted emptyDir.
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  cpu: 100m
+                  memory: 128Mi
+              volumeMounts:
+                - name: tools
+                  mountPath: /tools
+          containers:
+            - name: mirror
+              # The wrapper is bash: the runtime image must provide it. Pinned
+              # by digest, and it already ships the CA bundle rclone needs for
+              # TLS to B2 (/etc/ssl/certs/ca-certificates.crt), so no cert
+              # volume is added. Digest read 2026-11-26 with
+              # `crane digest docker.io/library/bash:5.2`.
+              image: docker.io/library/bash:5.2@sha256:2cf7ddaf5f6369c16a0359e3bd48e54ada211a2e4e90d87532ad2958d642bdd5
+              imagePullPolicy: IfNotPresent
+              command: ["/usr/local/bin/bash", "-c"]
+              args:
+                # T4/T5: the wrapper injects `--immutable`, `--error-on-no-transfer`
+                # and `--ask-password=false` (never removable here), and the verb
+                # allowlist refuses everything destructive — `sync` included
+                # (T11). Exit 9 = nothing transferred = a failure, by design:
+                # a mistyped source path otherwise exits 0 and reads as success.
+                # The dated prefix is created per run (T5): no `current/`
+                # pointer, so a bad run can never overwrite the last good copy.
+                - |
+                  set -euo pipefail
+                  prefix="$(date -u +%Y-%m-%d)"
+                  exec /etc/cloud-transport/cloud-transport.sh copy \
+                    rustfs:athanor-backups \
+                    "athanor_b2:athanor-offsite-backups/${prefix}/"
+                    "--immutable=false"  # the source is a live Kopia repo: --immutable reads source changes as violations and aborts the copy
+              env:
+                # rclone must resolve from the seeded copy, and bash from the
+                # image's own /usr/local/bin.
+                - name: PATH
+                  value: "/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                - name: HOME
+                  value: "/tmp"
+                - name: XDG_CACHE_HOME
+                  value: "/tmp/cache"
+                # ---- the B2 leg's transport: an in-namespace gost forward
+                # proxy (ADR-122 d2.1; `helm-release-gost.yaml`). rclone is Go,
+                # so `http.ProxyFromEnvironment` reads the UPPERCASE trio; the
+                # `b2` backend then CONNECTs to `api.backblazeb2.com` and to
+                # whatever cluster/upload host the B2 API hands back, so the
+                # pod needs no FQDN peer and never resolves a Backblaze name —
+                # the proxy resolves it. NO_PROXY is load-bearing, not tidiness:
+                # without it the RustFS source leg (`http://rustfs.rustfs.svc…`)
+                # would also be tunnelled through the proxy and die at the CNP.
+                - name: HTTP_PROXY
+                  value: "http://offsite-mirror-gost.offsite-mirror.svc.cluster.local:8888"
+                - name: HTTPS_PROXY
+                  value: "http://offsite-mirror-gost.offsite-mirror.svc.cluster.local:8888"
+                - name: NO_PROXY
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+                # T10: no credential in a file, an argv or a commit — the
+                # remote is configured from ENVIRONMENT VARIABLES projected by
+                # ESO (ADR-088), never from an rclone.conf in git. The remote
+                # name is letters+digits+underscore only on purpose: rclone
+                # upper-cases the name and does NOT translate `-`/`.` to `_`.
+                - name: RCLONE_CONFIG_ATHANOR_B2_TYPE
+                  value: "b2"
+                # ADR-154 d4: `--b2-hard-delete` is banned, so a delete hides a
+                # version instead of destroying it. Declared explicitly so the
+                # intent survives a rclone default change.
+                - name: RCLONE_CONFIG_ATHANOR_B2_HARD_DELETE
+                  value: "false"
+                - name: RCLONE_CONFIG_ATHANOR_B2_ACCOUNT
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: keyID
+                - name: RCLONE_CONFIG_ATHANOR_B2_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: appKey
+                # ---- source remote: the in-cluster RustFS S3 API ----
+                # Same pattern as the destination (T10): the remote lives in
+                # the ENVIRONMENT, never in an rclone.conf in git. Name is
+                # `rustfs` — letters only, because rclone upper-cases a remote
+                # name and does NOT turn `-`/`.` into `_`.
+                - name: RCLONE_CONFIG_RUSTFS_TYPE
+                  value: "s3"
+                # `Other` is rclone's generic S3 provider: RustFS serves the S3
+                # subset but is not AWS, Minio, or one of the named clouds.
+                - name: RCLONE_CONFIG_RUSTFS_PROVIDER
+                  value: "Other"
+                # Plain HTTP inside the cluster (docs/conventions/rustfs-ops.md
+                # "Canonical Endpoint"): the alias Service pinned by the repo,
+                # never a public name. This is why the pod's CNP opens :9000 and
+                # the Bash image needs no extra CA for this leg — only B2 does.
+                - name: RCLONE_CONFIG_RUSTFS_ENDPOINT
+                  value: "http://rustfs.rustfs.svc.cluster.local:9000"
+                # Region is always us-east-1 on this endpoint, and path-style
+                # addressing is required (rustfs-ops.md). Both declared rather
+                # than left to a provider default that differs per backend.
+                - name: RCLONE_CONFIG_RUSTFS_REGION
+                  value: "us-east-1"
+                - name: RCLONE_CONFIG_RUSTFS_FORCE_PATH_STYLE
+                  value: "true"
+                # A canned ACL is written only when rclone puts an object. This
+                # remote is read-only on this leg (the copy direction is
+                # rustfs -> athanor_b2), so no `x-amz-acl` header is ever sent
+                # and RustFS's ACL handling is NOT exercised or proven here
+                # (that would need a write probe, which this leg must never do).
+                # It is declared as `private` — rclone's own S3 default — so the
+                # value cannot drift with a rclone default change if a future leg
+                # ever writes to this remote.
+                - name: RCLONE_CONFIG_RUSTFS_ACL
+                  value: "private"
+                # The RustFS key pair, projected by ESO from the payload the
+                # cluster already uses (contract.yaml: k8s/rustfs/rustfs,
+                # `access_key` / `secret_key`). No new contract entry is
+                # invented here. NOTE: that payload is RustFS's own pair, i.e.
+                # broader than this mirror needs — a bucket-scoped read-only key
+                # would be the least-privilege shape and needs a contract entry
+                # outside this workload's surface (recorded in base/README.md).
+                - name: RCLONE_CONFIG_RUSTFS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: rustfsAccessKey
+                - name: RCLONE_CONFIG_RUSTFS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: rustfsSecretKey
+                # The wrapper's `--config` target. It lives in a WRITABLE
+                # emptyDir because rclone rewrites this file when it persists a
+                # refreshed B2 auth token, and it does that with a
+                # write-temp-then-rename — which fails on a read-only mount and
+                # on a single-file Secret mount. Credentials are NOT in here
+                # (they arrive as the RCLONE_CONFIG_* variables above); the file
+                # holds at most a cached token.
+                - name: CLOUD_TRANSPORT_CONFIG
+                  value: "/config/rclone/rclone.conf"
+                # Hard ceiling on bytes moved by one run (S4), enforced by
+                # rclone's `--max-transfer` through the wrapper. At N=7 the
+                # full payload is ≈10.5 GiB, so 20G is ~2× a full first copy:
+                # a run that exceeds it is not a normal delta and must stop
+                # with exit 8 rather than spend the month's bytes.
+                - name: CLOUD_TRANSPORT_MAX_TRANSFER
+                  value: "20G"
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # "Pequeño" per docs/conventions/hardware-limits.md: an
+                # unattended batch transfer (200m/256Mi request, 0.5 GiB cap).
+                # Refine against recorded p99 after the first measured runs.
+                requests:
+                  cpu: 200m
+                  memory: 256Mi
+                limits:
+                  cpu: 500m
+                  memory: 1Gi
+              volumeMounts:
+                # No source mount: the source is the RustFS S3 API, reached over
+                # the network with the `rustfs` remote. Nothing on this pod's
+                # filesystem holds the payload.
+                # The wrapper, generated from scripts/cloud-transport.sh (the
+                # SSOT) — never copied into this tree.
+                - name: script
+                  mountPath: /etc/cloud-transport
+                  readOnly: true
+                - name: tools
+                  mountPath: /tools
+                  readOnly: true
+                - name: config
+                  mountPath: /config/rclone
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: script
+              configMap:
+                # Generated from ../../../../scripts/cloud-transport.sh by that
+                # directory's kustomization (disableNameSuffixHash) — see the
+                # kustomization.yaml note: the generator lives outside this
+                # shape on purpose, so a byte-identical copy of the enforcement
+                # wrapper never exists in the tree.
+                name: cloud-transport-script
+                defaultMode: 0555
+            - name: tools
+              emptyDir: {}
+            - name: config
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

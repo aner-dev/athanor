@@ -1,0 +1,20 @@
+# S4: lets the Gateway in kube-system route to a Service in this namespace.
+# Without it the HTTPRoute is accepted but has no valid backend
+# (cross-namespace refs are denied by default).
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  # Suffixed: media/ already carries prowlarr's `allow-internal-gateway`,
+  # qui's `allow-internal-gateway-qui` and navidrome's
+  # `allow-internal-gateway-navidrome` — same Gateway, same namespace, so the
+  # names must differ (kustomize id collision).
+  name: allow-internal-gateway-lidarr
+  namespace: media
+spec:
+  from: # The SOURCE (Who is sending the traffic?)
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: kube-system
+  to: # The TARGET (Where is it going?)
+    - group: ""
+      kind: Service

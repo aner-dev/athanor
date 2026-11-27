@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+#MISE description="Poll one ntfy alert topic with the read-only agent-reader token from OpenBao"
+#MISE alias="ntfy-agent"
+#
+# Normative source: docs/guides/agent-ntfy-reader.md (the recipe and the output
+# contract), docs/conventions/ntfy-topics-and-auth.md §2 (the identity),
+# docs/conventions/host-credential-standard.md §3/§5 (the credential plane).
+#
+# Why this exists: the reader token is host-plane material, and hand-rolling
+# `bao read | jq` in every session is one careless `echo` away from putting a
+# bearer credential with four topics of read scope into a transcript. This
+# wrapper materializes it into ONE variable, hands it to curl as a header,
+# and dies before printing anything that could carry it.
+#
+# It is a credential materializer plus one GET, NOT an engine: no scheduling,
+# no state, no notifications, no autonomous action (the 3AM fix is a different,
+# unbuilt track — ADR-033 / appendix in docs/guides/agent-ntfy-reader.md).
+#
+# Requires: BAO_TOKEN (`eval "$(mise run bao:auth)"` — the one authorized
+# KeePassXC pop-up, shared with every other host-plane read in the same shell),
+# and the host-plane record seeded once per identity (ADR-111).
+#
+# Environment:
+#   NTFY_READER_TOKEN_PATH      OpenBao record (default secret/data/host/agent/ntfy-reader)
+#   NTFY_READER_TOKEN_PROPERTY  property holding the token (default token)
+#   NTFY_BASE_URL               broker base URL (default https://ntfy.athanor.local)
+#   NTFY_POLL_TIMEOUT           curl --max-time in seconds (default 20)
+
+set -euo pipefail
+
+readonly DEFAULT_PATH="secret/data/host/agent/ntfy-reader"
+readonly DEFAULT_PROPERTY="token"
+# Measured 2026-11-13: the portless :443 Gateway lane answers 200 for
+# /v1/health and for an authenticated `/json?poll=1` read, while the :9444 TCP
+# lane serves a chain (leaf + "Athanor Homelab Intermediate CA") that the
+# workstation trust pool cannot anchor — curl: (60) unable to get local issuer
+# certificate. So the workstation reader uses :443; the :9444 lane stays for the
+# phone, which trusts its own CA. Override with NTFY_BASE_URL if that changes.
+readonly DEFAULT_BASE_URL="https://ntfy.athanor.local"
+readonly DEFAULT_TIMEOUT=20
+readonly TOPICS=(athanor-critical athanor-system athanor-services athanor-flux)
+
+die() {
+  # die <exit-code> <message...> — names the cause, never a credential.
+  local code="$1"
+  shift
+  printf 'ntfy-agent: %s\n' "$*" >&2
+  exit "$code"
+}
+
+usage() {
+  cat >&2 <<'EOF'
+usage: mise run ntfy:agent -- poll <topic> [since]
+
+  topic   one of: athanor-critical athanor-system athanor-services athanor-flux
+  since   all | <message-id> | <duration, e.g. 2h>   (default: all = whole 12h cache)
+
+Prints the broker's JSON lines (one object per message). Report-only: this
+identity has read-only ACL on the four alert topics and cannot publish.
+EOF
+}
+
+[[ $# -ge 1 ]] || { usage; exit 64; }
+readonly CMD="$1"
+shift
+[[ "${CMD}" == "poll" ]] || { usage; die 64 "unknown command '${CMD}' (expected: poll)"; }
+[[ $# -ge 1 ]] || { usage; die 64 "poll needs a topic"; }
+
+topic="$1"
+since="${2:-all}"
+case " ${TOPICS[*]} " in
+  *" ${topic} "*) ;;
+  *) die 64 "unknown topic '${topic}': this identity reads ${TOPICS[*]} and nothing else" ;;
+esac
+[[ "${since}" =~ ^[A-Za-z0-9_-]+$ ]] \
+  || die 64 "invalid since '${since}': expected all, a message id, or a duration like 2h"
+
+path="${NTFY_READER_TOKEN_PATH:-${DEFAULT_PATH}}"
+property="${NTFY_READER_TOKEN_PROPERTY:-${DEFAULT_PROPERTY}}"
+base="${NTFY_BASE_URL:-${DEFAULT_BASE_URL}}"
+timeout="${NTFY_POLL_TIMEOUT:-${DEFAULT_TIMEOUT}}"
+
+command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+command -v jq >/dev/null 2>&1 || die 127 "jq not found in PATH"
+command -v curl >/dev/null 2>&1 || die 127 "curl not found in PATH"
+[[ -n "${BAO_TOKEN:-}" ]] \
+  || die 2 "BAO_TOKEN is unset — this read needs the OpenBao session child, never the root token: 'mise run cluster:bao-session' then 'eval \"\$(mise run bao:auth)\"' (batch every topic read in the same shell)"
+
+raw=""
+token=""
+if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
+  die 2 "cannot read ${path} — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Seed it with 'mise run host:seed' (docs/conventions/host-credential-standard.md §6); a missing record is a refusal, never a keyring fallback"
+fi
+token="$(printf '%s' "${raw}" | jq -er --arg p "${property}" '.data.data[$p] // empty' 2>/dev/null)" \
+  || die 2 "property '${property}' not found in ${path}"
+[[ -n "${token}" ]] || die 2 "property '${property}' is empty in ${path}"
+unset raw
+
+# poll=1 asks for the cached slice and closes; without it /json streams and the
+# command would hang waiting for the next message.
+url="${base%/}/${topic}/json?poll=1&since=${since}"
+resp="$(printf '%s' "${token}" | {
+  read -r t
+  curl -sS -w '\n%{http_code}' --max-time "${timeout}" -H "Authorization: Bearer ${t}" "${url}"
+} 2>&1)" || die 3 "request to ${base} failed for ${topic}: $(printf '%s' "${resp}" | tr '\n' ' ' | cut -c1-200)"
+unset token
+
+code="$(printf '%s' "${resp}" | tail -n1)"
+body="$(printf '%s' "${resp}" | sed '$d')"
+case "${code}" in
+  200) ;;
+  401|403) die 3 "HTTP ${code} for ${topic} — the ACL row is missing or the token was revoked (convention §2, §4)" ;;
+  *) die 3 "HTTP ${code} for ${topic} since ${since} — broker at ${base} answered with an unexpected status" ;;
+esac
+printf '%s\n' "${body}"

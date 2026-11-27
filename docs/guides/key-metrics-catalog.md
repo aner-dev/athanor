@@ -12,11 +12,11 @@
 | File | Alerts | Watches |
 |---|---|---|
 | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/victoriametrics-self-rule.yaml` | 7 | DB down, queue drops, engine down (each layer watches the one below) |
-| `.../rules/synthetic-probe-rule.yaml` | 18 | blackbox probe failures per target |
-| `.../rules/platform-substrate-rule.yaml` | 11 | node/kubelet/substrate health |
-| `.../rules/plane-coverage-rule.yaml` | 7 | scrape-coverage gaps (absent-target arms) |
-| `.../rules/llm-usage-rules.yaml` | 5 | model/API spend guardrails |
-| `.../rules/heartbeat-watchdog-rule.yaml` | 1 | deadman switch (absence semantics) |
+| `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/synthetic-probe-rule.yaml` | 18 | blackbox probe failures per target |
+| `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/platform-substrate-rule.yaml` | 11 | node/kubelet/substrate health |
+| `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/plane-coverage-rule.yaml` | 7 | scrape-coverage gaps (absent-target arms) |
+| `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/llm-usage-rules.yaml` | 5 | model/API spend guardrails |
+| `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/heartbeat-watchdog-rule.yaml` | 1 | deadman switch (absence semantics) |
 
 ## Logs (VictoriaLogs)
 

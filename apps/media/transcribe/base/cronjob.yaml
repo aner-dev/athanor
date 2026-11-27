@@ -1,0 +1,139 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: transcribe
+  namespace: media
+spec:
+  # Toolbox mold (beets precedent): suspended schedule that never fires;
+  # the operator/agent clones a one-off Job per batch:
+  #   kubectl create job --from=cronjob/transcribe transcribe-<batch> -n media
+  # (the suspend flag is load-bearing, never a leftover).
+  schedule: "31 2 30 2 *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1 # one automatic retry (HF Hub throttles unauthenticated pulls); beyond that, re-clone explicitly
+      activeDeadlineSeconds: 14400 # 4h batch ceiling; RTF ~0.1 → ~40h audio max
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: transcribe
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false # no Kubernetes API access needed
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 568
+            runAsGroup: 568
+            fsGroup: 568
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: transcribe
+              # Forma STRING: CronJob raw, no values de app-template (el mapa
+              # repository/tag/digest solo existe ahí). Tag+digest de Docker
+              # Hub al authorear (2026-11-18); runtime deps pip-installed.
+              image: docker.io/library/python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+              env:
+                - name: WHISPER_MODEL
+                  value: "base" # pilot verdict: base default, small opt-in
+                # arr-forward-proxy lane: runtime fetches (pip index +
+                # wheels, HuggingFace Hub weights) ride the in-family gost
+                # forward proxy — the toFQDNs form is mute cluster-wide.
+                # BOTH cases (beets precedent): Python's requests/pip prefer
+                # lowercase, other libs read uppercase. NO_PROXY keeps
+                # cluster + DNS direct (Lidarr#5354: env-level exclusion is
+                # load-bearing, the UI bypass is unreliable).
+                - name: HTTP_PROXY
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: HTTPS_PROXY
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: http_proxy
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: https_proxy
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: NO_PROXY
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+                - name: no_proxy
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+                - name: OMP_NUM_THREADS
+                  value: "4"
+                - name: HF_HUB_CACHE
+                  value: /models
+                - name: PIP_NO_CACHE_DIR
+                  value: "1"
+                - name: HOME
+                  value: "/tmp"
+                # Non-root without writable site-packages: pip falls back to
+                # user installs under $HOME, which defaults to /root
+                # (read-only). Point HOME at the writable emptyDir.
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  pip install --no-cache-dir "faster-whisper==1.2.1" "av==14.2.0"
+                  python3 -u - <<'EOF'
+                  import glob, os, time
+                  from faster_whisper import WhisperModel
+                  model = WhisperModel(os.environ.get("WHISPER_MODEL", "base"),
+                                       device="cpu", compute_type="int8", cpu_threads=4)
+                  def ts(s):
+                      h, r = divmod(int(s), 3600); m, sec = divmod(r, 60)
+                      return f"{h:02d}:{m:02d}:{sec:02d}"
+                  for audio in sorted(glob.glob("/work/*.*")):
+                      if not audio.lower().endswith((".mp3", ".m4a", ".webm", ".mkv", ".mp4", ".opus", ".ogg", ".wav")):
+                          continue
+                      out = os.path.splitext(audio)[0] + ".md"
+                      if os.path.exists(out):
+                          print(f"skip (sidecar exists): {audio}"); continue
+                      t0 = time.time()
+                      segments, info = model.transcribe(audio, language="es", beam_size=5)
+                      segs = list(segments)
+                      dt = time.time() - t0
+                      with open(out, "w") as f:
+                          f.write("---\nstatus: draft-raw\ntranscript_model: faster-whisper/%s cpu-int8\ntranscript_rtf: %.2f\ndedup: gap\n---\n\n" % (os.environ.get("WHISPER_MODEL", "base"), dt / info.duration))
+                          for s in segs:
+                              f.write(f"[{ts(s.start)}] {s.text.strip()}\n\n")
+                      print(f"done: {audio} segments={len(segs)} rtf={dt / info.duration:.2f}")
+                  EOF
+              resources:
+                # CPU-bound batch: pilot RTF 0.1 on shared CPU. 8Gi ceiling
+                # because model fetch + onnx thread arenas OOM at 4Gi
+                # (measured L6 exit 137). Requests keep scheduling cheap;
+                # tune from real Job runs.
+                requests:
+                  cpu: 1000m
+                  memory: 1Gi
+                limits:
+                  cpu: 4000m
+                  memory: 8Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                  # Narrow the Job to its inbox (never the claim root): a bug
+                  # here must not be able to touch the rest of the library.
+                  # Single volume object (two objects on one PVC hang the
+                  # kubelet silently — see audiobookshelf media-library).
+                  subPath: media/transcribe-inbox
+                - name: models
+                  mountPath: /models
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: work
+              persistentVolumeClaim:
+                claimName: qbittorrent-data
+            - name: models
+              persistentVolumeClaim:
+                claimName: transcribe-model-cache
+            - name: tmp
+              emptyDir: {}

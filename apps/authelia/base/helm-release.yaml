@@ -1,0 +1,556 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authelia
+  namespace: authelia
+spec:
+  targetNamespace: authelia
+  interval: 1h
+  chart:
+    spec:
+      chart: authelia
+      version: "0.11.22"  # appVersion 4.39.24; bump = re-read values.yaml at the pin (ADR-065)
+      sourceRef:
+        kind: HelmRepository
+        name: authelia
+        namespace: flux-system
+
+  # CRD policy: the chart ships no crds/ directory (verified against the
+  # authelia-0.11.22 tag: Chart.yaml, ci/, files/, templates/, values* only) —
+  # ADR-066 class 3 (verified-absent). install.crds/upgrade.crds are therefore
+  # intentionally omitted, same shape as apps/headplane/base/helm-release.yaml.
+
+  # Every key below exists in the chart's own values.yaml at 0.11.22 and passes
+  # its values.schema.json (additionalProperties: false in several places, so a
+  # typo fails the release, not a UI). Verified by rendering the chart with this
+  # exact values block (`helm template authelia <chart-tarball> -f <values>`).
+  values:
+    image:
+      # tag left empty on purpose: the chart defaults to its appVersion (4.39.24).
+      repository: "authelia/authelia"
+      registry: "ghcr.io"
+      pullPolicy: "IfNotPresent"
+
+    pod:
+      # Chart default is DaemonSet — wrong for one stateful session store on a
+      # single node (one pod per node would also mean one PVC per node).
+      kind: "Deployment"
+      replicas: 1
+      revisionHistoryLimit: 3
+      strategy:
+        # The session SQLite DB lives on a ReadWriteOnce volume: RollingUpdate
+        # would try to run the new pod while the old one still holds the volume.
+        type: "Recreate"
+
+      securityContext:
+        pod:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: "RuntimeDefault"
+        container:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - "ALL"
+
+      # The users file is material, so it is projected by ESO into Secret
+      # authelia-config and mounted as a single file at the path
+      # authentication_backend.file.path expects. A subPath file mount inside the
+      # PVC-backed /config directory is fine; the rest of /config (db.sqlite3,
+      # notification.txt) stays on the volume.
+      extraVolumes:
+        - name: users-database
+          secret:
+            secretName: authelia-config
+      extraVolumeMounts:
+        - name: users-database
+          mountPath: /config/users_database.yml
+          subPath: users_database.yml
+          readOnly: true
+
+      # docs/conventions/hardware-limits.md, categoría "Pequeño"
+      # (requests 200m/256Mi). CPU limit omitted on purpose: house practice for
+      # latency-sensitive web frontends (apps/headplane, apps/media) — throttling
+      # the identity plane is worse than a short burst. Memory limit follows the
+      # tier: 512Mi.
+      # CPU request 200m → 100m: p99 0.2m over 48h (measured 2026-11-26), so the
+      # 200m tier figure was ~1000x the measured tail. 100m is the request floor
+      # (never request == limit), and the CPU ceiling stays deliberately absent
+      # for the reason above.
+      resources:
+        requests:
+          cpu: 100m  # p99 0.2m over 48h (measured 2026-11-26); 100m floor, no CPU limit
+          memory: 256Mi  # hardware-limits.md: Pequeño = 256Mi (<1% of the 28GB allocatable)
+        limits:
+          memory: 512Mi  # hardware-limits.md: Pequeño = 512Mi (<2% of the 28GB allocatable)
+
+    service:
+      # The container listens on 9091 (configMap.server.port below). The Service
+      # must expose the same number: the gateway's ExternalAuth backendRef dials
+      # this Service, and ADR-119 §9 records the 9091 egress-lane extension for
+      # exactly that hop (the chart default of 80 would silently contradict it).
+      port: 9091
+
+    # ESO-projected material. `additionalSecrets` mounts Secret <key> at
+    # /secrets/<path>; each configMap.*.secret_name below then resolves to
+    # /secrets/<secret_name>/<path> (chart helper authelia.secret.env.path), and
+    # the chart hands that path to Authelia as AUTHELIA_*_FILE — never as an
+    # inline value, so no material ever reaches the ConfigMap or git (ADR-088).
+    secret:
+      # Points the chart at the ESO-projected Secret, so the chart renders NO
+      # Secret of its own: with every secret_name below set externally, the
+      # alternative was an empty Secret named `authelia` sitting next to the real
+      # material — an incident-time trap (it looks like the place the session key
+      # lives, and anything written into it is ignored). The chart still mounts
+      # that Secret a second time at /secrets/internal; both mounts are read-only
+      # and the duplicate is inert.
+      existingSecret: "authelia-secrets"
+      additionalSecrets:
+        authelia-secrets:
+          path: "authelia-secrets"
+        # OIDC client credentials (`identity_providers.oidc.clients[].client_secret`
+        # below). Separate Secret on purpose: the provider's own keys and the
+        # per-client credentials rotate on different ceremonies, and the contract
+        # needs one target per responsibility (ADR-088 §2). Mounted at
+        # /secrets/authelia-cookie/ and read through `configMap` templating, never
+        # as an inline value.
+        authelia-cookie:
+          path: "authelia-cookie"
+
+    persistence:
+      # The `local` (SQLite) session + identity store. /config is where the chart
+      # mounts it, and storage.local.path below writes there.
+      enabled: true
+      storageClass: "longhorn-strict-local"  # ADR-023/104: single-node local class for hot small state
+      size: "1Gi"  # sessions + SQLite; one operator, measured correction later per ADR-119 "What stays unmeasured"
+      accessModes:
+        - ReadWriteOnce
+      annotations:
+        # docs/conventions/storage-pvc-lifecycle.md: the chart's PVC template sets
+        # NO helm.sh/resource-policy, so an upgrade prune would delete the claim.
+        helm.sh/resource-policy: "keep"
+        # docs/conventions/longhorn-recurring-jobs.md §Wiring step 1: we author
+        # this PVC, so the group membership is declarative here instead of an
+        # imperative `kubectl label volumes.longhorn.io` on the live Volume.
+        recurring-job-group.longhorn.io/authelia: "enabled"
+
+    configMap:
+      server:
+        port: 9091  # Authelia's documented default; the CNP egress lane gains it in T3 (ADR-119 §9)
+        endpoints:
+          authz:
+            # ADR-119 §4 / GEP-1494: Cilium 1.20.4 ExternalAuth calls
+            # /api/authz/ext-authz/. Key path verified in the chart:
+            # configMap.server.endpoints.authz.<name>.implementation, rendered via
+            # files/configuration.server.endpoints.authz.yaml.
+            ext-authz:
+              implementation: "ExtAuthz"
+              # CookieSession must be the deciding strategy: it is the only
+              # one whose failure action is a redirect to the login page.
+              # HeaderProxyAuthorization (dropped here) decided instead and
+              # answered 407 Proxy Authentication Required — a Basic dialog,
+              # never the login page (post-#425 proof 2026-11-12). CLI/curl
+              # against a protected route uses /api/v1/query-style carve-outs
+              # or a session cookie, not proxy-auth.
+              authn_strategies:
+                - name: "CookieSession"
+
+      # NOT a second-factor requirement: the access_control policy below is
+      # one_factor everywhere, so 2FA is never demanded for a login. This value
+      # only names the method Authelia offers if a user later enrols one.
+      default_2fa_method: "totp"
+
+      # S8 (odd/tasks/identity-plane-coverage.md): TOTP is offered as the second
+      # factor so the operator can enrol with no hardware purchase.
+      #
+      # Key path is the chart's own, verified at the 0.11.22 pin: `configMap.totp`
+      # in values.yaml (`issuer`/`skew`/`secret_size`/`algorithm`/`digits`/
+      # `period`), rendered into the top-level Authelia `totp:` block by
+      # templates/configMap.yaml. It is NOT free-form Authelia config here, and
+      # `values.schema.json` for that subtree is `additionalProperties: false`,
+      # so a wrong key name fails the release instead of silently doing nothing.
+      #
+      # issuer → the label the authenticator app shows; period 30s and skew 1 are
+      # the documented/chart defaults (one step either side); secret_size 32 is
+      # the default 160-bit secret (the documented minimum is 20).
+      #
+      # Enabling the METHOD changes no policy: `access_control` below stays
+      # one_factor everywhere, so nothing demands a code until a rule says
+      # two_factor (T4 adds exactly one, for longhorn). Enrolment happens at
+      # https://auth.athanor.local, and the enrolment (the TOTP shared secret)
+      # lives in Authelia's db.sqlite3 — which makes the persistence PVC below
+      # the backup target, not the users file.
+      totp:
+        issuer: "athanor.local"
+        period: 30
+        skew: 1
+        secret_size: 32
+
+      # WebAuthn posture, decided now and inert until a credential exists.
+      #
+      # Correction to an earlier assumption worth keeping: Authelia has NO
+      # `rp_id` / `origin` setting. The relying party is DERIVED from the request
+      # origin, so "declare the RP" is not a two-line change — the RP binding is
+      # whatever hostname the browser used, and the negative test is therefore
+      # "register through auth.athanor.local, then reach the portal through any
+      # other name and the ceremony must fail". Verified against the chart's own
+      # values at the 0.11.22 pin (no such key in the webauthn subtree).
+      #
+      # Values chosen for the operator's stated posture, each inert without a key:
+      # - display_name is what the authenticator shows and what the operator will
+      #   read on a phone screen, so it names the plane, not the vendor default.
+      # - attestation none: an attestation statement carries the AAGUID, which
+      #   identifies the make and model of the key. Refusing it is what keeps the
+      #   second factor from reporting hardware identity to the server.
+      # - user_verification required: a PIN on the key. Required rather than
+      #   preferred so a credential cannot be used on touch alone.
+      # - prohibit_backup_eligibility: refuses synced passkeys, i.e. a credential
+      #   that silently lives in a cloud keychain. A hardware key is not
+      #   backup-eligible, so this only excludes the shapes the operator excluded.
+      # - metadata disabled is the chart default and is kept deliberately: AAGUID
+      #   metadata lookups would leave the cluster.
+      # - passkey-as-first-factor stays disabled: experimental at 4.39.
+      webauthn:
+        disable: false
+        enable_passkey_login: false
+        display_name: "athanor.local"
+        attestation_conveyance_preference: "none"
+        timeout: "60 seconds"
+        selection_criteria:
+          user_verification: "required"
+        filtering:
+          prohibit_backup_eligibility: true
+
+      identity_validation:
+        reset_password:
+          # Authelia's reset-password JWT signing secret (the option older docs
+          # call `jwt_secret`). Wired to ESO for the same reason as the rest:
+          # if the chart generates it itself it lives only in a chart-owned
+          # Secret, outside the contract and outside rotation. Verified in the
+          # rendered pod spec: AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE
+          # resolves to /secrets/authelia-secrets/jwt_secret.
+          secret:
+            secret_name: "authelia-secrets"
+            path: "jwt_secret"
+
+      session:
+        name: "authelia_session"
+        same_site: "lax"
+        # One login must unlock the whole internal plane for as long as the
+        # machine is up (ADR-119 Amendment 2026-11-16 §4). The window is a UX
+        # setting with a security price: every second of it is a second an
+        # unlocked browser keeps the plane open, and the second factor of a
+        # `two_factor` route rides the same session, so a week here is a week of
+        # elevated Longhorn. 5 minutes of inactivity was below the cost of
+        # reading one log — the session died mid-task and every UI asked again,
+        # which reads as "SSO is broken" when SSO is working exactly as written.
+        expiration: "7 days"
+        inactivity: "12 hours"
+        remember_me: "1 month"
+        encryption_key:
+          secret_name: "authelia-secrets"
+          path: "session_secret"
+        cookies:
+          # `domain` is the cookie domain shared by every UI on the internal
+          # plane — this is what makes one verification step cover all of them
+          # (ADR-119 §3). Written without a leading dot: RFC 6265 §5.2.3 makes
+          # Domain=athanor.local cover every subdomain, and the obsolete leading
+          # dot is ignored by all current browsers. The chart also derives
+          # authelia_url from `subdomain` + `domain`, which is why a literal
+          # ".athanor.local" here would render https://auth..athanor.local.
+          - domain: "athanor.local"
+            subdomain: "auth"  # → authelia_url https://auth.athanor.local
+            same_site: "lax"
+            expiration: "7 days"
+            inactivity: "12 hours"
+
+      storage:
+        # SQLite on the PVC mounted at /config — no Redis, no PostgreSQL
+        # (ADR-119 §5): one node, one operator, no second failure domain.
+        local:
+          enabled: true
+          path: "/config/db.sqlite3"
+        encryption_key:
+          secret_name: "authelia-secrets"
+          path: "storage_encryption_key"
+
+      authentication_backend:
+        # Users + argon2id hashes live in the ESO-projected Secret, mounted at
+        # /config/users_database.yml (pod.extraVolumeMounts in this file). The
+        # hash file never enters git (ADR-119 §5).
+        file:
+          enabled: true
+          path: "/config/users_database.yml"
+          watch: false
+          password:
+            algorithm: "argon2"
+            argon2:
+              variant: "argon2id"
+
+      access_control:
+        # ADR-119 §2: one ordered policy in git, default deny. Rules are
+        # first-match-wins, so the bypasses come before the catch-all.
+        default_policy: "deny"
+        rules:
+          # 1. Excluded surfaces, ADR-119 §7 — recorded so a mistakenly attached
+          #    filter cannot lock out a path that must stay reachable:
+          #    bao.athanor.local is the break-glass root of trust that also feeds
+          #    Authelia's own secrets (circular gating), and registry/ntfy serve
+          #    machine clients that carry bearer tokens, never a cookie.
+          - domain:
+              - "bao.athanor.local"
+              - "ntfy.athanor.local"
+              - "registry.athanor.local"
+              # Machine endpoints the coverage contract already classified as bypass:
+              # rustfs serves S3 to backup clients and longhorn's backupstore, and
+              # vpn.athanor.local is the headscale API. Both authenticate with tokens,
+              # not a session cookie, so a one_factor answer here is drift (found by
+              # tests/scripts/test-identity-plane-coverage.sh).
+              - "rustfs.athanor.local"
+              # s3.athanor.local is the same machine surface as rustfs.athanor.local,
+              # addressed by the endpoint Museum hands to clients in presigned URLs:
+              # no cookie can exist on that path (ADR-149).
+              - "s3.athanor.local"
+              - "vpn.athanor.local"
+            policy: "bypass"
+          # 2. The external plane (*.athanor.fyi + apex) is out of scope: public
+          #    static sites and the headscale API route (ADR-119 §3, §7). Two
+          #    registrable domains cannot share one cookie.
+          - domain:
+              - "athanor.fyi"
+              - "*.athanor.fyi"
+            policy: "bypass"
+          # 3. Privileged surfaces: two factors. S3 (odd/tasks/identity-plane-coverage.md)
+          #    reserves two_factor for what manages privileged state; Longhorn
+          #    manages volumes, snapshots and replicas, i.e. the storage control
+          #    plane, where a hijacked one-factor session can destroy data.
+          #
+          #    It CANNOT inherit rule 4: that rule is one_factor, so inheriting
+          #    silently *downgrades* a two_factor surface (authoring rule 3 of
+          #    docs/conventions/identity-plane-coverage.md). Hence an explicit
+          #    rule, placed before the wildcard because rules are
+          #    first-match-wins — after it, this rule would never be reached.
+          #
+          #    Bootstrap consequence: the first visit to
+          #    https://longhorn.athanor.local is where the operator registers
+          #    TOTP — without a two_factor rule the portal offers no enrolment.
+          #    Recovery is never lost: the IdP itself (auth.athanor.local) stays
+          #    one_factor under rule 4, so enrolment and step-up are reachable
+          #    even while this surface is locked, and the route filter that
+          #    enforces this rule is revertable per route (docs/guides/sso-break-glass.md).
+          #    Blast radius while enforced: if Authelia is unreachable this host
+          #    answers 403 (ADR-119 §6), recovered through the IdP, never
+          #    through another gated app.
+          - domain:
+              - "longhorn.athanor.local"
+            policy: "two_factor"
+          # 4. Everything internal: one factor, i.e. the single verification step.
+          #    Per-route scope is the actual control (T3/T4 attach the filter);
+          #    this rule is what answers once a filter is attached. Forgejo's
+          #    git-over-HTTPS API shares its host with the UI, so it is scoped by
+          #    route, not expressible as a domain exception.
+          - domain:
+              - "athanor.local"
+              - "*.athanor.local"
+            policy: "one_factor"
+
+      notifier:
+        # No SMTP relay exists in this homelab: the filesystem notifier writes
+        # /config/notification.txt and never blocks a login on a mail server.
+        filesystem:
+          enabled: true
+          filename: "/config/notification.txt"
+
+      # ADR-119 §8 rollout step 2: the engine issues OIDC tokens for the apps that
+      # speak OIDC natively (Grafana, Forgejo) while the edge forward-auth keeps
+      # covering the rest. This stanza is fatal with zero clients (T9d proof
+      # 2026-11-12: "option 'clients' must have one or more clients configured"),
+      # so it lands together with the first two clients, never empty.
+      #
+      # One client per app, one secret per client, all from OpenBao (
+      # `authelia-cookie`, contract §6 `generated`): a shared client secret would
+      # let one compromised app impersonate the other at the token endpoint.
+      # `authorization_policy` defaults to two_factor in the chart and must be
+      # stated: this plane is one-factor by design (S1 = one login).
+      identity_providers:
+        oidc:
+          enabled: true
+          hmac_secret:
+            secret_name: "authelia-secrets"
+            path: "oidc_hmac_secret"
+          # Key path form taken from the chart's own values.yaml example
+          # (jwks[].key.path → a pod-absolute file that Authelia's config
+          # template reads with {{ secret "..." }}). RSA >= 2048 bit.
+          jwks:
+            - key_id: "authelia-oidc-rs256"
+              algorithm: "RS256"
+              use: "sig"
+              key:
+                path: "/secrets/authelia-secrets/oidc_issuer_private_key"
+          enforce_pkce: "public_clients_only"
+          # ADR-119 / S2, S5 (odd/tasks/miniflux-authelia-sso.md): Miniflux maps
+          # its admin group from the `groups` claim, so the per-client policy
+          # must put it in BOTH token types. Direct string arrays are the shape
+          # accepted by the chart's values.schema.json at the 0.11.22 pin.
+          claims_policies:
+            miniflux_groups:
+              id_token:
+                - groups
+              access_token:
+                - groups
+          clients:
+            - client_id: "grafana"
+              client_name: "Grafana"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_grafana_secret"
+              public: false
+              authorization_policy: "one_factor"
+              # No consent screen: the user already proved identity at the portal,
+              # and a second prompt per app breaks S1 ("one login opens them all").
+              consent_mode: "implicit"
+              redirect_uris:
+                - "https://grafana.athanor.local/login/generic_oauth"
+            - client_id: "forgejo"
+              client_name: "Forgejo"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_forgejo_secret"
+              public: false
+              # one_factor on purpose: Forgejo is a second factor by policy at the
+              # app layer (its own 2FA), not at the IdP boundary.
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              redirect_uris:
+                # The auth source is created by the chart as "Authelia", and
+                # Forgejo routes the callback under that name.
+                - "https://forgejo.athanor.local/user/oauth2/Authelia/callback"
+            # ADR-119 / S2 (odd/tasks/miniflux-authelia-sso.md): Miniflux's native
+            # OIDC client. One dedicated secret, never a shared client, so a
+            # compromised app cannot impersonate another at the token endpoint.
+            - client_id: "miniflux"
+              client_name: "Miniflux"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_miniflux_secret"
+              public: false
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              claims_policy: "miniflux_groups"
+              scopes:
+                - "openid"
+                - "profile"
+                - "email"
+                - "groups"
+              redirect_uris:
+                - "https://miniflux.athanor.local/oauth2/oidc/callback"
+            # Jellyfin (odd/tasks/jellyfin-sso.md T1, S1/S3): a native
+            # client. The consumer is the community SSO-Auth plugin
+            # (MaxRink/jellyfin-plugin-sso v6.1.0.0, vendored in
+            # apps/media/jellyfin/base/plugins/), configured from a seed XML —
+            # see apps/media/jellyfin/README.md "SSO".
+            - client_id: "jellyfin"
+              client_name: "Jellyfin"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_jellyfin_secret"
+              public: false
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              # NOT optional for this client, unlike the two above: the chart's
+              # helper renders the confidential-client default
+              # `client_secret_basic`, and the plugin posts the credentials in the
+              # token-request body unless its `UseClientSecretBasic` toggle is
+              # set (SSO-Auth OidConfig). Posting in the body is the narrower
+              # choice here: it needs no Basic-auth header path at all.
+              #
+              # Key name and value verified against the CHART PIN, not assumed:
+              # authelia-0.11.22 values.schema.json
+              # (configMap.identity_providers.oidc.clients.items, `enum:
+              # [client_secret_basic, client_secret_post, client_secret_jwt,
+              # private_key_jwt, none]`) and the renderer
+              # templates/files/configuration.oidc.client.yaml, which emits
+              # `endpoint_auth_method` default `client_secret_basic` for a
+              # non-public client. A wrong key fails the release (that subtree is
+              # additionalProperties: false) instead of silently doing nothing.
+              token_endpoint_auth_method: "client_secret_post"
+              redirect_uris:
+                # Case-sensitive path, and the plugin derives it from the START
+                # url the browser hit (SSO-Auth SSOController.cs:556-570):
+                #   /sso/OID/start/<provider>  -> /sso/OID/redirect/<provider>
+                #   /sso/OID/p/<provider>      -> /sso/OID/r/<provider>
+                # Both are real routes on the callback side
+                # (SSOController.cs:106-107), so both are registered: pinning
+                # only one turns the other start path into
+                # `invalid_redirect_uri` at Authelia — a dead login that looks
+                # like a plugin bug. `<provider>` is the plugin's provider KEY,
+                # which must stay lowercase `authelia` for this exact reason.
+                - "https://jellyfin.athanor.local/sso/OID/redirect/authelia"
+                - "https://jellyfin.athanor.local/sso/OID/r/authelia"
+            - client_id: "audiobookshelf"
+              client_name: "Audiobookshelf"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_audiobookshelf_secret"
+              public: false
+              # ABS always sends PKCE, and the mobile hop REQUIRES caller-supplied
+              # S256 (server/auth/OidcAuthStrategy.js `generatePkce`, tag v2.38.0:
+              # the web branch generates its own verifier, the mobile branch
+              # rejects any method other than S256). Requiring S256 here therefore
+              # costs the app nothing and turns its behaviour into an enforced
+              # contract. `require_pkce`/`pkce_challenge_method` are per-client
+              # keys (provider docs @ 4.39); the global `enforce_pkce` above only
+              # covers public clients and stays untouched.
+              require_pkce: true
+              pkce_challenge_method: "S256"
+              authorization_policy: "one_factor"
+              # Same S1 contract as grafana/forgejo: the user already proved
+              # identity at the portal, a per-app consent prompt breaks
+              # "one login opens them all".
+              consent_mode: "implicit"
+              redirect_uris:
+                # Browser flow, mobile hop, and the scheme ABS whitelists in
+                # `authOpenIDMobileRedirectURIs`. All three are the upstream
+                # OIDC guide's set; the third is not an https URL and the
+                # coverage check reads the host out of the second one.
+                - "https://audiobookshelf.athanor.local/auth/openid/callback"
+                - "https://audiobookshelf.athanor.local/auth/openid/mobile-redirect"
+                - "audiobookshelf://oauth"
+            # Vaultwarden native OIDC (odd/tasks/vaultwarden-authelia-sso.md T2,
+            # S2/S3/S5/S6): the web vault creates its own session after Authelia
+            # authenticates it, so the edge ExternalAuth filter is removed from
+            # its HTTPRoute (ADR-119: one identity decision). Vaultwarden still
+            # needs the user's master password to derive the vault decryption
+            # key; SSO replaces only the email/password step (S3).
+            - client_id: "vaultwarden"
+              client_name: "Vaultwarden"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_vaultwarden_secret"
+              public: false
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              # Vaultwarden's OIDC integration pins S256 PKCE, offline_access
+              # for refresh, and client_secret_basic at the token endpoint.
+              # These are stated explicitly so a chart default change cannot
+              # silently alter the registered client contract.
+              require_pkce: true
+              pkce_challenge_method: "S256"
+              redirect_uris:
+                - "https://vaultwarden.athanor.local/identity/connect/oidc-signin"
+              scopes:
+                - "openid"
+                - "offline_access"
+                - "profile"
+                - "email"
+              response_types:
+                - "code"
+              grant_types:
+                - "authorization_code"
+                - "refresh_token"
+              token_endpoint_auth_method: "client_secret_basic"
+
+      # Kept at chart defaults (INFO logs, no /metrics endpoint): a scrape
+      # contract is a separate decision (namespace has no
+      # athanor.io/metrics-scrape label, see namespace.yaml).
+      telemetry:
+        metrics:
+          enabled: false
+

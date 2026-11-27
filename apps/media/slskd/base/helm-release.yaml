@@ -1,0 +1,339 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: slskd
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # S2: slskd (Soulseek daemon + Web UI + /api/v0) publishes container images
+  # only — no Helm chart and no chart repo to mirror — so the chartless
+  # vehicle applies: the shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  values:
+    global:
+      fullnameOverride: slskd
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: slskd
+
+    controllers:
+      slskd:
+        type: deployment
+        replicas: 1
+        # S4: Recreate, never RollingUpdate. /app is a ReadWriteOnce sqlite
+        # volume: a surge pod would deadlock on the volume attach, and two
+        # processes against the same slskd.db is corruption — the same
+        # reasoning as navidrome's /data.
+        strategy: Recreate
+
+        # The downloads tree lives on a SINGLE mount (see persistence.data),
+        # so the kubelet does not create its subdirectories for us (it only
+        # auto-creates the target of a subPath mount). slskd will NOT create
+        # configured directories either — upstream documents that the
+        # download/incomplete paths "must exist and be writable by the
+        # application" — so this init container is load-bearing, not tidying.
+        # Mold: apps/media/qbittorrent/base/helm-release.yaml (init-data-dirs),
+        # same pinned python:3.13-alpine digest.
+        initContainers:
+          init-data-dirs:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                mkdir -p /data/soulseek/incomplete /data/soulseek/complete
+                chown -R 568:568 /data/soulseek
+                chmod -R 775 /data/soulseek
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                drop: ["ALL"]
+            resources:
+              # Nano tier per docs/conventions/hardware-limits.md: ephemeral
+              # init task (mkdir/chown); 10m = 0.125% of the workload CPU
+              # budget, 32Mi = 0.11% of the 28Gi RAM budget.
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+        containers:
+          slskd:
+            image:
+              # ghcr.io/slskd/slskd 0.26.2 — highest stable tag read from the
+              # registry at authoring time (2026-11-13), never `:latest`; the
+              # same tag is published on Docker Hub (verified identical).
+              # Upstream publishes tags only; the digest is OUR pinning rule.
+              # Re-read it (crane): crane digest ghcr.io/slskd/slskd:0.26.2
+              repository: ghcr.io/slskd/slskd
+              tag: 0.26.2
+              digest: sha256:d0963a3e5b16facd295bf4f2156dad0182f246b1b21a032cae12f5494c694843
+            env:
+              # S2: the whole configuration of this release is SLSKD_*
+              # environment variables, deliberately not a slskd.yml file.
+              # Upstream precedence is Defaults < env < YAML < CLI, and the
+              # YAML file is runtime-writable by the UI/API — a git-owned file
+              # would be a second, mutable source of truth. The env names
+              # below are the upstream-documented `[EnvironmentVariable]`
+              # bindings (docs/config.md), not a `__` path derivation: slskd
+              # flattens the hierarchy (soulseek.listen_port IS
+              # SLSKD_SLSK_LISTEN_PORT).
+              - name: SLSKD_HTTP_PORT
+                value: "5030"
+              # S2: static listen port 50300. Frozen now, while the port is
+              # closed (see networking/cnp.yaml), so that buying the VPN month
+              # is a one-line policy diff and never a config change that moves
+              # the port peers must be able to reach.
+              - name: SLSKD_SLSK_LISTEN_PORT
+                value: "50300"
+              # S4: 002, not the image default 0022. The downloads tree is
+              # shared with soularr (same PVC, same 568:568 identity) and
+              # later with Lidarr's import path, which must be able to
+              # hardlink/rename what slskd wrote inside the group.
+              - name: SLSKD_UMASK
+                value: "002"
+              # T1 (DECIDED, see SF-soulseek-lane egress decision in
+              # odd/tasks/soulseek-lane.md and the CNP description): the
+              # daemon does NOT dial the Soulseek network in this slice.
+              # `no-connect` is upstream's own flag ("do not connect to the
+              # Soulseek network on startup") and it is what makes the ethical
+              # line enforceable rather than aspirational: with no connection
+              # there is no P2P presence, no home-IP exposure to the network,
+              # and no share traffic — the paid VPN month is the precondition
+              # for REMOVING this line, not for keeping it.
+              - name: SLSKD_NO_CONNECT
+                value: "true"
+              # Without egress, slskd's startup version check would pay a DNS
+              # resolve + connect timeout against github.com and then log a
+              # failure. Denied egress + a check that cannot succeed is noise
+              # pretending to be an error, so the check is off by config.
+              - name: SLSKD_NO_VERSION_CHECK
+                value: "true"
+              # S2/T3: Swagger is the acceptance surface — GET /swagger is how
+              # this slice proves the API is live (it documents /api/v0).
+              - name: SLSKD_SWAGGER
+                value: "true"
+              # S2/T3: Prometheus exposition on the web port (/metrics).
+              - name: SLSKD_METRICS
+                value: "true"
+              # Metrics authentication is ON by default upstream (a second
+              # basic-auth pair). Turning it off is a deliberate trade: the
+              # scrape path belongs to the VictoriaMetrics plane, and the
+              # perimeter that actually protects 5030 is the CNP (gateway +
+              # media family only), not a second copy of a credential. Leaving
+              # it on would mean a scrapable-only-if-authenticated endpoint and
+              # a rotation coupling with the VM config for zero added
+              # protection behind that CNP.
+              - name: SLSKD_METRICS_NO_AUTH
+                value: "true"
+              # S2: the Web UI login. Username is not a secret; the password
+              # arrives from the OpenBao contract (security/external-secret).
+              - name: SLSKD_USERNAME
+                value: slskd
+              - name: SLSKD_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: slskd-secrets
+                    key: WEB_PASSWORD
+              # JWT signing key. Upstream generates a random one at each start
+              # when this is absent, which invalidates every issued session on
+              # every restart; a stable key from the contract keeps a UI login
+              # across pod restarts. 32 bytes, never printed, never in git.
+              - name: SLSKD_JWT_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: slskd-secrets
+                    key: JWT_KEY
+              # S2/S3: the primary API key soularr authenticates with
+              # (`X-API-Key`, /api/v0). Upstream's default role for this key
+              # is Administrator and its default CIDR list is 0.0.0.0/0 (it is
+              # a simple string, so role/CIDR can only be expressed as a
+              # `role=..;cidr=..;key` tuple). RECORDED DECISION: the key is
+              # passed whole (Administrator), and the perimeter is the CNP —
+              # only the internal gateway and the `media` family can reach
+              # 5030 at all, and upstream documents that its own CIDR filter is
+              # unreliable behind an ingress that terminates the client
+              # connection (slskd has no X-Forwarded-For support on purpose).
+              # Pinning ReadWrite needs the YAML api_keys map, which cannot be
+              # expressed through env; that is purchase-time work recorded in
+              # the README, not a silent omission.
+              - name: SLSKD_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: slskd-secrets
+                    key: API_KEY
+              # S2: explicit download roots on the shared media claim. Both
+              # are created by init-data-dirs above.
+              - name: SLSKD_DOWNLOADS_DIR
+                value: /data/soulseek/complete
+              - name: SLSKD_INCOMPLETE_DIR
+                value: /data/soulseek/incomplete
+              # S4: GC heap 512Mi against a 1Gi memory limit. The image ships
+              # DOTNET_GCHeapHardLimit=0x80000000 (2Gi), ABOVE our limit: the
+              # GC would never feel pressure before the kernel OOM-kills the
+              # container, so the symptom of a tight limit would be a
+              # mysterious restart instead of a slower process. Capping the
+              # heap below the cgroup limit makes GC act first.
+              - name: DOTNET_GCHeapHardLimit
+                value: "0x20000000"
+              # Deliberately ABSENT: SLSKD_SLSK_USERNAME / SLSKD_SLSK_PASSWORD.
+              # They are the Soulseek network identity and only a connection
+              # needs them (the daemon starts and serves its UI/API without
+              # them). They enter the contract with the VPN month — a
+              # credential that exists before the network does is a secret
+              # nobody rotates and a login nobody tested.
+            # S2: the probes hit `/`, not `/health`.
+            # CORRECTED 2026-11-13 (post-merge T3, measured live): `/health`
+            # answers 200 `Healthy` even with SLSKD_NO_CONNECT=true. The claim
+            # that stood here before — that it "would fail forever" while
+            # disconnected — was WRONG, and it is corrected rather than left
+            # standing as a plausible-sounding justification. `/` stays the
+            # probe because it is the UI entry point this release exists to
+            # serve: `GET /` 200 means the HTTP server and its sign-in flow are
+            # up. `/health` is upstream's own aggregate and may change shape
+            # between versions; the Dockerfile's `--start-period=60m` is a
+            # startup grace for a CONNECTED release, not evidence about this one.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 5030
+                  initialDelaySeconds: 20
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 5030
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              runAsNonRoot: true
+              # The rootfs is immutable: everything slskd persists is under
+              # /app (PVC) or /data (shared claim). The two writable scratch
+              # paths the image declares are mounted as emptyDir below
+              # (/.net is DOTNET_BUNDLE_EXTRACT_BASE_DIR, created 0o777 in the
+              # Dockerfile; /tmp is tini/.NET scratch). If a future image needs
+              # another rootfs path, the pod fails loudly at startup instead of
+              # silently writing outside its volumes.
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # S4: conservative first pass (small tier), tuned from
+              # VictoriaMetrics after a week of real load. The idle release
+              # serves a UI and a few APIs; the ceiling exists for share-scan
+              # and transfer bursts that arrive with the VPN month, not now.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 1000m
+                memory: 1Gi
+
+    # Stable in-cluster endpoint. NO ingress/route keys in the values: Gateway
+    # API owns exposure (networking/route-http.yaml, internal gateway only).
+    service:
+      main:
+        controller: slskd
+        type: ClusterIP
+        ports:
+          http:
+            port: 5030
+            protocol: TCP
+
+    persistence:
+      # /app is slskd's entire application directory: slskd.db (transfers,
+      # users, groups, shares cache), logs, slskd.yml (written by the UI if a
+      # human changes an option at runtime) and the default scratch dirs.
+      # Losing it loses transfer history and any UI-made setting — it does NOT
+      # lose downloads, which live on the shared claim below.
+      app:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned
+        # PVC), never `extraPvcLabels` (native-chart key, fails this schema).
+        # Enrolls the claim in the `slskd` RecurringJob group
+        # (storage/recurring-jobs.yaml), never the `default` group
+        # (docs/conventions/longhorn-recurring-jobs.md).
+        labels:
+          recurring-job-group.longhorn.io/slskd: enabled
+        globalMounts:
+          - path: /app
+      # S3: the producer-owned media claim, mounted WHOLE at /data — one
+      # vfsmount, no subPath (D2, decided 2026-11-11 in the torrent plane).
+      # A subPath mount returns EXDEV on link(2), which would defeat the
+      # whole reason Soulseek downloads land here: Lidarr's import must be
+      # able to hardlink out of /data/soulseek/complete into /data/media
+      # without copying bytes. Same claim as qbittorrent (whose groups,
+      # snapshots and backup target already cover this tree), same 568:568
+      # ownership — this pod only adds two directories.
+      data:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /data
+      # readOnlyRootFilesystem above: .NET's single-file bundle extraction
+      # directory and process scratch, both kept off the immutable rootfs.
+      net:
+        type: emptyDir
+        globalMounts:
+          - path: /.net
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        # S4: non-root at the pod level too, so the identity contract is
+        # visible to anything that inspects the pod (entrypoint.sh's `--user`
+        # branch: it then skips usermod/chown and only requires APP_DIR to be
+        # writable by 568 — which fsGroup below provides).
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        # Group ownership for the provisioned /app PVC; OnRootMismatch keeps
+        # restarts cheap on a restored volume.
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

@@ -1,0 +1,216 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: soularr
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # S1: soularr (mrusse/soularr) is the accepted Lidarr<->slskd bridge: a
+  # Python script plus a supervisor shell loop, no Helm chart anywhere, so the
+  # chartless vehicle applies with the shared app-template OCI pin. CRD class 3
+  # (verified-absent): no CRDs, so no install/upgrade keys.
+  #
+  # S3 IDLE SEMANTICS: soularr's job is "read Lidarr's wanted list, search
+  # slskd, download, ask Lidarr to import". Lidarr is L3b and does not exist
+  # yet, so in this slice the loop reaches nothing and logs a failed sync every
+  # interval. That is the intended state: the envelope, the shared download
+  # view and the contract wiring are proven now, the loop is switched on by
+  # the lane that owns its other half.
+  values:
+    global:
+      fullnameOverride: soularr
+      nameOverride: soularr
+
+    controllers:
+      soularr:
+        type: deployment
+        replicas: 1
+        # Recreate: /downloads is a ReadWriteOnce claim (mounted read-only, but
+        # the attach is still exclusive), so a surge pod would deadlock on the
+        # volume instead of helping.
+        strategy: Recreate
+
+        initContainers:
+          # Renders /data/config.ini from the ConfigMap template + the
+          # projected API key, every start. /data is an emptyDir, so there is
+          # no stale file to inherit and no drift to reconcile: the runtime
+          # config is a pure function of git + the OpenBao contract.
+          render-config:
+            image:
+              # Same pinned python:3.13-alpine digest the qbittorrent
+              # init-data-dirs uses (apps/media/qbittorrent/base/helm-release.yaml).
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - python3
+            args:
+              - /templates/render-config.py
+              - /templates/config.ini.tmpl
+              - /data/config.ini
+            env:
+              # S3: soularr drives slskd's API. The key is read from the Secret
+              # that belongs to the slskd payload (k8s/media/slskd) — one
+              # payload, one rotation, no second copy of the same credential.
+              # The lane that lets this pod reach slskd on 5030 is
+              # networking/cnp.yaml.
+              - name: SLSKD_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: slskd-secrets
+                    key: API_KEY
+              # L3b: the Lidarr side of the same idea, and the ordering rule
+              # that came with it. `lidarr-secrets` is materialised by Lidarr's
+              # own ExternalSecret (`apps/media/lidarr/base/security/`), from the
+              # `k8s/media/lidarr` record — one record, one rotation, and this
+              # pod owns no copy.
+              #
+              # It is projected HERE, in the init container, on purpose: with a
+              # `secretKeyRef` at this level a missing Secret is a
+              # `CreateContainerConfigError` before a line runs. In the main
+              # container the renderer would instead write `api_key = ` empty and
+              # log "LIDARR_API_KEY is unset, rendered as empty" — a line that
+              # reads like success. Wiring this before the Secret existed is
+              # exactly what this placement makes loud instead of silent.
+              - name: LIDARR_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: lidarr-secrets
+                    key: API_KEY
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+            resources:
+              # Nano tier per docs/conventions/hardware-limits.md: ephemeral
+              # init task (config render); 10m = 0.125% of the workload CPU
+              # budget, 32Mi = 0.11% of the 28Gi RAM budget.
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+        containers:
+          soularr:
+            image:
+              # ghcr.io/mrusse/soularr 1.2.3 — highest tag read from the
+              # registry at authoring time (2026-11-13), never `:latest`.
+              # Upstream also publishes to Docker Hub as mrusse08/soularr with
+              # `v`-prefixed tags (v1.2.3); ghcr is used here for the stable
+              # untagged form. Re-read it: crane digest ghcr.io/mrusse/soularr:1.2.3
+              repository: ghcr.io/mrusse/soularr
+              tag: 1.2.3
+              digest: sha256:e448d49d0ca6091a35653ff9198ebb4a3acf42abfc2f2056490a9a0f0cffd210
+            env:
+              # S1/S3: upstream's supervisor interval, in seconds. The task
+              # caps the bridge poll at <=3600s; the hour also keeps an idle
+              # loop from filling the log pipeline with the same failed-sync
+              # line every 5 minutes (the upstream default).
+              - name: SCRIPT_INTERVAL
+                value: "3600"
+              # S3: the optional web UI is OFF. It is a second listening
+              # surface with its own port and no consumer in this slice —
+              # turning it on is a UI decision (route + CNP lane), not a
+              # side effect of the bridge landing.
+              - name: WEBUI_ENABLED
+                value: "false"
+              # readOnlyRootFilesystem below: /app is the image's working
+              # directory and Python would otherwise write __pycache__ into it.
+              - name: PYTHONDONTWRITEBYTECODE
+                value: "1"
+            # PROBE EXEMPTION (documented, deliberate — app-template-workload
+            # rule): there is no endpoint to probe. The container is a
+            # supervisor loop (run.sh: run soularr.py, sleep, repeat) whose
+            # child process legitimately does NOT exist between intervals, and
+            # the only HTTP surface is the deliberately disabled web UI. A
+            # liveness probe would therefore have to test "bash is alive"
+            # (true even when every sync fails) or run `pgrep soularr.py`
+            # (false between intervals, restarting a healthy pod). Silence in
+            # the logs is the observable that matters here, and VictoriaLogs
+            # already sees it — adding a fake probe would only hide that.
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              runAsNonRoot: true
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # S3: a Python script that makes two HTTP calls per interval.
+              # The ceiling covers the JSON/DB work on a large wanted list when
+              # the loop goes live, not the idle path.
+              # Nano CPU / Pequeno memory per
+              # docs/conventions/hardware-limits.md: 50m = 0.625% of the
+              # workload CPU budget, 128Mi = 0.45% of the 28Gi RAM budget.
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+
+    # NO service and NO route: nothing calls soularr. Its outbound calls (slskd
+    # now, Lidarr at L3b) are the whole interface, and its health signal is the
+    # log line each interval. Adding a Service here would publish a port that
+    # serves no protocol.
+
+    persistence:
+      # Runtime config only (config.ini). Nothing here needs to survive a
+      # restart: the file is regenerated from git + the contract at every
+      # start, which is why this is an emptyDir and not a PVC (no Longhorn
+      # volume, no backup obligation, no restore path to test).
+      data:
+        type: emptyDir
+        globalMounts:
+          - path: /data
+      # S3: READ-ONLY view of the exact directory slskd writes. Soularr checks
+      # what landed; it never writes media. Read-only is the least privilege
+      # that satisfies "shared view", and a future write need is a one-line
+      # diff here rather than a policy change.
+      downloads:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /downloads
+            subPath: soulseek/complete
+            readOnly: true
+      # The ConfigMap generated from base/config/ (template + renderer).
+      templates:
+        type: configMap
+        name: soularr-config
+        globalMounts:
+          - path: /templates
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        # S3: same identity as slskd (568:568, fsGroup 568) — a shared
+        # filesystem view with two UIDs is how reads start failing on a umask
+        # change nobody traced.
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

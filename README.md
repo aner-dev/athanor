@@ -92,7 +92,7 @@ Current workloads under `apps/`:
 | <img src="docs/media/logos/forgejo.svg" height="20" alt="Forgejo"/> | `forgejo-runner` | [forgejo/runner](https://code.forgejo.org/forgejo/runner) |
 | <img src="docs/media/logos/headplane.svg" height="20" alt="Headplane"/> | `headplane` | [tale/headplane](https://github.com/tale/headplane) |
 | <img src="docs/media/logos/headscale.svg" height="20" alt="Headscale"/> | `headscale` | [juanfont/headscale](https://github.com/juanfont/headscale) |
-| <img src="docs/media/logos/linkding.svg" height="20" alt="linkding"/> | `linkding` | [sissbruecker/linkding](https://github.com/sissbruecker/linkding) |
+<!-- linkding deshabilitado hasta su deployment | <img src="docs/media/logos/linkding.svg" height="20" alt="linkding"/> | `linkding` | [sissbruecker/linkding](https://github.com/sissbruecker/linkding) | -->
 | <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/logos/opentelemetry.svg" /><img src="docs/media/logos/opentelemetry-white.svg" height="20" alt="OpenTelemetry"/></picture> <img src="docs/media/logos/ntfy.png" height="20" alt="ntfy"/> | `observability` | [open-telemetry](https://github.com/open-telemetry) · [binwiederhier/ntfy](https://github.com/binwiederhier/ntfy) |
 | | `portfolio-site` | first-party, no upstream |
 | | `quartz-website` | [jackyzha0/quartz](https://github.com/jackyzha0/quartz) |
@@ -162,6 +162,160 @@ kept in git — not in the live config.
 
 ---
 
+## 📦 Hardware requirements
+
+Single node = the cluster. These numbers come from the reference box (`docs/guides/hardware-inventory.md`) and the workload budget (`docs/conventions/hardware-limits.md`).
+
+| | Item | Reference build | Minimum to run it | Why |
+|---|---|---|---|---|
+| ⚙️ | CPU | Ryzen 5 5600GT, 6C/12T | 6C/12T (8 threads floor) | 2 cores / 4 threads + 4 GB are reserved for the system; ~8000m left for workloads |
+| 🧠 | RAM | 32 GB (27 GiB usable) | 32 GB; 16 GB only for a trimmed stack | 4 GB reserve → 28 GB workload budget; VM plane alone is 1100m / 2 Gi + 24 Gi PVCs |
+| 💾 | Storage | 1 TB NVMe (953 GB) | 1 TB NVMe SSD | `/var/lib/longhorn` bind-mount (ADR-012) + Longhorn needs shared mounts + `open-iscsi` |
+| 🚫 | GPU | none (integrated Vega) | none | CPU-only by design |
+| 🌐 | Network | Realtek 1 GbE wired | 1 GbE wired | Cilium L2 announcements / Gateway LB |
+| 🐧 | OS / init | Arch Linux + Omarchy, systemd, cgroup v2 | Any Linux, kernel ≥ 5.4, cgroup v2, systemd **or** OpenRC | Checked by `mise/tasks/k3d/up` preflight |
+| 🔒 | Firmware | UEFI, LUKS/LVM | UEFI, LUKS/LVM layout recommended | Matches `hardware-inventory.md` disk layout |
+
+What doesn't matter: GPU, Wi-Fi, Bluetooth. What does: wired Ethernet, fast NVMe, enough RAM.
+
+---
+
+## 🚀 Setup instructions (Linux)
+
+> **Linux-only.** This repo pins `lockfile_platforms = ["linux-x64"]` in `mise.toml`. There is no Windows adaptation and none is planned. WSL is not supported — you need a real Linux host with cgroup v2 and BPF.
+
+### 0. 🔍 Host preflight
+
+```sh
+uname -r
+# want: >= 5.4
+
+mount | rg -- ' /sys/fs/bpf '
+# want: type bpf
+
+mount | rg -- ' /sys/fs/cgroup '
+# want: type cgroup2
+```
+
+If BPF or cgroup v2 is missing, stop here — k3s/Cilium won't run.
+
+### 1. 🧰 Install the toolchain
+
+All versions are pinned in `mise.toml` / `mise.lock`. Never `mise install --bump`.
+
+```sh
+mise install --locked
+mise exec -- flux check --pre
+mise exec -- podman --version
+mise exec -- k3d --version
+```
+
+You get: `helm`, `kubectl`, `kustomize`, `flux2`, `opentofu`, `sops`/`rage`, `k3d`, `podman`, `cilium-cli`, `kubeconform`, `yamllint`, `shellcheck`, plus Python 3.13 for the `yamllint` backend. See `docs/conventions/tooling-mise.md`.
+
+### 2. 📥 Clone
+
+`forgejo` is canonical. `main` is a read-only mirror — work happens on feature branches in worktrees.
+
+```sh
+git clone <forgejo-url>/athanor.git
+cd athanor
+git fetch forgejo
+```
+
+Before pushing, verify base integrity:
+
+```sh
+scripts/check-base-integrity.sh --base forgejo/main --all
+```
+
+See `docs/conventions/update-strategy.md` (rule 4) and ADR-087.
+
+### 3. 🔑 Secrets bootstrap (minimum, names only)
+
+You need three age identities in `~/.config/sops/age/` (see `docs/guides/sops-implementation-manual.md`):
+
+- `aner-artix-athanor`
+- `flux-operator-athanor`
+- `athanor-backup-key`
+
+`.sops.yaml` uses a multi-recipient rule. Export the key file location:
+
+```sh
+export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+```
+
+And `mise.toml` injects the Flux age key via `TF_VAR_age_private_key` (empty under `ATHANOR_CI_GATE=1`, so CI never touches workstation keys).
+
+Default secret vehicle is ESO + OpenBao, not SOPS (SOPS is the alerting-path exception). Contract lives in `contracts/contract.yaml` — propose changes via the `secret-contract-proposal` skill, never edit it directly. Payload shape: `docs/conventions/external-secrets-contract.md` (ADR-088).
+
+Never print secret values. Never read live `Secret` `.data`.
+
+### 4. ✅ Validate without a cluster (L1–L4)
+
+```sh
+./scripts/validate-changed.sh
+```
+
+This runs the scoped L1–L3 fail-fast chain (`validate-yaml`, `validate-kustomize`, `kubeconform`, `kube-linter`, `flux-schema`). Full ladder L1→L6: `docs/guides/testing-and-validation.md`.
+
+### 5. 🧪 Disposable cluster first (recommended)
+
+Podman-first. Rootless for the runner socket, rootful on-demand for k3d (ADR-099).
+
+```sh
+mise run k3d:up
+mise run k3d:validate
+mise run k3d:down
+```
+
+What `up` does: creates a per-branch k3d cluster (`rancher/k3s:v1.34.5-k3s1`), installs Cilium, and waits for Cilium plus `local-path-provisioner` readiness. `validate` keeps `cilium-dbg preflight validate-cnp` and SOPS decrypt as gates, and reports `cilium connectivity test` as INFORMATIONAL (rc + log/JUnit artifacts visible), per `.agents/skills/k3d-local-dev/SKILL.md`. The current loop does NOT run `flux bootstrap git`; stage 2 is explicitly skipped, so P7 (secrets projection) remains a SIGNAL, not a PASS.
+
+Pre-session socket recipe (rootful):
+
+```sh
+export DOCKER_HOST=unix:///run/podman-rootful/podman.sock
+```
+
+See `docs/k3d/session-start.sh` and `docs/adr/099-persistent-rootful-socket-k3d-validation.md`.
+
+### 6. 🏭 Production bootstrap
+
+Only after the disposable loop is green:
+
+```sh
+mise run tofu:flux:init
+mise run tofu:flux:plan
+mise run tofu:flux:apply
+```
+
+This reconciles `clusters/athanor` via `clusters/athanor/flux-system/flux-instance.yaml` (Flux 2.9.1, sync from Forgejo SSH). Then converge OpenBao payloads:
+
+```sh
+mise run bao:converge
+mise run bao:audit
+```
+
+Rationale: ADR-030 (cluster entrypoint), `tofu/flux-bootstrap/`.
+
+### 7. 🌙 Day-2 checks
+
+```sh
+mise run bao:audit
+scripts/check-base-integrity.sh --base forgejo/main --all
+mise run ci:watch
+```
+
+### ✅ Checklist
+
+- [ ] Linux, kernel ≥ 5.4, `/sys/fs/bpf` type `bpf`, cgroup v2
+- [ ] `mise install --locked` green + `flux check --pre` green
+- [ ] Three age keys present, `SOPS_AGE_KEY_FILE` exported
+- [ ] `validate-changed.sh` green
+- [ ] `k3d:up → validate → down` green
+- [ ] `tofu:flux:apply` + `bao:converge` + `bao:audit` green (prod only)
+
+---
+
 ## 📚 Docs
 
 Start at [`docs/`](docs/) — two doors, per [`docs/README.md`](docs/README.md):
@@ -181,5 +335,7 @@ and the [4-bucket taxonomy](docs/conventions/) (`athanor-backups`, `athanor-vaul
 `athanor-media`, `athanor-public`).
 
 Pre-merge Kubernetes validation runs through the disposable `k3d-local-dev` loop
-(Flux bootstrap from a test branch → validate → destroy). The live cluster is
+(create branch-named cluster → validate CNPs/connectivity/SOPS → destroy). Flux
+bootstrap from a test branch is NOT performed by the current wrapper; P7 remains a
+SIGNAL because ESO is intentionally absent from this lane. The live cluster is
 post-merge, single-writer only.

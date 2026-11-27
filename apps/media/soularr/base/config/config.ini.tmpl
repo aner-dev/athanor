@@ -1,0 +1,40 @@
+# soularr config TEMPLATE (S1/S3).
+#
+# This file is the reviewable shape of /data/config.ini; it is NOT the runtime
+# file. `__NAME__` tokens are replaced at pod start by render-config.py from
+# the environment, so the two API keys never enter git and never sit in a
+# ConfigMap (a ConfigMap is not a secret store: it is world-readable to anyone
+# with get/list on the namespace).
+#
+# Lidarr section: the API key comes from the `k8s/media/lidarr` record via
+# the same projection as slskd's (init container, `secretKeyRef` →
+# `lidarr-secrets`/`API_KEY`). It is never read from Lidarr's
+# `/config/config.xml`: that file is MATERIAL, and reading it is how a
+# split-brain key starts.
+[Lidarr]
+# Get from Lidarr: Settings > General > Security. Empty until L3b.
+api_key = __LIDARR_API_KEY__
+host_url = http://lidarr.media.svc.cluster.local:8686
+# Path INSIDE the Lidarr container (L3b must mount the shared claim the same
+# way, one mount at /data — the hardlink contract depends on it).
+download_dir = /data/soulseek/complete
+# Left False on purpose: with Lidarr absent nothing is synced anyway, and this
+# flag hides the very failure we want to see in the logs during T3.
+disable_sync = False
+
+[Slskd]
+# The primary API key of the slskd release, projected from the SAME contract
+# payload (k8s/media/slskd). One payload, one rotation: soularr reads the key,
+# it does not own a second copy.
+api_key = __SLSKD_API_KEY__
+host_url = http://slskd.media.svc.cluster.local:5030
+url_base = /
+# Path inside the SLSKD container, where downloads physically land.
+download_dir = /data/soulseek/complete
+delete_searches = False
+# Upstream's own guard against an infinite wait on a stalled transfer.
+stalled_timeout = 3600
+
+# [Release Settings] intentionally absent: upstream defaults apply until L3b
+# tunes release selection against a real Lidarr. Inventing values here would
+# be a decision taken without the thing that measures it.

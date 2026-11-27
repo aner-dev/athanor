@@ -1,6 +1,6 @@
 # ADR-080: Read-Only Observer Identity for AI Agents
 
-- **Status:** Proposed
+- **Status:** Superseded by ADR-115 (Agent Exec Lanes — Read-Only by Default, Mutation by Ceremony)
 - **Date:** 2026-10-14
 - **Deciders:** Aner
 - **Technical Domain:** Security / Cluster Access

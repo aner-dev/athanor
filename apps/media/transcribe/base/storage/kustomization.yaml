@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Model-weight cache ONLY (HF_HUB_CACHE=/models). Holds ~500MB (base) up to
+# ~2GB if `small` is ever pulled. Pure cache: re-downloadable in minutes, so
+# NO RecurringJob enrolment (Q2b: re-downloadable → snapshots only, never S3;
+# here not even snapshots — a reprovision re-pulls). If pulls ever throttle,
+# revisit as a baked-image lane instead of growing this PVC.
+resources:
+  - pvc-cache.yaml

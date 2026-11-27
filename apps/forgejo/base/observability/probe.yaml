@@ -9,20 +9,23 @@ metadata:
     athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-forgejo"
-  # WORKAROUND cilium/cilium#49297 (F2): tcp_connect instead of http_2xx for
-  # as long as :3000 serves TLS-only — an HTTP probe against a TLS socket
-  # would fail-closed and page on theater. Socket-accept proves the serving
-  # path; content checks resume post-revert (see tracker F2 order).
-  # CAVEAT (honest measure): tcp_connect proves only TCP accept; it does NOT
-  # verify the TLS handshake or application content, which the module name
-  # implies by absence. Full http_2xx checks resume after the F2 revert.
-  module: tcp_connect
+  # :3000 serves plain HTTP since the 2026-10-27 F2/F3 revert (PROTOCOL http,
+  # TLS terminates at the Gateway), so http_2xx is the correct module.
+  # The tcp_connect era is over for two measured reasons (2026-11-12):
+  # (1) blackbox tcp_connect dials a URL and dies instantly with
+  # `too many colons in address`; (2) the serving path needs a content
+  # check anyway. Reachability itself is governed by blackbox-cnp egress
+  # (needs athanor.io/scrape-target on the target pod) + CCNP
+  # metrics-target-ingress — see spec.postRenderers in helm-release.yaml
+  # (chart 17.3.2 has no pod-only label knob: deployment.labels also feeds
+  # the immutable selector, so the label lands via postRenderers patch).
+  module: http_2xx
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http
     path: /probe
   interval: 30s
-  scrapeTimeout: 5s
+  scrapeTimeout: 10s
   honorTimestamps: true
   targets:
     kubernetes:

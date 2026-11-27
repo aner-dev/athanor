@@ -1,0 +1,116 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: radicale
+  namespace: radicale
+spec:
+  targetNamespace: radicale
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    global:
+      # ADR-085 branch B identity pin: CNP endpointSelector reads this.
+      nameOverride: radicale
+      fullnameOverride: radicale
+    controllers:
+      radicale:
+        type: deployment
+        replicas: 1
+        # Single-writer CalDAV/CardDAV state: Recreate, never RollingUpdate.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          radicale:
+            image:
+              repository: docker.io/tomsquest/docker-radicale
+              tag: 3.9.2.0
+              digest: sha256:cc586f75ec709d45d15dfbf20e53bab99e85ee5a4d7beafc7bbf852b2f07a2da
+            # Image CMD is fixed: radicale --config /config/config (see configmap.yaml).
+            ports:
+              - name: http
+                containerPort: 5232
+                protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 5232
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 5232
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            # Tier Nano per docs/conventions/hardware-limits.md: 50m = 0.625%
+            # de 8000m de CPU disponible, 64Mi = 0.22% de 28Gi de RAM.
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 250m
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
+              capabilities:
+                drop:
+                  - ALL
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        # Image BUILD_UID/GID default 2999; TAKE_FILE_OWNERSHIP=true fixes /data.
+        runAsUser: 2999
+        runAsGroup: 2999
+        fsGroup: 2999
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      radicale:
+        controller: radicale
+        ports:
+          http:
+            port: 5232
+    # app-template 5.3.0: persistence lives at values top level (atuin/headplane
+    # mold), never under controllers (helm install fails: false schema).
+    persistence:
+      # Image VOLUME /data; config pins filesystem_folder=/data/collections.
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        globalMounts:
+          - path: /data
+      # /config/config from raw ConfigMap (configmap.yaml). Slice 1:
+      # auth type=none. Ceremony slice switches to htpasswd + users secret.
+      config:
+        enabled: true
+        type: configMap
+        name: radicale
+        globalMounts:
+          - path: /config/config
+            subPath: config
+            readOnly: true
+      # Users htpasswd desde el Secret ESO (radicale-secrets/USERS_FILE).
+      users:
+        enabled: true
+        type: secret
+        name: radicale-secrets
+        globalMounts:
+          - path: /config/users
+            subPath: USERS_FILE
+            readOnly: true

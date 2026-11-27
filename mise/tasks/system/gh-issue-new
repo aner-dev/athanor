@@ -9,8 +9,16 @@
 #   mise run gh:issue:new -- --repo OWNER/NAME --title "bug: ..." --body-file /tmp/body.md
 #   mise run gh:issue:new -- --repo OWNER/NAME --title "bug: ..." --body-file /tmp/body.md --publish
 #
+# Agent-safe and OpenBao-only: the credential comes from
+# `secret/data/host/agent/gh` (default c1a) through scripts/gh-harness.sh, so
+# the draft's acting-account lookup and the publish both run on the OpenBao
+# credential — never `gh api user` against the OS keyring. The keyring is
+# reachable only by asking for it, with `--credential human`.
+#
+# Requires BAO_TOKEN once per shell: eval "$(mise run bao:auth)".
 # Normative source: docs/conventions/github-cli-standard.md, section 6.
 
 set -euo pipefail
 
-exec scripts/gh-harness.sh issue-new "$@"
+# An explicit --credential in "$@" wins over this default (last flag wins).
+exec scripts/gh-harness.sh --credential "${GH_CREDENTIAL_CLASS:-c1a}" issue-new "$@"

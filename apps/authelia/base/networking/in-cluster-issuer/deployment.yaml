@@ -1,0 +1,130 @@
+# One non-root nginx pod that terminates TLS for `auth.athanor.local` and
+# proxies to the Authelia Service over plain HTTP — the same hop the Gateway
+# makes today, minus the Gateway. Consumers reach it by ClusterIP (Service
+# `authelia-in-cluster-issuer`) with `hostAliases`, so no pod ever dials the VIP
+# (S5, docs/conventions/in-cluster-client-endpoints.md).
+#
+# Why nginx and not Authelia's own TLS: the authelia chart at 0.11.22 exposes no
+# TLS keys in this repo and there is no vendored chart to prove otherwise, while
+# making :9091 HTTPS would force re-encryption at the Gateway, which has no
+# BackendTLSPolicy here — that breaks every consumer to fix one
+# (odd/tasks/forgejo-oidc-in-cluster-endpoint.md §T2).
+#
+# Revert: delete this file + its kustomization.yaml entry; the Forgejo side
+# (hostAliases + `gitea.oauth`) is unwound by its own task (T5).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authelia-in-cluster-issuer
+spec:
+  # One replica on a single node. The endpoint is stateless, so a second replica
+  # buys nothing a restart does not; 1 keeps the pinned ClusterIP meaningful.
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    # Immutable. Deliberately NOT `app.kubernetes.io/name: authelia`: that label
+    # is the endpointSelector of `CiliumNetworkPolicy/authelia-cnp`
+    # (../cnp.yaml:7-9), which would then also describe THIS pod's :8443 and
+    # point its ingress rules at the wrong container.
+    matchLabels:
+      app.kubernetes.io/name: authelia-in-cluster-issuer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: authelia-in-cluster-issuer
+        app.kubernetes.io/component: issuer-proxy
+    spec:
+      # The pod never calls the k8s API.
+      automountServiceAccountToken: false
+
+      # PSS `restricted` (enforced by ../namespace.yaml: 3.2). The image already
+      # declares User "101" (`crane config nginxinc/nginx-unprivileged:1.31.7-alpine`
+      # → User: "101"); pin it so admission never depends on an image default,
+      # and keep fsGroup so the emptyDirs below are group-writable by 101.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: nginx
+          # Digest resolved 2026-11-16 with `crane digest
+          # nginxinc/nginx-unprivileged:1.31.7-alpine`; it is the OCI *index*
+          # digest (amd64+arm64), so the pin survives the node arch
+          # (convention: docs/conventions/container-build-standard.md — digests,
+          # never bare tags; precedent apps/portfolio-site/base/
+          # cloudflared-deployment.yaml). Mutable only by an explicit bump.
+          image: "nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e"
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - "ALL"
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+          # Nano tier per docs/conventions/hardware-limits.md: 10m is under the
+          # Nano 50m request (0.125% of the 8000m CPU budget), 16Mi = 0.06% of
+          # the 28Gi RAM budget.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          # TCP probes only: the listener is this pod's own job. An HTTP probe
+          # would add a dependency on the Authelia lane, which is a Cilium
+          # policy fact owned by another task (T4) — a proxy that is up but
+          # unreachable downstream must still be Ready, so the failure is
+          # diagnosable as a 502 instead of an unexplained no-endpoints Service.
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 30
+            failureThreshold: 3
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/tls
+              readOnly: true
+            # Full nginx.conf, not a conf.d fragment: nothing here depends on
+            # the image's default config. subPath means a ConfigMap edit does
+            # NOT reach a running pod — the rollout is the pod restart.
+            - name: config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            # Writable scratch on a read-only root filesystem. nginx.conf sets
+            # `pid /tmp/nginx.pid` and the official image's compiled-in temp
+            # paths live under /var/cache/nginx; /var/run stays mounted because
+            # the alpine base symlinks it to /run.
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /var/cache/nginx
+            - name: run
+              mountPath: /var/run
+      volumes:
+        # cert-manager writes the key + chain here (certificate.yaml, S6); the
+        # pod only ever reads them.
+        - name: tls
+          secret:
+            secretName: authelia-in-cluster-tls
+        - name: config
+          configMap:
+            name: authelia-in-cluster-issuer-config
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+        - name: run
+          emptyDir: {}

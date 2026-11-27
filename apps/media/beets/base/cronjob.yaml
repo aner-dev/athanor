@@ -1,0 +1,199 @@
+# Beets — a SUSPENDED toolbox, never a schedule (ODD lidarr-deployment, S10).
+#
+# vehicle: raw (ADR-113, docs/conventions/chart-vehicle.md "raw ONLY for the
+# CronJob/static-route class with a recorded reason"). The reason, recorded
+# here: app-template 5.3.0 CAN host a batch workload (`type: cronjob`), but its
+# only state vehicle is a chart-provisioned PVC — and this workload must not add
+# a Longhorn object at all. Beets' library db + state live INSIDE the family
+# claim `qbittorrent-data` (see the volumes below), so a raw manifest needs no
+# new PVC, no Service and no chart, and references nothing release-managed.
+# Minting a 5Gi claim for one operator tool is the wrong trade while the
+# qbittorrent-data reclaim is still in flight (another session owns it).
+#
+# WHY `suspend: true` AND a never-firing schedule — both, belt and braces:
+# retagging a file qBittorrent is still seeding REWRITES the inode the swarm is
+# hashing/verifying, and the seed dies with it (the exact failure S4/Modelo A
+# forbids). Seed state is per-torrent RUNTIME state under qBit's /config, so a
+# scheduler cannot know it is safe — a seed-aware scheduler would be policy
+# machinery for a problem whose answer is one human sentence ("that release
+# finished seeding"). Modelo A rejected the nightly cron outright (S10) and the
+# escape hatch (a CronJob scoped to non-classical artists) is only live if a
+# later slice proves the non-classical path fully mechanical.
+#
+# Run on demand: `mise run beets:run` (creates a Job from this CronJob).
+# The schedule below is 31 February: it does not exist in any calendar, so even
+# a mis-un-suspend cannot surprise anyone.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: beets
+  namespace: media
+spec:
+  schedule: "0 0 31 2 *"  # never fires (no 31 February) — the toolbox is manual
+  suspend: true  # see header: retagging mid-seed burns the torrent
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  # Short history: this is an operator tool, not a workload. Three of each is
+  # enough to read the last mistake and stays off the storage plane.
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A retag that half-ran is diagnosable from the pod log; retrying it
+      # automatically would re-import after a prompt-driven abort. One retry
+      # covers the transient-DNS class only.
+      backoffLimit: 1
+      # A whole-library MusicBrainz pass is slow by nature; an hour is the
+      # ceiling that still catches a hung pod (and keeps a wedged job from
+      # holding the RWO claim's node indefinitely).
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            # The beets-cnp endpointSelector keys off this label — a job pod
+            # without it matches no policy and falls to the cluster default-deny
+            # egress (ddns-updater precedent, proven the hard way 2026-10-29).
+            # The base Kustomization labels carry includeSelectors: false
+            # (ADR-045), so nothing stamps this for us.
+            app.kubernetes.io/name: "beets"
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false  # no Kubernetes API access needed
+          enableServiceLinks: false
+          securityContext:
+            # Pod identity = the file owner under /data (S7 mold). 568 owns
+            # /data/media after qBit's init pass, and fsGroup makes the state
+            # dir beets creates land in the same group.
+            runAsNonRoot: true
+            runAsUser: 568
+            runAsGroup: 568
+            fsGroup: 568
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: beets
+              # linuxserver/beets 2.14.1-ls359 — highest STABLE tag read from
+              # the registry at authoring time (crane ls, 2026-11-14), never
+              # `:latest`, never a `nightly-*` tag. Upstream publishes tags
+              # only, so the digest is OUR pin:
+              #   crane digest lscr.io/linuxserver/beets:2.14.1-ls359
+              image: lscr.io/linuxserver/beets:2.14.1-ls359@sha256:01e4d6177968a8312843f0b1b19d766ee2f07eb08b327ef2ae9422a5dcd2364a
+              imagePullPolicy: IfNotPresent
+              # ONE-SHOT, so s6 is bypassed: the image's ENTRYPOINT is `/init`
+              # (s6-overlay supervises services and never exits), which in a Job
+              # would hang until activeDeadlineSeconds kills it. Overriding
+              # `command` replaces ENTRYPOINT entirely, so this pod runs `beet`
+              # directly — and because nothing in the s6 chain runs, the pod
+              # needs NO root and NO capabilities (contrast the Deployment
+              # envelopes: lidarr/qbittorrent run s6 preinit as uid 0 with
+              # CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID only to chown /config
+              # and drop identity; there is no /config to chown here).
+              command:
+                - /bin/sh
+                - -ec
+              args:
+                - |
+                  # State dir INSIDE the family claim (no PVC invented — see
+                  # the header). Idempotent: mkdir -p on an existing dir is a
+                  # no-op, and the pod runs as 568, which owns /data/media.
+                  mkdir -p /data/media/.beets
+                  # In-place tag pass: -C never copies, -w writes tags to the
+                  # files. import.move/copy are `no` in the config as well, so
+                  # nothing is ever relocated — Lidarr is the only renamer.
+                  exec beet -c /etc/beets/config.yaml import -C -w "${BEETS_IMPORT_PATH}"
+              env:
+                # LSIO identity contract (mold: qbittorrent/lidarr envelopes)
+                # kept for family consistency. INERT here: /init is bypassed,
+                # so s6 preinit never reads them — the pod-level 568 above is
+                # what actually applies.
+                - name: PUID
+                  value: "568"
+                - name: PGID
+                  value: "568"
+                - name: UMASK
+                  value: "002"
+                # beets state root: config.yaml is passed with -c, but the
+                # DEFAULT state file location follows BEETSDIR, so it is pinned
+                # onto the claim too (the config also sets it explicitly).
+                - name: BEETSDIR
+                  value: /data/media/.beets
+                # HOME points at the writable emptyDir: the image's HOME is
+                # /config, which this pod does not mount, and the root
+                # filesystem is read-only.
+                - name: HOME
+                  value: /tmp
+                # arr-forward-proxy S1/S3: metadata plane via the in-family
+                # gost forward proxy (toFQDNs in the CNP is mute). Lowercase
+                # wins in Python requests, so both cases are set; NO_PROXY
+                # keeps cluster-local traffic direct.
+                - name: HTTP_PROXY
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: HTTPS_PROXY
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: NO_PROXY
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+                - name: http_proxy
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: https_proxy
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: no_proxy
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+                # Scope knob. The default is the whole library (beets skips
+                # everything already in library.db, so repeat runs are cheap);
+                # narrow it to one album to run the seed-safe subset only. See
+                # README.md for the one-liner that overrides this per job.
+                - name: BEETS_IMPORT_PATH
+                  value: /data/media/music
+              # stdin+tty: the album-level Accept prompt IS the product here
+              # (S10: classical is a per-release human decision). Attach to
+              # answer it — `kubectl -n media attach -it job/<job>`; an
+              # unattached run reads EOF and beets skips instead of guessing,
+              # which is the failure mode we want.
+              stdin: true
+              tty: true
+              securityContext:
+                readOnlyRootFilesystem: true  # no /config, no /init; /tmp is an emptyDir
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # Batch tier: one import pass, MB lookups are network-bound and
+                # the db work is small. Tune from VictoriaMetrics after the
+                # first real run (container_cpu_usage_seconds / RSS).
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: 1000m
+                  memory: 1Gi
+              volumeMounts:
+                # SAME claim as the rest of the family, ONCE at /data, NO
+                # subPath (S7/S12 mold: qbittorrent/base/helm-release.yaml
+                # :329-345). subPath returns EXDEV on link(2) — live-proven —
+                # which would break the hardlink relationship and silently
+                # turn the library into copies.
+                - name: data
+                  mountPath: /data
+                # beets config from configMapGenerator in kustomization.yaml.
+                # A FILE, not an inline blob, so it is diffable and lintable
+                # like any other source (qbittorrent pf-update precedent).
+                - name: beets-config
+                  mountPath: /etc/beets
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: qbittorrent-data
+            - name: beets-config
+              configMap:
+                name: beets-config
+                items:
+                  - key: config.yaml
+                    path: config.yaml
+            - name: tmp
+              emptyDir: {}

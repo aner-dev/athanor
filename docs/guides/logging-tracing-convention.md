@@ -148,7 +148,7 @@ Checklist:
 - [ ] **Scrape lane.** `/metrics` exposed + `VMServiceScrape`
   (`athanor.io/scrape-target: service`) in `<app>/base/observability/`, or
   absence declared in the README. Selector matches the Service labels; port
-  matched by NAME ([scrape-contract](../conventions/scrape-contract.md:§1),
+  matched by NAME ([scrape-contract](../conventions/scrape-contract.md), §1);
   `apps/forgejo/base/observability/scrape-service.yaml:4-20` as mold).
 - [ ] **Pod lane (exporters/agents only).** `VMPodScrape` iff the target is a
   pod without a fronting Service — Collector precedent:
@@ -156,7 +156,7 @@ Checklist:
 - [ ] **Probe lane.** `athanor.io/probe: blackbox` on the Service +
   `VMProbe` entry iff the workload needs blackbox HTTP checks — VL precedent
   `apps/observability/victorialogs/base/observability/probe.yaml`, scrape
-  precedent `.../scrape-service.yaml` in the same directory.
+  precedent `apps/observability/victorialogs/base/observability/scrape-service.yaml` in the same directory.
 - [ ] **CNP lanes incl. kubelet.** Workload CNP admits scrape/probe ingress
   from the observability plane (precedent
   `apps/observability/victorialogs/base/networking/cnp.yaml`); kubelet
@@ -175,6 +175,37 @@ Checklist:
 - [ ] **Dashboard ownership.** The workload author owns a Grafana dashboard
   (or records "no dashboard — <reason>" in the workload README). No shared
   dashboard ConfigMaps exist yet (see Open gaps).
+
+## Verifying the pipeline by effect (do this before trusting an empty panel)
+
+Tier 1 being automatic does not mean it is working. On 2026-11-26 this pipeline had been storing
+**zero** rows cluster-wide for days while every query answered `200` with an empty body. Ask the
+store, not the workload:
+
+```bash
+# does anything arrive, and does anything persist?
+kubectl -n victorialogs port-forward svc/vlogs-server 19430:9428 &
+curl -s http://127.0.0.1:19430/metrics | rg 'vl_http_requests_total'
+curl -s -G 'http://127.0.0.1:19430/select/logsql/query' --data-urlencode 'query=_time:1h | stats count()'
+# then the workload's own lines
+curl -s -G 'http://127.0.0.1:19430/select/logsql/query' --data-urlencode 'query=_time:15m namespace:<ns> | stats count()'
+```
+
+Three failure shapes, each measured, each with its own tell:
+
+| Shape | Tell | Fix locus |
+|-------|------|-----------|
+| Exporter aimed at a Service that does not exist | `vl_http_requests_total` = 0 everywhere | the collector's exporter `endpoint` host, verified against `kubectl -n victorialogs get svc` |
+| Exporter aimed at a **doubled** path | same zero: `otlphttp` APPENDS `/v1/logs`, so the endpoint must be the prefix only | the collector's exporter `endpoint` path |
+| Collector cannot read `/var/log/pods` | zero, and no error anywhere: the receiver produces no records at all | the collector's `securityContext` (`/var/log/pods` is `drwxr-x--- root root`; ADR-096 Amendment 2026-11-26) |
+
+`start_at: end` on the filelog receiver means a restart only captures lines written **after** it.
+A workload that logs nothing for an hour reads as zero rows and is not a defect — check
+`kubectl -n <ns> logs deploy/<app> --since=1h | wc -l` before concluding anything.
+
+Known cosmetic gap, recorded not fixed: workloads that emit ANSI colour codes (the simplex `smp`
+daemon writes `\u001b[0;1;32m` prefixes) store that garbage verbatim. The fix is a `NO_COLOR` /
+`TERM=dumb` env on the workload, which is a workload decision.
 
 ## Open gaps (owner files, not this doc)
 

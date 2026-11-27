@@ -26,6 +26,9 @@ spec:
   postRenderers:
     - kustomize:
         patches:
+          # T3 synthetic-probe-blindness: longhorn-ui also needs the label blackbox-cnp's
+          # egress lane matches (the chart has no podLabels knob; this patch is where
+          # longhorn-ui pod labels already live).
           - target:
               kind: Deployment
               name: longhorn-ui
@@ -39,6 +42,7 @@ spec:
                   metadata:
                     labels:
                       athanor.io/gateway: "internal"
+                      athanor.io/scrape-target: "pod"
           # S3 substrate (2026-10-29): longhorn-manager pods run the backupstore
           # engine binary (S3 dial-out to RustFS :9000). The rustfs-s3 egress +
           # ingress contracts require pod label requires-s3 (ns s3-client alone
@@ -81,6 +85,52 @@ spec:
       defaultReplicaCount: '{"v1":"1","v2":"1"}'
       replicaSoftAntiAffinity: "true"
       deletingConfirmationFlag: true
+      # Disk accounting (set 2026-11-13 after the media volume went faulted
+      # with 273 GiB free). Longhorn refuses to place a replica when
+      # `storageAvailable − storageReserved` falls under this percentage of the
+      # disk's MAXIMUM — a rule that ignores sparseness and only tightens as
+      # `storageScheduled` grows. At 25 % on an 810 GiB disk shared with the
+      # operator's home LV, no volume could be created at all.
+      #
+      # CAVEAT, load-bearing: these two settings only SEED a disk. The value
+      # that actually gates scheduling is `spec.disks[].storageReserved` on the
+      # Node object, resolved once when the disk was added and frozen since —
+      # on this cluster it still read 243 GiB after the setting was lowered
+      # here. A rebuild picks these values up; an existing node must have its
+      # disk patched (or re-added). Doctrine: docs/til/2026-11-13-longhorn-insufficient-storage-is-a-frozen-reservation.md
+      storageMinimalAvailablePercentage: "10"
+      storageReservedPercentageForDefaultDisk: "5"
+
+      # Instance-manager CPU reservation (S2-S4, T4, 2026-11-26).
+      #
+      # The repo never set this key, so the 1440m request on
+      # instance-manager-c2a520af380ef72d19cffd34417cb763 was the chart's OWN
+      # default: 12% of the node's 12000m allocatable = 1440m, sitting on a pod
+      # that measured a 7d p95 of 170.0m. Key name and placement verified against
+      # the chart's values.yaml at the version pinned above (longhorn 1.12.0:
+      # `defaultSettings.guaranteedInstanceManagerCPU`, a string map per data
+      # engine) and against the live Setting CR
+      # `guaranteed-instance-manager-cpu` = {"v1":"12","v2":"12"}.
+      #
+      # DELIBERATE DEPARTURE from this lane's max(floor, round_up(p95, 50m)) rule,
+      # which would have asked for 200m — and, because this setting only accepts
+      # an INTEGER percentage, would have landed at 2% = 240m (1.4x the p95). The
+      # rule does not fit this knob. `guaranteedInstanceManagerCPU` is not a
+      # request for a stateless HTTP daemon: it is the CPU the DATA PLANE is
+      # guaranteed when the node is contended, and its entire purpose is to keep
+      # volume I/O from stalling precisely when everything else is busy. Sizing it
+      # at 1.4x the p95 leaves no headroom for the only scenario the knob exists
+      # for: an import or transcode burst on a node already at 80-90%
+      # requests/limits overcommit. 4% = 480m is ~2.8x the measured 7d p95, still
+      # frees 960m of requests, and keeps the reservation meaningful.
+      #
+      # Residual risk, named: instance-manager CPU starvation under a burst, whose
+      # symptom is slower I/O — never data loss. This is a storage-plane
+      # reservation (a scheduling guarantee), not a durability setting: replicas,
+      # checksums and the backup target are untouched by it.
+      #
+      # p95 170.0m over 7d (measured 2026-11-26)
+      guaranteedInstanceManagerCPU: '{"v1":"4","v2":"4"}'
 
     # --- TOP-LEVEL BACKUPSTORE CONFIGURATION ---
     defaultBackupStore:

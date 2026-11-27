@@ -32,7 +32,7 @@ Do not use for: one-off model selection, generic Pi config, or editing SSOT with
 | --- | --- |
 | Model missing in `/models` | Check `enabledModels` in `settings.json` includes exact `provider/model` |
 | Model in `/models` but not selectable as orchestrator | Verify model exists in `models.json` providers AND `enabledModels` |
-| Model works as subagent (`/gentle:agents`) but not orchestrator | Add to `~/.gentle-shell/agent/models.json` provider, not just `gentle-ai/models.json` |
+| Model works as subagent (`/gentle:agents`) but not orchestrator | Add to `~/.gentle-shell/agent/models.json` provider, not just `upstream:gentle-ai/models.json` |
 | Edited SSOT, change not live | Copy SSOT → `~/.gentle-shell/agent/` then restart gentle-shell |
 | Added new provider | Add provider block to `models.json`, add each model to `enabledModels` in `settings.json` |
 

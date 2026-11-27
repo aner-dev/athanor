@@ -1,0 +1,95 @@
+# cnp-fqdn-egress-canary — the canary's OWN egress policy.
+#
+# WHAT IT PROVES
+#   `fqdn-egress-canary` (observability/canary/cronjob.yaml) resolves
+#   quay.io and then makes one HTTPS request to it. This policy
+#   is the ONLY lane that allows that request, and the lane is `toFQDNs`: if
+#   the FQDN/DNS-proxy path is broken, no FQDN identity exists, this lane
+#   matches nothing, and the probe fails — which is exactly the signal
+#   `CiliumFqdnCanaryStale` needs. That is why this policy is self-contained
+#   and does not depend on the cluster-wide egress fix landing first.
+#
+# LANE FORM (design-cilium-policy, ADR-081 Gates A/B/C)
+#   Gate B — `app.kubernetes.io/name` is a Cilium auto-added default (see
+#   infrastructure/controllers/core/networking/cilium/base/helm-release.yaml
+#   labels list); the key is whitelisted, nothing new to trace. `toFQDNs`
+#   peers are not label selectors, so Gate A/C do not apply to them.
+#   Gate C — the source is a single workload (the canary Pods), so the
+#   endpointSelector is the short exact-match form, never a namespace lane.
+#
+# NO DNS LANE HERE, ON PURPOSE
+#   DNS egress is granted cluster-wide by `ccnp-global-dns-egress`
+#   (infrastructure/controllers/core/networking/cilium/production/
+#   network-policies/ccnp-coredns.yaml:1-26). A workload CNP never opens :53
+#   itself (`.agents/skills/design-cilium-policy/SKILL.md`, Hard Rules) — a
+#   local :53 lane would also be the wrong test: the incident is the FQDN
+#   proxy's redirect, not DNS reachability.
+#
+# G2 (2026-11-25, lane fix/dns-prod-gap): `rules.dns` vive en el LANE `:53`,
+#   no en el `:443`. Medición en prod (endpoint 3892, `bpf policy get`): con el
+#   `rules.dns` colgado del lane `:443`, el mapa instalaba `fqdn:quay.io` pero
+#   NINGÚN `PROXY PORT` (ni en 53 ni en 443) — el redirect se instala por el
+#   path de decisión del puerto 53, que en prod lo abre `ccnp-global-dns-egress`
+#   (sin rules). En K3D la sintética sí tenía lane `:53` propio con rules y por
+#   eso funcionó. El GATE (`test-ccnp-dns-l7-absent.sh`) guarda solo el plano
+#   DNS (`ccnp-coredns.yaml`): este lane de workload sigue fuera de su alcance.
+#   Blast radius: un CronJob, un FQDN, gateado por el propio canary; rollback =
+#   revert de este archivo.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-fqdn-egress-canary
+  namespace: victoriametrics
+spec:
+  description: "Egress-only policy for the fqdn-egress-canary CronJob: quay.io on :443 through toFQDNs only, so a broken FQDN/DNS-proxy path fails the probe instead of being masked by a generic world lane. No ingress (the Job serves nothing)."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "fqdn-egress-canary"
+  # Default-deny: nothing may reach a canary Pod — EXCEPTO respuestas DNS.
+  # G3 (2026-11-25, medido en prod): el proxy reenvía con la IP del endpoint
+  # como source, así que la respuesta del upstream vuelve A ESTE POD. Sin
+  # este lane, `ingress: []` la deniega y el lookup muere con timeout aunque
+  # todo lo demás funcione (K3D no lo necesitaba: su CNP sintética no tenía
+  # ingress → allow). Least privilege: solo kube-dns; el pod no sirve nada.
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+            k8s:k8s-app: "kube-dns"
+  egress:
+    # 1. The single probe target, pinned to the FQDN identity. Shape copied
+    #    from apps/renovate/base/networkpolicy.yaml:55-75 (a toFQDNs lane to a
+    #    registry over :443), which is also this repo's precedent for the
+    #    destination class: quay.io is already allowed by workload CNPs.
+    #    One lane, one port: adding a second destination would blur what a red
+    #    Job means.
+    #    NOTE the target is external on purpose. The first version pinned the
+    #    internal-gateway VIP name, and measurement (2026-11-13) showed that
+    #    pod->VIP traffic hangs inside the gateway's Envoy redirect
+    #    (`-> proxy port 18035`, never `-> network`), while the same pod does
+    #    reach the node's LAN IP, ClusterIPs and the internet. So that target
+    #    was red for a reason unrelated to the FQDN path
+    #    (odd/tasks/pod-gateway-vip.md).
+    - toFQDNs:
+        - matchName: "quay.io"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. El redirect DNS vive ACÁ, no en el lane `:443` (ver header G2).
+    #    Selector copiado del precedente vivo apps/renovate/base/networkpolicy.yaml:28-36.
+    #    Least privilege: un solo matchName (quay.io), el resto del DNS del pod
+    #    sigue por el ccnp como antes.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+            k8s:k8s-app: "kube-dns"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: "quay.io"

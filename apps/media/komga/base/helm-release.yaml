@@ -1,0 +1,259 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: komga
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # Komga ships Docker images only (no vendor Helm chart, no chart repo to
+  # mirror; the upstream third-party Helm listing is community-maintained), so
+  # the chartless vehicle applies: shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  #
+  # S1 (odd/tasks/manga-comics-reader.md): Komga is the reader, and this slice
+  # is READER ONLY. No acquisition (Mylar3/Suwayomi), no enrichment
+  # (komf/comictagger) — both are phase 2 and deliberately absent here:
+  # `docs/research/manga-comics-lane.md`.
+  # Ebooks slice (odd/tasks/komga-ebooks-library.md): REUSES this release.
+  # No second HelmRelease, no CNP/HTTPRoute change, no conversion logic.
+  values:
+    global:
+      fullnameOverride: komga
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: komga
+
+    controllers:
+      komga:
+        type: deployment
+        replicas: 1
+        # Recreate, never RollingUpdate. Two reasons, both load-bearing: /config
+        # is a RWO Longhorn claim holding `database.sqlite` (single-writer
+        # sqlite, WAL) and `qbittorrent-data` is RWO as well — a surge pod
+        # cannot attach either while the old pod holds it, and a second writer
+        # against the same sqlite file is corruption.
+        strategy: Recreate
+        # ADR-085 mechanism A: same closed set as B, explicit on the primary
+        # controller so selectors agree (mold: apps/media/lidarr/base).
+        extraSelectorLabels:
+          app.kubernetes.io/name: komga
+
+        containers:
+          komga:
+            image:
+              # docker.io/gotson/komga 1.30.1 — highest stable tag read from
+              # the registry at authoring time (crane ls, 2026-11-16), never
+              # `:latest`. Upstream publishes tags only; the digest is OUR
+              # pinning rule, re-read from the tag's manifest (crane):
+              #   crane digest gotson/komga:1.30.1
+              # The tag is a multi-arch OCI index (amd64/arm64/armv7), so this
+              # is the INDEX digest; the amd64 child is
+              # sha256:e983324fa19a7d6d22fcfa4940b8593d5bc7603c6feadb74191e09571744c531.
+              repository: gotson/komga
+              tag: 1.30.1
+              digest: sha256:d43bb3b57aeeafd274ea805214f5da71ff9306accf012fb14cc13dedc3307212
+            env:
+              # S1: every Komga option is a `KOMGA_*` env var (Spring relaxed
+              # binding: `komga.config-dir` -> `KOMGA_CONFIGDIR`). The image
+              # already sets KOMGA_CONFIGDIR=/config and listens on 25600 —
+              # repeated here on purpose so the contract is readable in one
+              # place and a future image default change cannot silently move
+              # the database (upstream application.yml, verified 2026-11-16:
+              # database.sqlite / sessions.sqlite / tasks.sqlite / lucene /
+              # logs are ALL resolved under ${komga.config-dir}).
+              - name: KOMGA_CONFIGDIR
+                value: /config
+              - name: SERVER_PORT
+                value: "25600"
+              # House timezone (mold: apps/media/base, apps/media/qui).
+              - name: TZ
+                value: "America/Argentina/Buenos_Aires"
+              # DELIBERATELY ABSENT — recorded, never silent:
+              #   * JAVA_TOOL_OPTIONS/-Xmx: Komga's own Docker docs say the JVM
+              #     caps the heap at ~1Gi by default and to raise it with
+              #     `JAVA_TOOL_OPTIONS=-Xmx<limit>` on OutOfMemory. This pod
+              #     declares the Pequeño tier (hardware-limits.md: 512Mi limit),
+              #     so the container-aware JVM derives a ~128Mi heap. That is
+              #     the honest starting point for a first scan, not a measured
+              #     optimum: the knob is documented in README.md and the value
+              #     must come from real metrics (Komga's own default-heap note
+              #     + hardware-limits.md "Ajuste Basado en Métricas"), never
+              #     from a guess here.
+              #   * komga.libraries-scan-startup: Komga's libraries and their
+              #     scan schedule are PER-LIBRARY UI settings (docs/libraries),
+              #     not a global env var; the flyway placeholder of the same
+              #     name only seeds the DB default on migration.
+            # S1: Komga exposes Spring Boot actuator (`management` in upstream
+            # application.yml, verified 2026-11-16) but every endpoint is
+            # role-gated (`health: roles: ADMIN`), so an unauthenticated
+            # httpGet on /actuator/health answers 401/403 and would restart the
+            # pod forever. `GET /` is the web UI: it answers 2xx/3xx as soon as
+            # Tomcat is up, which is exactly the readiness claim here.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 25600
+                  # Spring Boot + Flyway migrations on a fresh database need
+                  # well over a few seconds; keep the first check late.
+                  initialDelaySeconds: 60
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 25600
+                  initialDelaySeconds: 15
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # S1: the image ships NO `User:` (verified with `crane config
+              # --platform linux/amd64`: config.User is null) and its docs tell
+              # you to pass `--user 1000:1000`, so pod-level runAsUser/runAsGroup
+              # 568 IS the identity contract. `runAsNonRoot: true` here is the
+              # guard that refuses to start if a future image ever bakes in a
+              # numeric user 0.
+              runAsNonRoot: true
+              # /config must be writable (database.sqlite + sessions.sqlite +
+              # lucene index + logs) and the rootfs must not be. /tmp is the
+              # only other writable path a JVM needs (hsperfdata, scratch).
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # Pequeño tier, exactly as docs/conventions/hardware-limits.md
+              # defines it (256Mi requests, 500m/512Mi limits) — a JVM
+              # web reader over a local filesystem, no transcoding.
+              # CPU request re-sized from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md); memory and both limits
+              # keep the Pequeño values.
+              requests:
+                cpu: 100m # p95 74.6m over 7d (measured 2026-11-26), rounded up to 100m = S2 floor for an always-on HTTP app
+                memory: 256Mi # Ver docs/conventions/hardware-limits.md: <1% de 28GB disponible
+              limits:
+                cpu: 500m # Ver docs/conventions/hardware-limits.md: 6.25% de 8000m disponible
+                memory: 512Mi # Ver docs/conventions/hardware-limits.md: <2% de 28GB disponible
+
+    # Stable in-cluster endpoint. NO ingress/route keys in the values: Gateway
+    # API owns exposure (networking/route-http.yaml, internal gateway only).
+    service:
+      main:
+        controller: komga
+        type: ClusterIP
+        ports:
+          http:
+            port: 25600
+            protocol: TCP
+
+    persistence:
+      # /config is Komga's ENTIRE state: database.sqlite (libraries, series,
+      # books, read progress, users, API keys, collections/read lists),
+      # sessions.sqlite, tasks.sqlite, the Lucene full-text index
+      # (`komga.lucene.data-directory`) and the logs. Thumbnails are stored in
+      # the database itself (upstream migrations `*__series_thumbnail_blob.sql`),
+      # so this volume also carries the generated image cache and grows with
+      # the library — the FLACs/manga files never live here (they are the
+      # producer-owned claim below).
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned PVC);
+        # `extraPvcLabels` is a native-chart key and fails the schema here.
+        # Enrolls the claim in the `komga` RecurringJob group
+        # (storage/recurring-jobs.yaml), never the `default` group
+        # (docs/conventions/longhorn-recurring-jobs.md).
+        labels:
+          recurring-job-group.longhorn.io/komga: enabled
+        globalMounts:
+          - path: /config
+      # S1 + ebooks slice: the libraries are PRODUCER-OWNED media, mounted
+      # READ-ONLY through subPaths (navidrome mold; storage-management.md Q2).
+      # Komga is a consumer: it must never write there, which would also break
+      # the *arr hardlink contract (D2) and let a reader delete library files.
+      #
+      # Library roots are declared in the Komga UI (docs/libraries: no
+      # library can share any part of another library's path), so these three
+      # non-overlapping roots are exactly what the operator registers:
+      #   comics -> /data/media/comics
+      #   manga  -> /data/media/manga
+      #   ebooks -> /data/media/books/ebooks  (ADR-130: EPUB working, PDF archival)
+      # Only that `ebooks` root folder is mounted, never `media/books` itself:
+      # books is the L3d writer's kind (Chaptarr), and a wider mount would also
+      # expose every other root folder the writer creates there.
+      # PRECONDITION (T0, human/ops): `media/comics`, `media/manga` and
+      # `media/books/ebooks` MUST exist inside the claim, owned 568:568, BEFORE
+      # the first start — qBit's `init-data-dirs` only creates
+      # `torrents/{incomplete,complete}` and `media`, and a missing dir makes
+      # the kubelet create it root:root for the subPath bind (unreadable for
+      # uid 568). Seeding is a human/ops step, never a manifest one: no init
+      # container here, because writing/chowning the library is the PRODUCER's
+      # job, not the reader's (lidarr's init-media-music is the writer-side
+      # counterexample). Chaptarr's `init-media-books` seeds `media/books`; the
+      # `ebooks` root folder is still the writer/operator's step.
+      # FIX 2026-11-17 (komga-pod-stall): ONE entry for the shared claim.
+      # Two entries referencing the same PVC wedged volume setup with
+      # `failed to process volumes=[comics]: context deadline exceeded`
+      # (3 pods + 1 throwaway across a reboot; live throwaways proved
+      # 1-entry+N-subPath-mounts starts in seconds while 2-entries stalls).
+      # Single entry + three subPath mounts keeps all three UI library roots.
+      # This slice APPENDS the third subPath to that same entry; it never adds
+      # a second `media-library` entry for `books/ebooks`.
+      media-library:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /data/media/comics
+            subPath: media/comics
+            readOnly: true
+          - path: /data/media/manga
+            subPath: media/manga
+            readOnly: true
+          - path: /data/media/books/ebooks
+            subPath: media/books/ebooks
+            readOnly: true
+      # readOnlyRootFilesystem above: a JVM always needs a writable scratch
+      # dir. An emptyDir keeps the rootfs immutable without gambling on it.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        # Non-root at the pod level too (not only per-container) so the
+        # kubelet-derived identity — and anything that inspects the pod
+        # securityContext — sees the same contract (568:568).
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        # Group ownership for the provisioned /config PVC; OnRootMismatch keeps
+        # restarts cheap on a restored volume.
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

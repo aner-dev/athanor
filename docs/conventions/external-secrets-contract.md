@@ -2,7 +2,7 @@
 
 **Status:** Accepted (ADR-088)
 **Owner:** Secrets plane (OpenBao + External Secrets Operator)
-**Machine-readable source:** `secrets/contract.yaml`
+**Machine-readable source:** `contracts/contract.yaml`
 **Verification:** `mise run bao:audit` and `bash scripts/validate-secrets-contract.sh`
 
 ## 1. What this standard governs
@@ -24,7 +24,7 @@ Three concerns have three homes:
 
 | Concern | Content | Home |
 | :--- | :--- | :--- |
-| K1 shape | paths, properties, generators, rotation, targets | `secrets/contract.yaml` |
+| K1 shape | paths, properties, generators, rotation, targets | `contracts/contract.yaml` |
 | K2 material | the values | OpenBao only |
 | K3 projection | `ExternalSecret` manifests | git, derived from K1 |
 
@@ -86,7 +86,7 @@ halves of that ownership:
 - a contract payload with no manifest is `missing-manifest`.
 
 Both are **errors**: they make the audit exit non-zero. The only exception is
-`secrets/contract-allowlist.yaml`, a bounded and named list of known gaps:
+`contracts/contract-allowlist.yaml`, a bounded and named list of known gaps:
 
 - one entry per id, **no wildcards**, no namespace or name patterns;
 - `id` is `<namespace>/<target Secret name>`;
@@ -99,8 +99,8 @@ An allowlisted id stays a `WARN`; an id that is **not** on the list is an
 while the gap is real, and removing the entry is part of closing the gap.
 The audit does **not** currently detect an entry whose gap has already closed:
 a stale entry stays silent until someone removes it. The audit reads the file
-that sits next to the contract (`secrets/contract-allowlist.yaml` for
-`secrets/contract.yaml`); `--allowlist FILE` points it elsewhere.
+that sits next to the contract (`contracts/contract-allowlist.yaml` for
+`contracts/contract.yaml`); `--allowlist FILE` points it elsewhere.
 
 ## 4. Path and key form
 
@@ -337,6 +337,50 @@ silent, because the consumer side is not part of the contract's own shape.
 3. Add the `ExternalSecret` with the contract's target name and mount-relative
    key; make it reachable from a `kustomization.yaml`.
 4. Run `mise run bao:audit --live` and confirm the entry passes before merging.
+
+### Agent path (brokered)
+
+An agent never writes this file: it writes a shape-only proposal under `/tmp`.
+
+- `mise run contract:apply -- --proposal /tmp/<x>.yaml --dry-run` validates the
+  vocabulary, naming, `snake_case`, target keys, rotation and duplicate targets,
+  then prints the diff against the alphabetical `# --- <app> ---` anchor computed
+  at runtime; a refusal names the flag or property and writes nothing.
+- The operator approves the diff and reruns without `--dry-run` (FORMA only;
+  accepting it and `mise run bao:converge` is their risk decision).
+- `generator: human-ceremony` is declared by the agent, the value supplied by the
+  operator on stdin (`bao kv patch ... key=-`); verification stays
+  `scripts/validate-secrets-contract.sh`, `mise run bao:audit`, ESO `Ready`.
+
+### Authorized lane (agent runs the chain)
+
+Under explicit per-operation authorization (the `bao:auth` pop-up), an agent runs
+the whole chain in one shell: `mise run contract:ceremony -- --proposal <f>
+[--ceremony-map <f>] --dry-run`, then the same command with `--approved-diff
+--proposal-sha256 <digest printed by the dry-run>`. The human still owns the diff
+approval and stages each `human-ceremony` value in a `/tmp` file the map points
+at; the value reaches OpenBao only by stdin redirection. Without that
+authorization nothing live runs.
+
+- **Ceremony step [c] creates a record before patching it.** It probes
+  `bao kv metadata get` first: 404 means the record does not exist yet, so the
+  first staged property is written with `kv put` and the rest with `kv patch`
+  (`kv patch` on KVv2 returns 404 until the path exists — measured on the first
+  real payload). An existing record stays patch-only; any other probe failure
+  refuses before a value is written.
+- **One `--ceremony-map` per proposal.** A proposal owns one target Secret, so a
+  map entry on a different path is refused with `ERROR ceremony-map:
+  <path>.<property> is not on the proposal path <proposal path>`.
+- **`--resume` after a partial run.** When `[b]` wrote the contract and `[c]`
+  failed, re-running refuses with `duplicate target …`. `--resume` re-validates
+  the proposal, proves the live entry is byte-identical to the anchored insert
+  `[b]` produced (the same diff, expected empty), skips `[b]` and continues at
+  `[c]`; a diverged entry refuses rather than adopting the drift.
+- **The script stages, the agent does not.** After a successful insert the lane
+  runs `git add -- <contract>` on that one file and logs it (`--no-stage` opts
+  out); it never commits. The agent never runs `git add`/`git checkout` on the
+  contract and never names a `/tmp` path, `/tmp/*.pem` included, in an agent
+  command.
 
 ## 12. Limits
 

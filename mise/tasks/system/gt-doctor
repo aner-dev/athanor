@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Show the gt credential plane and the Forgejo context health (names only, no pop-up)"
+#MISE alias="gt:doctor"
+#
+# Read-only diagnostics: instance, account, credential source, whether the
+# OpenBao record is reachable (property NAMES only), :443 health, and
+# `gt doctor` (config/instance/repository/git — it resolves no credential).
+#
+# It never opens a KeePassXC pop-up: the record is probed only when BAO_TOKEN
+# is already exported in this shell, and account enumeration (`gt auth
+# status`) is deliberately not run — that command resolves every stored
+# credential, keyring included, so it belongs to the human via
+# `scripts/gt-forgejo.sh doctor`.
+#
+# Normative source: docs/conventions/host-credential-standard.md, sections 5-7.
+
+set -euo pipefail
+
+exec scripts/gt-harness.sh doctor "$@"

@@ -8,7 +8,7 @@
 * **ESO Authority:** The External Secrets Operator (ESO) operates across all namespaces because of Kubernetes **RBAC** (ClusterRole/Binding). It is a system-level "Courier" pre-authorized by the administrator.
 * **The ReferenceGrant:** This is the modern "gate" required for **cross-namespace** sensitive data access. It allows a consumer (like the Cilium Gateway) to "reach across" the namespace wall without needing global permissions.
 * **Undeniable TLS:** HTTPS is mandatory for secure application exposure; the Cilium Gateway acts as the central point for handling these handshakes.
-* **The Two-Object Reality:** An "External Secret" physically consists of **two objects**: the source entry in **OpenBao** (its shape declared in `secrets/contract.yaml` — see §8) and the **corresponding** Kubernetes Secret copy synchronized by ESO.
+* **The Two-Object Reality:** An "External Secret" physically consists of **two objects**: the source entry in **OpenBao** (its shape declared in `contracts/contract.yaml` — see §8) and the **corresponding** Kubernetes Secret copy synchronized by ESO.
 
 ---
 
@@ -45,7 +45,7 @@ The **ReferenceGrant** is the "New Way." It was built specifically to avoid the 
 ---
 
 ## 3. Implementation Logic
-1.  **OpenBao** holds the material, and `mise run bao:converge` creates the entry from the shape declared in `secrets/contract.yaml` (§8). **Tofu no longer writes payloads**: the declarative `app_secrets` path was unwired and removed (ADR-088 §7).
+1.  **OpenBao** holds the material, and `mise run bao:converge` creates the entry from the shape declared in `contracts/contract.yaml` (§8). **Tofu no longer writes payloads**: the declarative `app_secrets` path was unwired and removed (ADR-088 §7).
 2.  **ESO** (using its ClusterRole) fetches it and creates a **K8s Secret** in the `<APP>` namespace.
 3.  A **ReferenceGrant** is placed in the `<APP>` namespace to "open a gate" for the Gateway.
 4.  **The Gateway** traverses that gate to retrieve the certificate and perform the TLS handshake.
@@ -197,7 +197,7 @@ kubectl get secret <name> -n <ns>     # came back? (names only — §6)
 
 A delete-then-recreate is a *create* to Reloader, so this path depends on
 `reloader.reloadOnCreate` being `true`. It is set `true` in
-`infrastructure/.../stakater-reloader/base/helm-release.yaml`; the upstream default is `false`,
+`infrastructure/controllers/extended/security/stakater-reloader/base/helm-release.yaml`; the upstream default is `false`,
 and under the default a re-created `Secret` raises **no event at all** — the consumer keeps
 serving the old material until someone notices.
 
@@ -217,10 +217,22 @@ Do not "make Reloader more aggressive" with `syncAfterRestart: true`: paired wit
 `reloadOnCreate`, it re-evaluates every tracked workload on each Reloader restart and re-rolls the
 whole cluster (stakater/Reloader#1016).
 
+**deSEC API tokens (provider-managed, `rotationClass: external`).**
+Workload tokens are created/scoped/revoked through the deSEC REST API
+(`POST|GET|DELETE /api/v1/auth/tokens/`, per-rrset `policies`), never the
+web UI. The managing token itself needs `perm_manage_tokens` and is minted
+once by a human (UI or one API call); workload tokens keep it `false`.
+Rotation = provider ceremony first, then
+`mise run bao:converge -- --rotate-external --rotate k8s/<ns>/<app>.<prop>`
+(§C), force-sync, verify by effect (ESO `Ready`, a DNS write succeeds).
+Live probe 2026-11-09: the cert-manager DNS-only token answers the token
+endpoint with `403 Invalid token` — expected without `perm_manage_tokens`,
+not proof the token is dead (check ESO sync for that).
+
 ## 8. Payload contract
 
 Every payload ESO projects into the cluster has its **shape** declared in git, in one file:
-`secrets/contract.yaml`. Material never leaves OpenBao.
+`contracts/contract.yaml`. Material never leaves OpenBao.
 
 ### Why the contract exists
 
@@ -234,7 +246,7 @@ Three concerns have three homes (ADR-088 §1):
 
 | Concern | Content | Home |
 | :--- | :--- | :--- |
-| **K1 shape** | namespace, path, properties, generators, rotation, target Secret and keys | git: `secrets/contract.yaml` |
+| **K1 shape** | namespace, path, properties, generators, rotation, target Secret and keys | git: `contracts/contract.yaml` |
 | **K2 material** | the values | **OpenBao only** |
 | **K3 projection** | `ExternalSecret` manifests | git, derived from K1 |
 
@@ -318,7 +330,7 @@ to the `flux-alerts` ntfy topic.
 
   Neither gap is fixed by the contract: both need a manifest change, which this track does not own.
 * The contract's coverage is enforced with a bounded, named allowlist
-  (`secrets/contract-allowlist.yaml`): a gap that is not listed there is an **error**, not a
+  (`contracts/contract-allowlist.yaml`): a gap that is not listed there is an **error**, not a
   warning.
 
 #### What the audit reports
@@ -375,7 +387,7 @@ mise run bao:audit --live     # names only: the pending pair shows as a warning
 ```
 
 * The contract must declare each pair as `adopt:<OLD>`. It does today
-  (`secrets/contract.yaml`), so the repository sits in a deliberate **declared pending** state:
+  (`contracts/contract.yaml`), so the repository sits in a deliberate **declared pending** state:
   auditable in git, holding no material.
 
 ### The run
@@ -425,7 +437,7 @@ Both must be `True`. While a pair is still pending, ESO cannot find the canonica
 | :--- | :--- | :--- |
 | `declares adopt:<OLD>; run with --adopt-alias OLD=NEW` | a declared pair is still pending; converge wrote nothing | re-run with every pending override |
 | `has nothing to adopt: live property OLD is missing` | OLD is not in the record | do not force it: the migration does not apply to that record |
-| `matches no declared adopt property` | the override does not match the contract (wrong OLD, wrong NEW, or a pair already retired) | fix the pair against `secrets/contract.yaml` |
+| `matches no declared adopt property` | the override does not match the contract (wrong OLD, wrong NEW, or a pair already retired) | fix the pair against `contracts/contract.yaml` |
 | `matches more than one declared adopt property` | the pair is ambiguous across payloads | activate the pair per property; the contract needs one declaration per pair |
 | `--adopt-alias source OLD is duplicated` | the same OLD was passed twice with different targets | pass it once |
 | `declares adopt:OLD and is not rotatable` | `--rotate` on an adopt property | use the provider ceremony, not `--rotate` (§7) |

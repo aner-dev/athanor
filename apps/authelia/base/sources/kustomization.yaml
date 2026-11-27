@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Pin-free overlay (NOT under base/'s namespace pin): base/ pins
+# `namespace: authelia`, which would rewrite this flux-system source into
+# `authelia`, where the HelmRelease's sourceRef (namespace: flux-system,
+# ADR-038: sources live centralized in flux-system) would never find it.
+# Same pin-escape rule as base/storage/ (docs/conventions/longhorn-recurring-jobs.md).
+# Wired from apps/authelia/production/kustomization.yaml alongside ../base:
+#   - ../base/sources
+resources:
+  - ./repository-helm.yaml

@@ -3,10 +3,13 @@ kind: Kustomization
 
 resources:
   - alerts-rules/cilium-rules.yaml
+  - alerts-rules/envoy-upstream-rules.yaml
+  - alerts-rules/fqdn-egress-rules.yaml
   - probes/probe-cilium-operator.yaml
   - probes/probe-hubble-ui.yaml
   - probes/probe-hubble-relay.yaml
   - scrapes/scrape-agent.yaml
+  - scrapes/scrape-envoy.yaml
   - scrapes/scrape-hubble-relay.yaml
   - scrapes/scrape-hubble.yaml
   - scrapes/scrape-operator.yaml

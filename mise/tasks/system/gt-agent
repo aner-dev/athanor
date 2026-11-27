@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#MISE description="Run a gt command with the Forgejo credential materialized from OpenBao"
+#MISE alias="gt:agent"
+#
+# The agent path never reads the OS keyring: the credential is read from
+# OpenBao (the repo's machine-material home) and handed to the child process
+# as GITEA_TOKEN. Instance and account are pinned, so the keyring slot stays
+# with the human login.
+#
+#   mise run gt:agent -- issue list --limit 1
+#   mise run gt:agent -- pr checks 14
+#
+# Requires: BAO_TOKEN, and a reachable OpenBao. The first move is the
+# declarative route — `export BAO_ADDR=https://bao.athanor.local` (LAN host
+# .241 behind Blocky .242, valid internal TLS, no port-forward needed). The
+# repo default `http://127.0.0.1:8200` only works while a manual forward is up,
+# so treat `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` as
+# break-glass for when the route itself is down. The token itself:
+# `eval "$(mise run bao:auth)"`.
+#
+# Default is the declarative route (`mise.toml [env]`, ADR-118): no export or
+# forward needed. Break-glass (route down): forward up + call the underlying
+# script directly with BAO_ADDR=http://127.0.0.1:8200 (`mise run` always
+# applies [env] over exports, so only direct scripts honor the override).
+#
+# Normative source: docs/conventions/host-credential-standard.md, section 3.
+
+set -euo pipefail
+
+exec scripts/gt-harness.sh --credential bao run "$@"

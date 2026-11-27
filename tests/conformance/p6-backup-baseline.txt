@@ -1,0 +1,105 @@
+# tests/conformance/p6-backup-baseline.txt
+#
+# Baseline for the `P6 backup` behavioural probe
+# (scripts/lib/probe-p6-backup-freshness.sh), captured against the LIVE cluster
+# (kube context `athanor`) on 2026-11-18T12:18Z.
+#
+# WHY A BASELINE AND NOT A GATE (odd/tasks/conformance-behavioural-probes.md S3:
+# a gate that is red at cut time blocks every PR in the repo):
+#   The probe's assertion — at least one Completed backup, inside the declared
+#   retention window, for a volume enrolled in a group a `task: backup`
+#   RecurringJob targets — is RED today because of prior volume-membership debt,
+#   not because the probe is wrong. So P6 ships as a SIGNAL with these numbers
+#   recorded; red means "still this debt", and the numbers below are what a
+#   fresh run must be compared against.
+#   Promotion condition for GATE: a fresh run reports fresh >= 1, i.e. the
+#   weekly `task: backup` jobs actually ship a backup for the volumes enrolled
+#   in their groups, and this file is updated to that state.
+#
+# MEASUREMENT (read-only, no object-store credential, no bucket access):
+#   scripts/lib/probe-p6-backup-freshness.sh
+#     kubectl -n longhorn-system get recurringjobs.longhorn.io -o json
+#     kubectl -n longhorn-system get volumes.longhorn.io       -o json
+#     kubectl -n longhorn-system get backups.longhorn.io       -o json
+#
+# COUNTS (2026-11-18T12:18Z)
+volumes_total:                        46
+recurring_jobs_total:                 38   (19 groups x daily snapshot + weekly backup; no job in group `default`)
+jobs_targeting_group_default:         0
+volumes_enrolled_in_backup_group:     6    (headscale 1, komga 1, qbittorrent 1, romm 2, chaptarr 1)
+volumes_enrolled_in_backup_group_fresh: 0  (fresh = newest Completed backup <= derived window)
+volumes_snapshot_only_groups:         0
+volumes_unenrolled:                   40   (carry only recurring-job-group.longhorn.io/default)
+backups_objects_total:                1
+backups_objects_not_completed:        0
+newest_backup:                        backup-10cbda3b073342d2, snapshotCreatedAt 2026-10-29T17:29:50Z
+newest_backup_age_at_capture:         19.8d
+newest_backup_volume:                 pvc-3848dcdf-ba74-4408-bd1e-557ebebe3928 (headscale-system/data-headscale-sample-0, group `headscale`)
+derived_window_for_backup_groups:     8d   (weekly `0 4 * * 0` cadence + 1d grace)
+probe_verdict_at_capture:             FAIL — 0/6 enrolled volume(s) has a Completed backup inside its window
+#
+# NOTE ON THE FIGURE IN THE TASK FILE: it says "~42 volumes carry only
+# `default`". The measured number is 40 of 46; the other 6 carry an additional,
+# targeted group label. Use 40.
+#
+# NOTE ON THE SINGLE BACKUP: it is a MANUAL offsite copy
+# (snapshotName `manual-substrate-proof`), not a RecurringJob firing. Its volume
+# is enrolled in `headscale`, so it is the only backup this cluster has ever had
+# and it is already far outside the weekly window. The per-group `task: backup`
+# jobs have produced zero Backup objects to date.
+#
+# ENROLLED VOLUMES (group, newest backup age at capture)
+enrolled:
+  pvc-3848dcdf-ba74-4408-bd1e-557ebebe3928  headscale      19.8d   fresh=NO
+  pvc-59217243-dfcb-4c66-b1a9-cc8ed033c7ca  komga          none    fresh=NO
+  pvc-81e01195-5265-499f-a9ec-ca7ef9e5a00f  qbittorrent    none    fresh=NO
+  pvc-97b7c072-6718-470a-99c3-5c6b2418f7f8  romm           none    fresh=NO
+  pvc-cbd295ff-0976-4afb-9c0a-fdcfb937b9ca  romm           none    fresh=NO
+  pvc-de3a3f2c-af77-4986-9a24-c62c1776bfd8  chaptarr       none    fresh=NO
+#
+# UNENROLLED VOLUMES (carry only `default`; no RecurringJob targets `default`,
+# so these have ZERO backup coverage while they look enrolled):
+unenrolled:
+  pvc-05704426-de21-4b8c-8bd6-6efbbc01c9f4
+  pvc-057724b8-2047-492e-beb3-b10418a68504
+  pvc-0a1e48a9-7b60-4a03-ad41-b5b38fe28d79
+  pvc-1160a701-44de-4f3a-adc1-86c414007891
+  pvc-18feedbe-a148-4785-b369-812d8dcbe200
+  pvc-1e033b0b-586e-4f29-b90c-8c2abfa8acc0
+  pvc-25c86ffb-5513-4afe-9420-e82028662a27
+  pvc-2f365adb-e4a7-4108-b30c-f9ed4b2d8dae
+  pvc-357fac15-d3d8-4132-9586-9e413f7e83f9
+  pvc-3c7a41c6-fc32-4810-bbfa-c2633a04c703
+  pvc-4bc24aa3-def5-4bc9-abaf-6c2aa1b9c7af
+  pvc-55395abd-b293-425c-9e11-19f95204aa80
+  pvc-5f5fb4df-ec10-4a3c-a042-20e3b83ec2a0
+  pvc-63286395-b0b3-411b-b763-0799c74df702
+  pvc-77151e5f-cfe1-40df-84bb-3163292d9559
+  pvc-889fe6c0-17fa-4f83-8e33-bddc169e1e38
+  pvc-88fb90fd-cdf0-4255-8af5-3f8040b1beff
+  pvc-936fb2fc-6f14-441c-a5aa-713ebefb103f
+  pvc-9a949d30-b00d-4f5d-b42e-78d9d398df82
+  pvc-9ba68d4e-43bb-4e1b-a8df-cd9152c22a7c
+  pvc-9d7360b9-93d7-47e6-93bf-b31385de92f7
+  pvc-9ea6f0a5-5e63-42fd-8a81-46be5690c439
+  pvc-a383b13d-cdd3-4b1a-9ad7-8b8ebabc349f
+  pvc-aacad982-90c1-43ca-bb99-c4f17d944075
+  pvc-ab7cd17e-009c-41b7-9e48-0dbce6805590
+  pvc-b1687e73-94c1-4d1b-aa2a-fcaf9f50b132
+  pvc-b2b43d07-e6e0-43c2-9c31-c45591c051d7
+  pvc-b4eb8c46-2439-43f3-b1de-1d62de0d2023
+  pvc-b6600605-b596-43db-98c4-c3fce2e9d639
+  pvc-b92b09f0-2fdd-46d1-92d3-226fe1c4bc7a
+  pvc-be004cc8-7bb2-4746-89ef-4e2a3a4e8d0d
+  pvc-c32f1ccf-cb41-43ee-a1f5-d86e98162205
+  pvc-c47a45be-7411-43a3-b3e5-89e4561fb2f3
+  pvc-c9a3bd15-ca86-47a5-9c2b-1fcf3b932475
+  pvc-d7f129be-3664-488f-864f-817d6c46dd1c
+  pvc-e1cce082-e1aa-438d-a56c-f134df946f06
+  pvc-eb6df0ab-2c43-431f-a4cb-09a9ab641797
+  pvc-f5347932-5d22-4314-8dcc-8ea13c37add8
+  pvc-fad78408-8392-4356-a7ec-be72385eb391
+  pvc-ff50d4d7-bb3c-43ac-86ed-9d181893e7fa
+#
+# NO SECRETS: cluster object names and timestamps only. No credential, no
+# bucket listing, no object-store payload.

@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: offsite-mirror
+  labels:
+    # --- 1. Architectural Perimeter (Cilium namespace selectors) ---
+    athanor.io/network-zone: "apps"
+    # No `athanor.io/gateway`: zero inbound, no HTTPRoute, never attaches to a
+    # Gateway.
+    # S3 client lane (ADR-052, ADR-061): since 2026-11-26 the source is the
+    # RustFS **S3 API**, not a mounted data volume, so this namespace joins the
+    # open `s3-client` set. The label alone grants nothing: both halves of the
+    # AND are required — this namespace label AND the pod label
+    # `athanor.io/requires-s3: "true"` (cronjob.yaml). That pair is what
+    # `ccnp-rustfs-s3-access` (egress) and `ccnp-rustfs-s3-ingress-contract`
+    # (RustFS accepting a cluster client) select on; without the pod half the
+    # mirror passes its own CNP and is dropped at the server.
+    athanor.io/s3-client: "true"
+    # No `athanor.io/metrics-scrape`: a nightly batch job exports no endpoint.
+    # Its liveness signal is the Job going red (T6 freshness is a follow-up).
+    reloader.stakater.com/auto: "true"
+    # --- 2. Pod Security Standards Admission (PSS) ---
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    # --- 3. Governance Metadata (Non-workload) ---
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "odd/tasks/offsite-mirror.md S3/S4"

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Apply a contract proposal through the broker (validate + anchored diff + insert)"
+#MISE alias="contract:apply"
+#
+# Thin wrapper. The broker is scripts/contract-apply.sh: it validates the
+# proposal, computes the alphabetical `# --- <app> ---` anchor at runtime and
+# prints the diff (--dry-run) or inserts the entry. It never touches material.
+#
+# mise names this task `cluster:contract-apply` from the path. The `alias`
+# directive adds the short documented form, so `mise run contract:apply --
+# --proposal /tmp/x.yaml --dry-run` and the full name are the same task.
+
+set -euo pipefail
+
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/scripts/contract-apply.sh" "$@"

@@ -1,0 +1,52 @@
+# fintech-watch — daily watch for Takenos/Wallbit doc drift (Track A of
+# odd/tasks/fintech-observability.md). Report-only: it pushes only when a
+# watched URL changed; the human decides.
+#
+# WHAT IT DOES: scripts/fintech-watch.sh scrapes 5 fintech URLs through
+# scripts/fetch.sh (cache-first, budget-zero), logs one JSONL line per URL to
+# ~/.local/state/fintech-watch/calls.log, and pushes a single ntfy message
+# when the run saw N changed URLs. It never calls the paid L4 layer.
+# `--cron` = quiet mode (the script silences its own stdout/stderr);
+# `--dry-run` = prints url/cache/log paths and exits 0 — use it as a
+# pre-install sanity check.
+# `NTFY_URL` is MANDATORY: unset means exit 2 (contract in
+# docs/conventions/watcher-scripts.md), which is why it rides on the cron line.
+#
+# TOPIC: the ntfy topic does not exist until the first publish creates it.
+# Mint is a human ritual (docs/conventions/watcher-scripts.md); subscribe to it
+# in the ntfy app BEFORE the first 07:30 run if you want to see that first
+# push. The secret part of the URL lives only in the installed crontab, never
+# in this repo.
+#
+# WHY THE LOG GOES TO A FILE, NOT /dev/null: the cron line names
+# /home/aner/workspaces/homelab/scripts/fintech-watch.sh — the PRINCIPAL
+# checkout, which today does NOT carry scripts/. Until it aligns, the shell
+# itself fails ("No such file or directory") BEFORE the script's own `--cron`
+# redirect exists (scripts/fintech-watch.sh:41), so a /dev/null entry would
+# turn a broken install into silence. Keep the file redirect until the main
+# checkout has the script; the shell's stderr lands there, visible.
+# Real per-URL evidence stays in the script's own JSONL
+# (~/.local/state/fintech-watch/calls.log).
+#
+# NOT HERE: scripts/fetch-l4.sh. It is a gateway, not a poller — it only logs
+# when something calls it. A cron entry for it would burn paid budget on
+# nothing and log a request that never happened.
+#
+# INSTALL — this host keeps user crons in the USER CRONTAB, not /etc/cron.d:
+# `crontab -l` already shows probe.sh at 06:30 there, and root-side install is
+# denied (`doas -n` fails without a password), so an agent cannot drop a file
+# in /etc/cron.d. The versioned line below keeps the /etc/cron.d shape (field 6
+# = user) because that is the repo convention; the installed user-crontab form
+# DROPS that field. Take the line from this file instead of re-typing it (a
+# wrapped paste becomes two dead entries — measured 2026-11-06), after a
+# backup:
+#
+#   crontab -l > "$HOME/.local/state/crontab.bak.$(date -u +%Y%m%dT%H%M%SZ)"
+#   { crontab -l
+#     sed -n '/^30 7 /s/^\([^ ]\+ [^ ]\+ [^ ]\+ [^ ]\+ [^ ]\+\) aner /\1 /p' \
+#       scripts/cron/fintech-watch.cron
+#   } | crontab -
+#   crontab -l | grep -c 'fintech-watch.sh --cron'   # expect 1
+#
+# Log destination: /home/aner/.local/state/fintech-watch.log
+30 7 * * * aner NTFY_URL=https://ntfy.sh/homelab-nucifraga-REPLACE-WITH-MINTED-TOPIC /home/aner/workspaces/homelab/scripts/fintech-watch.sh --cron >> /home/aner/.local/state/fintech-watch.log 2>&1

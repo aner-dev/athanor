@@ -11,13 +11,27 @@ metadata:
 spec:
   description: "Unified zero-trust policy for VMSingle, VMAlert, and Alertmanager."
 
-  # Exclude vmagent from this base policy to avoid over-privileged rules
+  # Exclude vmagent from this base policy to avoid over-privileged rules.
+  #
+  # `fqdn-egress-canary` is excluded for the SAME reason but for a sharper
+  # one: egress rule 2 below grants `toEntities: [world]` on 80/443. If the
+  # canary were also selected by this policy, that generic world lane would
+  # carry its HTTPS request through even when the FQDN/DNS-proxy path is
+  # broken — the Job would go green and the `CiliumFqdnCanaryStale` signal
+  # would be worthless. The canary must be governed ONLY by
+  # cnp-fqdn-egress-canary.yaml (`toFQDNs`, :443).
+  #
+  # No existing workload is affected: the victoriametrics pods are
+  # victoria-metrics-operator, vmagent, vmalert, vmalertmanager and vmsingle
+  # (measured 2026-11-13), so `vmagent` was the only name reaching this list
+  # before the canary existed.
   endpointSelector:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: NotIn
         values:
           - "vmagent"
+          - "fqdn-egress-canary"
 
   ingress:
     # 1. Intra-namespace mesh
@@ -47,8 +61,13 @@ spec:
     # monitor (`egress deny ... -> :8429 tcp SYN`, match none) and the
     # provisioned VictoriaMetrics datasource red in Grafana
     # (`dial tcp :8428: i/o timeout`). Source half mirrors in grafana-cnp
-    # rule 2. (Same alias bug exists in the otel-collector lane below —
-    # recorded as drift for its owning ODD, not fixed here.)
+    # rule 2. The otel-collector lane below carries the same pair per the
+    # standing rules, not per this branch: docs/guides/new-workload-
+    # observability-standard.md Rule 1 (post-NAT — the lane names the
+    # CONTAINER port, never the Service port) and ADR-106 (the port pair is
+    # the norm every new lane copies). It had :8428 alone until 2026-11-09,
+    # so every OTLP metric export was dropped at the DNAT exactly like
+    # Grafana's query was — same symptom, `i/o timeout`, never a 4xx.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "grafana"
@@ -91,7 +110,15 @@ spec:
             io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
+            # Both ports per Rule 1 (post-NAT, above): the collector POSTs to
+            # the Service :8428 and the packet is evaluated as :8429. One port
+            # here is a silent drop and an `i/o timeout` in the exporter.
+            # Selector untouched (Gate B: app.kubernetes.io auto-default +
+            # athanor.io/network-zone from the labels list); ADR-086 Tier 0
+            # form (app name + placement) preserved.
             - port: "8428"
+              protocol: TCP
+            - port: "8429"
               protocol: TCP
 
   egress:

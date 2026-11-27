@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Transcription Job (spoken-pkm-pipeline T8): CronJob suspend:true toolbox,
+# cloned to one-off Jobs per batch. media/ family namespace (same volume as
+# the audio it transcribes; a PVC cannot mount cross-namespace).
+#
+# No namespace.yaml here: `media` is owned by apps/media/base/namespace.yaml.
+namespace: media
+
+resources:
+  - cronjob.yaml
+  - networking
+  # storage/ intentionally NOT listed here (pin-escape, same as navidrome):
+  # the cache PVC carries the `media` pin correctly either way, but the
+  # house shape wires storage only from production + family overlays.
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "transcribe"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

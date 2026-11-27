@@ -1,19 +1,92 @@
 #!/usr/bin/env bash
-#MISE description="Fetch forgejo podman PAT from KeePassXC using secret-tool and log podman in forgejo.athanor.local container registry"
+#MISE description="Log podman in to the forgejo.athanor.local registry with the PAT read from OpenBao (no KeePassXC pop-up)"
 #MISE alias="podman-login"
 #MISE tools={ podman="6.1.3" }
+#
+# Normative source: docs/conventions/host-credential-standard.md (§3 route
+# table, §5 forbidden list, §6 host-plane seeding).
+#
+# The registry PAT is host-plane material and lives in OpenBao next to the `gt`
+# credential, in the same record, as its own property. `secret-tool` is NOT
+# used here: the only legitimate KeePassXC lookup in this repo is the OpenBao
+# root token (`mise run bao:auth`), and a second entry is the defect this
+# migration removed.
+#
+# Requires: BAO_TOKEN, and a reachable OpenBao. The first move is the
+# declarative route — `export BAO_ADDR=https://bao.athanor.local` (LAN host
+# .241 behind Blocky .242, valid internal TLS, no port-forward needed). The
+# repo default `http://127.0.0.1:8200` only works while a manual forward is up,
+# so treat `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` as
+# break-glass for when the route itself is down. The token itself:
+# `eval "$(mise run bao:auth)"` for the root token, or `mise run
+# cluster:bao-session` once per 6h to cache the read-only child this task reads
+# with (no pop-up per command).
+#
+# Default is the declarative route (`mise.toml [env]`, ADR-118): no export or
+# forward needed. Break-glass (route down): forward up + call the underlying
+# script directly with BAO_ADDR=http://127.0.0.1:8200 (`mise run` always
+# applies [env] over exports, so only direct scripts honor the override).
+#
+# Environment:
+#   PODMAN_REGISTRY_TOKEN_PATH      OpenBao record (default secret/data/host/agent/gt)
+#   PODMAN_REGISTRY_TOKEN_PROPERTY  property holding the PAT (default forgejo_registry_token)
+#   PODMAN_REGISTRY_USER            registry account (default forgejo_admin)
+#   PODMAN_REGISTRY_HOST            registry host (default forgejo.athanor.local)
 
 set -euo pipefail
 
-echo "==> Retrieving Forgejo PAT from KeePassXC via Secret Service..."
-forgejo_pat="$(secret-tool lookup Title "forgejo podman PAT")"
+readonly DEFAULT_PATH="secret/data/host/agent/gt"
+readonly DEFAULT_PROPERTY="forgejo_registry_token"
+readonly DEFAULT_USER="forgejo_admin"
+readonly DEFAULT_REGISTRY="forgejo.athanor.local"
 
-if [[ -z "${forgejo_pat}" ]]; then
-  echo "Error: Failed to fetch 'forgejo podman PAT' from KeePassXC." >&2
-  exit 1
+die() {
+  # die <exit-code> <message...> — names the cause, never a credential.
+  local code="$1"
+  shift
+  printf 'podman-login: %s\n' "$*" >&2
+  exit "$code"
+}
+
+path="${PODMAN_REGISTRY_TOKEN_PATH:-${DEFAULT_PATH}}"
+property="${PODMAN_REGISTRY_TOKEN_PROPERTY:-${DEFAULT_PROPERTY}}"
+user="${PODMAN_REGISTRY_USER:-${DEFAULT_USER}}"
+registry="${PODMAN_REGISTRY_HOST:-${DEFAULT_REGISTRY}}"
+
+command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+command -v jq >/dev/null 2>&1 || die 127 "jq not found in PATH"
+command -v podman >/dev/null 2>&1 || die 127 "podman not found in PATH"
+
+# Session cache first (docs/conventions/host-credential-standard.md §4/§6): a
+# 6h read-only child minted by `mise run cluster:bao-session` covers this read,
+# so a day of podman logins costs one pop-up. scripts/bao-session.sh owns that
+# file (mode 0600, path, reuse floor); this task never re-reads it itself, never
+# mints and never opens KeePassXC.
+if [[ -z "${BAO_TOKEN:-}" ]]; then
+  session_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)/scripts/bao-session.sh"
+  if [[ -x "${session_script}" ]]; then
+    session_token="$(bash "${session_script}" token 2>/dev/null || true)"
+    if [[ -n "${session_token}" ]]; then
+      export BAO_TOKEN="${session_token}"
+    fi
+    unset session_token
+  fi
 fi
 
-echo "==> Authenticating Podman with forgejo.athanor.local..."
-echo "${forgejo_pat}" | podman login forgejo.athanor.local --username forgejo_admin --password-stdin
+[[ -n "${BAO_TOKEN:-}" ]] \
+  || die 2 "BAO_TOKEN is unset and no live session cache exists — one authorized pop-up: run 'mise run cluster:bao-session' (mints the 6h read-only child and caches it 0600) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell, then retry"
+
+echo "==> Reading the Forgejo registry PAT from OpenBao (${path}, property ${property})..."
+if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
+  die 2 "cannot read ${path} — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Connectivity first move is the declarative route (BAO_ADDR=https://bao.athanor.local, no port-forward needed); the manual forward is break-glass only. Seed ${path} property '${property}' (docs/conventions/host-credential-standard.md §6); never fall back to a keyring entry"
+fi
+if ! pat="$(printf '%s' "${raw}" | jq -er --arg p "${property}" '.data.data[$p] // empty' 2>/dev/null)"; then
+  die 2 "property '${property}' not found in OpenBao (${path})"
+fi
+[[ -n "${pat}" ]] || die 2 "property '${property}' is empty in OpenBao (${path})"
+
+echo "==> Authenticating podman with ${registry} as ${user}..."
+printf '%s' "${pat}" | podman login "${registry}" --username "${user}" --password-stdin
+unset pat raw
 
 echo "==> Podman login successful."

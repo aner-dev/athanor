@@ -1,0 +1,80 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: authelia-cnp
+  namespace: authelia
+spec:
+  description: "Ingress to the identity plane from the Gateway Envoy only."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "authelia"
+  ingress:
+    # 1. The only peer that talks to Authelia: the Gateway Envoy, on two paths
+    #    that are the same hop —
+    #      a) the ext-authz call each protected route triggers
+    #         (ExternalAuth.http → /api/authz/ext-authz/… on 9091), and
+    #      b) the portal route auth.athanor.local (T3 route-http.yaml).
+    #    The three entities are one rule on purpose (forgejo precedent,
+    #    apps/forgejo/base/networking/cnp.yaml:117-124): `ingress` covers the
+    #    remapped gateway traffic, while `world` + `host` cover the documented
+    #    cilium#49297 corollary — a backend ClusterIP carries no ipcache entry
+    #    and evaluates as `world` on the Envoy upstream hop
+    #    (docs/guides/gateway-49297-world-workaround.md). Dropping `world` here
+    #    makes the ext-authz call time out and every protected route return 403
+    #    for the wrong reason (fail-closed works, auth never does).
+    #    A `cilium-envoy` fromEndpoints selector would be dead on this path:
+    #    with L7 proxying Cilium preserves the original client identity
+    #    (measured 2026-10-27, apps/portfolio-site/base/networking/cnp.yaml:20-33).
+    #    No L4-only lane: nothing but HTTP rides this port.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+    # 2. OIDC server-side legs from the two native clients (Fase 2). The
+    #    browser never reaches this pod over these calls — it goes through the
+    #    portal route on rule 1 — so this lane carries the authorization-code
+    #    exchange and userinfo only. Tier 0 (name + namespace pin, both
+    #    mandatory: a bare fromEndpoints resolves against THIS policy's own
+    #    namespace and silently matches nothing). Without this lane the token
+    #    exchange hits POLICY_DENIED and the app fails closed with a generic
+    #    OAuth error, which is the honest failure but a dead login.
+    #
+    #    DELIBERATELY absent: the `jellyfin` client (odd/tasks/jellyfin-sso.md
+    #    T1). Its server-side legs never reach this pod directly — the OIDC
+    #    issuer name `auth.athanor.local` is dialled through the in-cluster TLS
+    #    bridge, whose own policy already carries the
+    #    `authelia-in-cluster-issuer` -> authelia:9091 lane below. Lanes are
+    #    per-consumer (apps/observability/grafana/base/networking/cnp.yaml:112-125
+    #    is the mold), so adding a jellyfin peer here would describe traffic that
+    #    does not exist; the lane jellyfin actually needs lives in
+    #    apps/media/jellyfin/base/networking/cnp.yaml and its ingress half in
+    #    networking/in-cluster-issuer/cnp.yaml.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "grafana"
+            k8s:io.kubernetes.pod.namespace: "grafana"
+        - matchLabels:
+            app.kubernetes.io/name: "forgejo"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
+        # The in-cluster issuer proxy sits in this namespace and forwards the
+        # discovery and token legs to 9091 (odd/tasks/forgejo-oidc-in-cluster-endpoint.md).
+        # Namespace label mandatory: a bare fromEndpoints resolves against THIS
+        # policy's own namespace and silently matches nothing.
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+  egress:
+    # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload
+    # block. Nothing else outbound: the notifier writes to the local
+    # filesystem instead of an SMTP relay, the users store is a file, sessions
+    # are SQLite, and OIDC is issued here rather than federated outward, so
+    # Authelia calls no service outside this namespace.
+    []

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Converge OpenBao payloads from the contract (additive; names and lengths only)"
 #
-# Shape comes from `secrets/contract.yaml`; material lives only in OpenBao.
+# Shape comes from `contracts/contract.yaml`; material lives only in OpenBao.
 # Missing properties are created. Existing properties are preserved unless
 # explicitly rotated with `--rotate <path>.<property>`.
 #
@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-CONTRACT="secrets/contract.yaml"
+CONTRACT="contracts/contract.yaml"
 ROTATE=()
 ROTATE_EXTERNAL=0
 declare -A ADOPT_ALIAS=()
@@ -18,7 +18,7 @@ usage() {
   cat <<'EOF'
 usage: bao-converge [--contract FILE] [--rotate PATH.PROPERTY]... [--rotate-external]... [--adopt-alias OLD=NEW]...
 
-  --contract FILE          payload contract (default: secrets/contract.yaml)
+  --contract FILE          payload contract (default: contracts/contract.yaml)
   --rotate PATH.PROPERTY   regenerate a single declared property (repeatable)
   --rotate-external        acknowledge rotating a rotationClass external property.
                            Its material is issued by the PROVIDER: rotate there
@@ -74,8 +74,25 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# What phase are we in? Plan output and write output must never look alike: a
+# run that dies while planning used to print `+ <path> <prop> created len=N`,
+# which reads as a completed write (2026-11-15: a secret was declared delivered
+# on that line and the payload did not exist). Everything the plan phase has to
+# say goes to ${plan_log} and is only shown once the whole plan is accepted.
+phase="plan"
+
 die() {
   printf 'ERROR %s\n' "$*" >&2
+  case "${phase}" in
+    plan)
+      printf 'NOTE  nothing was written: the run aborted during PLANNING, before any kv put ran.\n' >&2
+      printf 'NOTE  the per-record lines of a plan are printed only when the plan is accepted; none were shown, so this run changed nothing.\n' >&2
+      ;;
+    write)
+      printf 'NOTE  the WRITE phase had started: the records reported before this point may be partially written.\n' >&2
+      printf 'NOTE  re-running is safe (converge is additive and idempotent) — inspect with: bao kv metadata get.\n' >&2
+      ;;
+  esac
   exit 1
 }
 
@@ -94,6 +111,8 @@ mount="$(jq -r '.spec.store.mount // empty' <<<"${contract_json}")"
 
 rows_file="$(mktemp)"
 plan_dir="$(mktemp -d)"
+plan_log="${plan_dir}/plan.log"
+: >"${plan_log}"
 cleanup() {
   rm -f "${rows_file}"
   rm -rf "${plan_dir}"
@@ -243,15 +262,38 @@ for path in "${paths[@]}"; do
   api_path="${mount}/${path}"
   existing_json=""
   existing_keys=""
-  if existing_json="$(bao kv get -format=json -mount="${mount}" "${path}" 2>"${plan_dir}/get.err")"; then
-    existing_keys="$(jq -r '.data.data | keys[]' <<<"${existing_json}")"
-  else
+  attempts=0
+  while :; do
+    attempts=$((attempts + 1))
+    if existing_json="$(bao kv get -format=json -mount="${mount}" "${path}" 2>"${plan_dir}/get.err")"; then
+      existing_keys="$(jq -r '.data.data | keys[]' <<<"${existing_json}")"
+      break
+    fi
     if grep -qiE 'no value found|not found|404' "${plan_dir}/get.err"; then
       existing_keys=""
-    else
-      die "read: cannot read ${api_path}: $(tr '\n' ' ' < "${plan_dir}/get.err")"
+      break
     fi
-  fi
+    # A HOST failure is not a payload failure and not a permission failure.
+    # Before this classification both arrived wearing the same ERROR line, and
+    # a tailscale DNS hiccup (lookup ... on 100.100.100.100:53: no such host)
+    # was read as a broken record. A read has no side effect, so a bounded
+    # retry here is safe; writes are NEVER retried (a re-put after an ambiguous
+    # failure is how a property rotates silently).
+    if grep -qiE 'no such host|connection refused|i/o timeout|network is unreachable|no route to host|tls handshake|temporary failure in name resolution|context deadline exceeded|: 50[0-9]' "${plan_dir}/get.err"; then
+      if [[ ${attempts} -lt 3 ]]; then
+        printf 'NOTE  transient host failure reading %s (attempt %d/3); retrying in %ss — %s\n' \
+          "${api_path}" "${attempts}" "$((attempts * 2))" "$(head -1 "${plan_dir}/get.err")" >&2
+        sleep "$((attempts * 2))"
+        continue
+      fi
+      printf 'ERROR read: cannot reach OpenBao while reading %s after %d attempts\n' "${api_path}" "${attempts}" >&2
+      printf 'NOTE  this is a HOST/NETWORK failure (DNS, refused, timeout, TLS or 5xx) — not a payload problem and not a permission problem.\n' >&2
+      printf 'NOTE  re-running is safe: the run aborted during PLANNING, so nothing was written. Last error: %s\n' \
+        "$(head -1 "${plan_dir}/get.err")" >&2
+      exit 1
+    fi
+    die "read: cannot read ${api_path}: $(tr '\n' ' ' < "${plan_dir}/get.err")"
+  done
 
   declare -A existing_b64=()
   if [[ -n "${existing_json}" ]]; then
@@ -287,7 +329,7 @@ for path in "${paths[@]}"; do
         || die "adopt: ${path}.${name} has nothing to adopt: live property ${adopt_old} is missing from ${path}"
 
       adopt_value="$(printf '%s' "${existing_b64[${adopt_old}]}" | base64 -d)"
-      printf '  + %s %s adopted len=%s\n' "${path}" "${name}" "${#adopt_value}"
+      printf '  + %s %s adopted len=%s\n' "${path}" "${name}" "${#adopt_value}" >>"${plan_log}"
       if [[ -n "${existing_json}" ]]; then
         sum_added=$((sum_added + 1))
       else
@@ -300,10 +342,10 @@ for path in "${paths[@]}"; do
 
     value="$(value_for "${generator}" "${key}")"
     if [[ -n "${existing_b64[${name}]:-}" ]]; then
-      printf '  ~ %s %s rotated len=%s\n' "${path}" "${name}" "${#value}"
+      printf '  ~ %s %s rotated len=%s\n' "${path}" "${name}" "${#value}" >>"${plan_log}"
       sum_rotated=$((sum_rotated + 1))
     else
-      printf '  + %s %s created len=%s\n' "${path}" "${name}" "${#value}"
+      printf '  + %s %s created len=%s\n' "${path}" "${name}" "${#value}" >>"${plan_log}"
       if [[ -n "${existing_json}" ]]; then
         sum_added=$((sum_added + 1))
       else
@@ -331,10 +373,17 @@ for path in "${paths[@]}"; do
   fi
 done
 
+# The plan is accepted only here. From this line the operator sees what the run
+# intends, prefixed so it can never be mistaken for a completed write, and the
+# write phase starts immediately after.
+echo "==> Plan accepted: ${#pending_paths[@]} record(s) to write, ${sum_kept} propert(ies) already present. Nothing has been written yet."
+sed 's/^/  plan/' "${plan_log}"
+
 if [[ "${#pending_paths[@]}" -eq 0 ]]; then
   echo "==> Nothing to converge; all declared properties are present."
 else
-  echo "==> Converging ${#pending_paths[@]} OpenBao record(s) under ${mount}/..."
+  phase="write"
+  echo "==> Writing ${#pending_paths[@]} OpenBao record(s) under ${mount}/..."
   for path in "${pending_paths[@]}"; do
     args=()
     while IFS=$'\t' read -r k b64; do

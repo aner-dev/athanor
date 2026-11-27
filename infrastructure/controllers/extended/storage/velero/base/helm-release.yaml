@@ -15,6 +15,10 @@ spec:
         name: vmware-tanzu
         namespace: flux-system
   values:
+    # Velero 1.14 hardcodes Deployment.apps/velero when building Kopia
+    # repository maintenance jobs. Flux's release name is velero-velero, so
+    # the chart's fullname must be pinned back to velero or GC never runs.
+    fullnameOverride: velero
     podLabels:
       # S3 lane enrolment: ccnp-rustfs-s3-access requires the pod label
       # (ns s3-client alone is not enough — verified live i/o timeout).
@@ -61,9 +65,16 @@ spec:
           - mountPath: /target
             name: plugins
     # Server resources
+    # Mediano tier says 500m (docs/conventions/hardware-limits.md). DELIBERATE
+    # DEPARTURE, measured: the live replica's 7d p95 is 36m, and the one replica
+    # that ever held a full core (1020m p95, a restore window) drew its burst
+    # from the limit, not from its reservation. A request is a scheduling claim,
+    # so 500m bought nothing and cost the node a quarter of a core it could not
+    # lend to anyone else. Limit stays 1000m, so restore throughput is unchanged.
+    # p95 36.0m over 7d (measured 2026-11-26)
     resources:
       requests:
-        cpu: 500m
+        cpu: 100m
         memory: 512Mi
       limits:
         cpu: 1000m
@@ -82,9 +93,15 @@ spec:
     # Kopia data movement needs the node-agent DaemonSet (tarballs-only without it)
     deployNodeAgent: true
     nodeAgent:
+      # Mediano tier says 500m (docs/conventions/hardware-limits.md). DELIBERATE
+      # DEPARTURE: five replicas measured at 0-1m p95 over 7d — a DaemonSet whose
+      # work is Kopia data movement (I/O bound), so the reservation only ever
+      # reserved idleness. Memory keeps the 512Mi tier; the 1000m limit is intact
+      # so a data-mover burst is still absorbed.
+      # p95 1.0m over 7d (measured 2026-11-26)
       resources:
         requests:
-          cpu: 500m
+          cpu: 100m
           memory: 512Mi
         limits:
           cpu: 1000m

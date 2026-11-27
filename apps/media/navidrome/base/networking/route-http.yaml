@@ -1,0 +1,151 @@
+# S4 + TEMPORARY LAN HTTP: both parentRefs name internal-gateway; there is no
+# external-gateway parent anywhere in this file, and none may be added without
+# a new authorization — the music library is a family service, not an exposed
+# app. The `http` listener is a cleartext, LAN-only provision for Subsonic
+# clients while the tailnet path is unfinished. It must be removed once phone
+# playback over Headscale is proven (odd/tasks/navidrome-lan-http.md).
+#
+# TIMEOUTS NOTE: Subsonic clients stream audio for the whole duration of a
+# track and keep long-poll/queue sessions open. Gateway API leaves the route
+# timeout at 0 (no timeout) unless it is set — do NOT add a `timeouts:` block
+# here, or playback dies mid-track.
+#
+# EDGE SPLIT (T4, odd/tasks/sso-debt.md S1/S2): one hostname, two audiences.
+#   - `/`      → the browser UI, gated by Authelia's edge filter.
+#   - `/rest`  → the Subsonic/OpenSubsonic API, OPEN by design: Tempus
+#                (Android) and Supersonic/Feishin (desktop) authenticate with
+#                per-client Navidrome credentials, not a browser session, so an
+#                edge filter here would break playback outright.
+#   - `/share` → public share links, OPEN for the same reason: the link is the
+#                credential, and the visitor has no Authelia session.
+# Gateway API precedence is longest-prefix-wins, so the two open rules win over
+# `/` for their subtrees; the order below only follows the vmui mold (open
+# rules first, catch-all last).
+#
+# HEADER STRIP (T8, odd/tasks/sso-debt.md S1/S2): Navidrome trusts
+# `Remote-User` from the gateway's source address (ND_EXTAUTH_TRUSTEDSOURCES in
+# `../helm-release.yaml`), and that address is the same for EVERY rule here —
+# including the two open ones. A LAN client could therefore present
+# `Remote-User` on a `/rest` call and be read as that user. Both open rules
+# consequently remove the identity headers (`Remote-User`, `Remote-Groups`,
+# `Remote-Email`, `Remote-Name`) from the request before it reaches the pod: the
+# only `Remote-*` a backend can ever see is the one Authelia's ExternalAuth
+# filter injected on the gated `/` rule.
+#
+# `RequestHeaderModifier` is a Core Gateway API filter
+# (`schemas/gateway.networking.k8s.io/httproute_v1.json:399-456`, `remove` at
+# `:437`; `Support: Core` in the vendored CRD bundle) and it was already
+# exercised live on this cluster in the headscale lane
+# (`docs/til/2026-10-29-tailscale-android-silent-death-cilium-edge.md` §3):
+# there the header rewrite did not beat Envoy's pre-route upgrade matching,
+# which is evidence the gateway ACCEPTED and applied a header-modifier filter
+# rather than rejecting it. An unsupported filter would take the whole route to
+# `Accepted: False` / `UnsupportedValue`, so the Accepted condition and the
+# strip's effect are obligations of the pre-merge k3d lane, not something a
+# static render can prove:
+#   kubectl get httproute -n media navidrome -o jsonpath='{.status.parents[*].conditions}'
+#   curl -k -H 'Remote-User: admin' https://navidrome.athanor.local/rest/ping.view  → anonymous, NOT admin
+#   curl -k https://navidrome.athanor.local/                                 → still resolves to the Authelia identity
+# Break-glass = delete the two `RequestHeaderModifier` blocks below; playback
+# never depended on them.
+#
+# NOT stripped on the gated `/` rule, on purpose: Envoy applies route-level
+# header removal in the router filter, i.e. after the ExternalAuth response has
+# been injected — stripping there would delete Authelia's own `Remote-User` and
+# break SSO. That asymmetry is the point of this file, do not "simplify" it.
+#
+# NOT narrowed either: `ND_EXTAUTH_TRUSTEDSOURCES` stays `10.42.0.0/16` because
+# the gateway is the source for the gated rule too, and Navidrome has no
+# per-path trusted-source option — the CIDR cannot tell the rules apart.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: navidrome
+  namespace: media
+spec:
+  parentRefs:
+    # Temporary LAN HTTP for native Subsonic clients. The `/rest` and `/share`
+    # header strips below are per-rule, so they apply on both listeners; the
+    # Authelia-gated `/` rule remains a browser path only.
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: http
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "navidrome.athanor.local"
+  rules:
+    # Subsonic/OpenSubsonic API — no ExternalAuth (see the EDGE SPLIT note
+    # above), but the identity headers are stripped (HEADER STRIP above).
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /rest
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - "Remote-User"
+              - "Remote-Groups"
+              - "Remote-Email"
+              - "Remote-Name"
+      backendRefs:
+        - name: navidrome # Service generated by app-template (service.main)
+          port: 4533
+    # Public share links — no ExternalAuth; the link itself is the credential.
+    # Same header strip as /rest: the visitor has no Authelia session, so any
+    # `Remote-*` arriving here is necessarily client-supplied.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /share
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - "Remote-User"
+              - "Remote-Groups"
+              - "Remote-Email"
+              - "Remote-Name"
+      backendRefs:
+        - name: navidrome
+          port: 4533
+    # The web UI. T4 (ADR-119 §4): edge ExternalAuth — Authelia is the
+    # authority in front of Navidrome's own login, and its `Remote-User`
+    # response header is what identifies the user to Navidrome
+    # (ND_EXTAUTH_USERHEADER). Unreachable Authelia ⇒ 403 (no failOpen in the
+    # CRD). Break-glass = revert this block.
+    # Cross-namespace backendRef ⇒ apps/authelia/base/networking/
+    # reference-grant.yaml names the `media` namespace (same entry as
+    # prowlarr, qui and radarr).
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401, never the 302 login redirect (post-#425 proof).
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
+      backendRefs:
+        - name: navidrome
+          port: 4533

@@ -1,0 +1,41 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: gost-cnp
+  namespace: media
+spec:
+  description: "gost forward proxy (arr-forward-proxy S1/S2): ingress on :8888 (HTTP) + :1080 (SOCKS5) from the media family only. EGRESS: world :80/:443 for the proxied traffic itself + cluster DNS baseline. toFQDNs is deliberately absent: the proxy resolves names outside Cilium's FQDN path, which is the whole point (the FQDN proxy is mute, received=0)."
+  # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
+  # app.kubernetes.io/name=gost is carried by the pods and by nothing else in
+  # this namespace, so this selector cannot widen.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "gost"
+  ingress:
+    # Family lane: lidarr/beets/radarr/chaptarr (and future prowlarr) live in
+    # `media` and drive the proxy with HTTP_PROXY/HTTPS_PROXY. Namespace-pinned
+    # like slskd's family lane; kubelet probes bypass CNP evaluation entirely.
+    # 2026-11-20: mylar3 is covered by this same family selector — no per-app
+    # lane added (its metadata pass is deferred behind ENABLE_META=false).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "1080"
+              protocol: TCP
+  egress:
+    # The proxied traffic itself: arbitrary public IPs on web ports. This is
+    # the one deliberately broad lane in the slice — it is the proxy's job
+    # description, and the clients behind it keep their enumerable lanes.
+    # DNS rides the cluster-wide ccnp-global-dns-egress (ADR-037), not here.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

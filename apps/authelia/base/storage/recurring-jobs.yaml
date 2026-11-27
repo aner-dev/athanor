@@ -1,0 +1,47 @@
+# Automated Longhorn protection for the Authelia session/identity volume
+# (1Gi, chart-managed PVC via helm-release.yaml persistence.*, storageClass
+# longhorn-strict-local).
+#
+# Norms (docs/conventions/longhorn-recurring-jobs.md): daily snapshot
+# 0 3 * * * retain 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1;
+# per-app group, never `default`; the cluster defaultBackupStore
+# (s3://athanor-backups/longhorn) needs no per-job S3 wiring.
+#
+# Group membership is DECLARATIVE here, unlike the headplane mold: we author
+# this PVC, so helm-release.yaml sets
+#   recurring-job-group.longhorn.io/authelia: "enabled"
+# on it (wiring step 1, the preferred path). No imperative
+# `kubectl label volumes.longhorn.io ...` is needed — and none is recorded in
+# the README, because there is nothing to forget.
+#
+# WIRING NOTE: this overlay sets NO namespace pin (pin-escape rule), so the jobs
+# keep namespace longhorn-system. Wire from
+# apps/authelia/production/kustomization.yaml alongside ../base:
+#   - ../base/storage
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: authelia-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: authelia-daily-snapshot
+  groups:
+    - authelia
+  task: snapshot  # fast local NVMe snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: authelia-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: authelia-weekly-backup
+  groups:
+    - authelia
+  task: backup  # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

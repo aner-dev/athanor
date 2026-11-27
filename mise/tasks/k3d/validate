@@ -83,8 +83,27 @@ if command -v cilium-dbg >/dev/null 2>&1; then
   else
     run cilium-dbg preflight validate-cnp "${CNP_FILES[@]}"
   fi
+elif kubectl -n kube-system get ds/cilium >/dev/null 2>&1; then
+  # The real gate, with no host binary needed: cilium-dbg ships in the agent
+  # image, and `preflight validate-cnp` READS THE POLICIES FROM THE CLUSTER, so
+  # the files must be applied for real first. That is safe here and only here —
+  # this stage already refused to run without the dedicated k3d kubeconfig
+  # (S4(b) guard above), so the target is the ephemeral lane, never prod.
+  # Why this branch exists: the old code fell straight to a server-side dry-run
+  # whenever the host lacked cilium-dbg (no mise pin — T3.4), which proves shape
+  # only. The arr-forward-proxy slices ran the semantic gate by hand twice; this
+  # is the toil it removes.
+  echo "==> validator: in-pod cilium-dbg preflight validate-cnp (host binary absent; policies applied to the lane cluster first)"
+  if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+    echo "==> [k3d:validate] no CNP files discovered; nothing to validate"
+  else
+    APPLY_ARGS=()
+    for f in "${CNP_FILES[@]}"; do APPLY_ARGS+=(-f "$f"); done
+    run kubectl apply "${APPLY_ARGS[@]}"
+    run kubectl -n kube-system exec ds/cilium -- cilium-dbg preflight validate-cnp
+  fi
 else
-  echo "==> validator fallback: kubectl apply --dry-run=server (no mise pin exists for cilium-dbg; see T3.4 findings)"
+  echo "==> validator fallback: kubectl apply --dry-run=server (no cilium agent DaemonSet and no host cilium-dbg; shape check only)"
   if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
     echo "==> [k3d:validate] no CNP files discovered; skipping static validation (live connectivity test still runs)"
   else
@@ -94,11 +113,27 @@ else
   fi
 fi
 
-echo "==> [k3d:validate] Stage 4/5: cilium connectivity test (FULL suite; 2 known platform failures stay INFORMATIONAL per S6)"
-# S6 posture: `no-policies/pod-to-hostport` (exit 7 -> 10.89.0.3:4000) + `allow-all-except-world/pod-to-service`
+echo "==> [k3d:validate] Stage 4/5: cilium connectivity test (FULL suite; INFORMATIONAL, NOT A GATE per S6)"
+# S6: `no-policies/pod-to-hostport` (exit 7 -> 10.89.0.3:4000) + `allow-all-except-world/pod-to-service`
 # (timeout) are systematic on k3d+podman (upstreams cilium/cilium#41979, cilium-cli#399).
-# Gate = stage-3 CNP dry-run green; connectivity red on ONLY those 2 signatures does not fail the lane.
-run cilium connectivity test
+# The only hard gate is Stage 3 (preflight validate-cnp); the full suite below never
+# fails the lane, but its rc and artifacts stay visible so nothing is hidden.
+# k3d-local-dev Execution Steps §5: --single-node, exclude pod-to-world (no egress),
+# JUnit for per-test timings, --verbose to a file (never piped through tail).
+CONNECTIVITY_LOG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}-connectivity.log"
+CONNECTIVITY_JUNIT="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}-connectivity.junit.xml"
+CONNECTIVITY_CMD=(cilium connectivity test --single-node --test '!/pod-to-world' --junit-file "$CONNECTIVITY_JUNIT" --verbose)
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] ${CONNECTIVITY_CMD[*]} > \"$CONNECTIVITY_LOG\" 2>&1"
+  echo "==> [dry-run] INFO connectivity rc would be echoed here; NOT A GATE (Stage 3 CNP validation is the only gate)"
+else
+  echo "==> ${CONNECTIVITY_CMD[*]} > \"$CONNECTIVITY_LOG\" 2>&1"
+  CONNECTIVITY_RC=0
+  "${CONNECTIVITY_CMD[@]}" > "$CONNECTIVITY_LOG" 2>&1 || CONNECTIVITY_RC=$?
+  echo "==> INFO cilium connectivity test rc=$CONNECTIVITY_RC — NOT A GATE (Stage 3 CNP validation is the only gate)"
+  echo "==> INFO connectivity log: $CONNECTIVITY_LOG"
+  echo "==> INFO connectivity junit: $CONNECTIVITY_JUNIT"
+fi
 
 echo "==> [k3d:validate] Stage 5/5: SOPS decrypt verify (key via env/tmpfs only, never repo file)"
 if [[ "$DRY_RUN" == "1" ]]; then

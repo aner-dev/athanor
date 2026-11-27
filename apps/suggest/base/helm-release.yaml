@@ -1,0 +1,267 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: photon
+  namespace: suggest
+spec:
+  targetNamespace: suggest
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    global:
+      # ADR-085 branch B identity pin: the CNP endpointSelector reads
+      # app.kubernetes.io/name=photon, and nothing else in this namespace
+      # carries it.
+      nameOverride: photon
+      fullnameOverride: photon
+    controllers:
+      photon:
+        type: deployment
+        replicas: 1
+        # One writer over one RWO claim (the Lucene index). A surge pod would
+        # deadlock on volume attach, so Recreate, never RollingUpdate.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          fetch-jar:
+            # Same JRE as the main container: the jar is bytecode, and pinning
+            # one digest for both means the download and the runtime can never
+            # disagree about the JVM.
+            image:
+              repository: docker.io/library/eclipse-temurin
+              tag: 21-jre
+              digest: sha256:ca73b4d3961703d6d7830a4361f49ef0478f8f28b39defc07bb72f4cc7f834f6
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                url="https://github.com/komoot/photon/releases/download/1.3.0/photon-1.3.0.jar"
+                expected="a89707c0045e4807b2a1180e132e68e108d998709f48b6c94b98a6e281f571a5"
+                # The jar is the entire application (embedded mode, no external
+                # index): an unverified download would be arbitrary code with
+                # the pod's database credential. So the checksum is checked
+                # BEFORE anything can run it, and a mismatch exits non-zero —
+                # the pod restarts instead of serving an impostor.
+                curl -fsSL --retry 3 --retry-delay 5 -o /photon/photon.jar "$url"
+                actual="$(sha256sum /photon/photon.jar | cut -d' ' -f1)"
+                if [ "$actual" != "$expected" ]; then
+                  echo "photon jar sha256 mismatch: expected $expected, got $actual" >&2
+                  exit 1
+                fi
+                echo "photon jar verified: sha256 $actual"
+            # Ephemeral (Nano class, docs/conventions/hardware-limits.md): one
+            # curl plus one sha256sum per pod start, then exit. 10m/32Mi
+            # requests is 0.125% of the 8000m CPU budget and 0.11% of the 28Gi
+            # RAM budget — the nominal Nano 50m/64Mi would be pure scheduling
+            # waste on a process that lives seconds.
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+        containers:
+          photon:
+            image:
+              repository: docker.io/library/eclipse-temurin
+              tag: 21-jre
+              digest: sha256:ca73b4d3961703d6d7830a4361f49ef0478f8f28b39defc07bb72f4cc7f834f6
+            # Entrypoint, not args: the password must never appear in argv
+            # (`ps` inside the pod is enough to leak it). The Secret env var is
+            # written to $PGPASSFILE at 0600 on the emptyDir, and Photon reads
+            # the credential from there.
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                # 0600 from the first byte: umask closes the window between
+                # creation and chmod.
+                umask 077
+                # libpq pgpass line shape (host:port:database:user:password),
+                # so the file is a real PGPASSFILE and not just a password with
+                # a misleading name. The value comes only from the projected
+                # Secret; nothing here is a literal.
+                printf '%s:%s:%s:%s:%s\n' \
+                  "nominatim.geocode.svc.cluster.local" "5432" "nominatim" "photon" \
+                  "$PHOTON_DB_PASSWORD" > "$PGPASSFILE"
+                chmod 600 "$PGPASSFILE"
+                # Photon 1.3 starts embedded OpenSearch and calls
+                # ensureYellow() with a hardcoded 30 s timeout. The 3.7 GB
+                # Argentina index cannot recover inside that window: each
+                # retry killed recovery and restarted it from zero. Run the
+                # bundled OpenSearchRunner as a sibling process instead,
+                # wait for a real yellow cluster, then hand Photon only the
+                # transport address. Same pod and PVC, no new workload.
+                java -cp /photon/photon.jar \
+                  org.codelibs.opensearch.runner.OpenSearchRunner \
+                  -basePath /data/photon_data \
+                  -numOfNode 1 \
+                  -baseHttpPort 9200 \
+                  -clusterName photon &
+                OS_PID=$!
+                trap 'kill "$OS_PID" 2>/dev/null || true' EXIT INT TERM
+                echo "photon: waiting for external OpenSearch yellow"
+                until curl -fsS \
+                  'http://127.0.0.1:9201/_cluster/health?wait_for_status=yellow&timeout=10m' \
+                  >/dev/null 2>&1; do
+                  echo "photon: OpenSearch not ready yet; retrying"
+                  sleep 2
+                done
+                echo "photon: external OpenSearch is yellow"
+                curl -fsS -X PUT -H 'Content-Type: application/json' \
+                  http://127.0.0.1:9201/photon/_settings \
+                  -d '{"index":{"number_of_replicas":0}}' >/dev/null 2>&1 || true
+                # Import ONCE. The OpenSearch API is the authority: if /photon
+                # exists the derived index is already built on the claim.
+                if ! curl -fsS -o /dev/null http://127.0.0.1:9201/photon; then
+                  java -jar /photon/photon.jar import \
+                    -transport-addresses 127.0.0.1:9201 \
+                    -host nominatim.geocode.svc.cluster.local \
+                    -port 5432 \
+                    -user photon \
+                    -database nominatim \
+                    -data-dir /data
+                fi
+                java -jar /photon/photon.jar serve \
+                  -transport-addresses 127.0.0.1:9201 \
+                  -listen-ip 0.0.0.0 \
+                  -listen-port 2322 \
+                  -max-results 5 \
+                  -cors-origin https://tiles.athanor.local \
+                  -data-dir /data &
+                SERVE_PID=$!
+                trap 'kill "$SERVE_PID" "$OS_PID" 2>/dev/null || true' EXIT INT TERM
+                wait "$SERVE_PID"
+            env:
+              # Path on the emptyDir shared with the jar; the value written to
+              # it is the only place the password exists on disk.
+              - name: PGPASSFILE
+                value: /photon/pgpass
+              - name: PHOTON_DB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: photon-secrets
+                    key: db_password
+            ports:
+              - name: http
+                containerPort: 2322
+                protocol: TCP
+            probes:
+              # The first start imports the whole country from the Nominatim
+              # database before the HTTP listener exists. Measured on the same
+              # host: the Nominatim `full` import took ~35 min to clear rank 26,
+              # and Photon re-reads those same placex rows to build its index, so
+              # the startup gate has to cover the import and then some. Budget =
+              # periodSeconds x failureThreshold = 30s x 240 = 120 min, the same
+              # ceiling the geocode import proved (its 30 min budget was killed
+              # mid-import at 30m29s). A restart mid-import leaves a half-written
+              # photon_data directory, which is why the gate is generous.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: 2322
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 240
+              # Once the import is behind the startup gate, liveness only has to
+              # notice a wedged JVM. 5 x 30s = 150s tolerates a long GC pause or
+              # a slow first query without restarting a healthy pod — and a
+              # liveness probe that fires during the import would loop forever.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: 2322
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              # Readiness is what removes the pod from the Service: 3 x 15s = 45s
+              # before the endpoint is pulled, so a single slow response does not
+              # flap the autosuggest out from under the tiles viewer.
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: 2322
+                  periodSeconds: 15
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            # Grande mem per docs/conventions/hardware-limits.md (1Gi = 3.6% of
+            # the 28Gi RAM budget). CPU request 200m → 100m: p99 38.3m over 48h
+            # (measured 2026-11-26) — 100m is the floor and still 2.6x the
+            # measured tail, never request == limit. The limits below are the
+            # import-time ceiling, not a tier.
+            resources:
+              # Idle suggest server, 1 replica. The import is the only CPU peak
+              # and it is bounded by the startup gate, not by the limit.
+              requests:
+                cpu: 100m  # p99 38.3m over 48h (measured 2026-11-26); 100m floor
+                memory: 1Gi
+              limits:
+                cpu: "2"
+                memory: 3Gi
+            securityContext:
+              # Baseline namespace: the image runs as root by default and the
+              # JVM writes /tmp. Refuse escalation; do not pretend to be
+              # rootless (Photon's embedded index needs a writable /data and the
+              # entrypoint writes the pgpass file).
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+    # app-template 5.3.0: persistence lives at values TOP level, never under
+    # controllers (a false schema that renders clean and drops the claim).
+    persistence:
+      # The Lucene index built by the import. Losing it costs one re-import
+      # (tens of minutes), never data that cannot be rebuilt, so local-path is
+      # the right trade: Longhorn cannot schedule a new volume on this node at
+      # all (measured 2026-11-19, see odd/tasks/geocode-local-path.md), and this
+      # claim is 5Gi.
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: local-path
+        accessMode: ReadWriteOnce
+        size: 5Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        globalMounts:
+          - path: /data
+      # The verified jar and the pgpass file. emptyDir, NOT the claim: both are
+      # re-derivable on every start (init container + Secret) and putting a
+      # credential on a persistent volume would outlive the pod that needed it.
+      opt:
+        enabled: true
+        type: emptyDir
+        globalMounts:
+          # NOT /opt: eclipse-temurin keeps the JDK at /opt/java/openjdk, and an
+          # emptyDir mounted there shadows it — measured as `/bin/sh: java: not
+          # found` at container start. /photon is a path the image does not use.
+          - path: /photon
+    # Stable in-cluster endpoint. No ingress keys here: the Gateway API owns
+    # exposure (networking/route-http.yaml, internal gateway only).
+    service:
+      photon:
+        controller: photon
+        ports:
+          http:
+            port: 2322
+            protocol: TCP

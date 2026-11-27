@@ -19,7 +19,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WRAPPER="$REPO_ROOT/scripts/gt-forgejo.sh"
 
 # ---- sandbox stubs (in mktemp, never committed) ----
-SB="$(mktemp -d /tmp/opencode/gt-test.XXXXXX)"
+# Hermetic template on purpose: a hardcoded parent (e.g. /tmp/opencode/...) fails
+# the whole suite with permission errors on machines where it does not exist.
+# Plain `mktemp -d` respects $TMPDIR and always lands somewhere writable.
+SB="$(mktemp -d)"
+[ -n "${SB:-}" ] && [ -d "$SB" ] && [ -w "$SB" ] || { echo "test harness: mktemp sandbox unusable" >&2; exit 2; }
 mkdir -p "$SB/xdg"
 cleanup() { rm -rf "$SB"; }
 trap cleanup EXIT
@@ -27,6 +31,9 @@ trap cleanup EXIT
 # ---- stub `gt`: help fixtures (gt 0.2.0 shape), auth status, argv capture ----
 cat > "$SB/gt" <<'STUB_GT'
 #!/usr/bin/env bash
+# Every invocation is recorded so a case can assert the wrapper never ran a
+# given subcommand (e.g. `auth status`, one keyring read per account).
+printf '%s\n' "$*" >> "$(dirname "$0")/calls.log"
 # auth status -> canned accounts (tokens never printed)
 if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
   echo 'https://forgejo.athanor.local	forgejo_admin	true	token	keyring	true'
@@ -162,6 +169,8 @@ run_case() {
       ${GT_HOST:+GT_FORGEJO_HOST="$GT_HOST"} \
       ${GT_REPO:+GT_FORGEJO_REPO="$GT_REPO"} \
       ${GITEA_PASSTHRU_HOST:+GITEA_CLI_HOST="$GITEA_PASSTHRU_HOST"} \
+      ${CASE_GITEA_TOKEN:+GITEA_TOKEN="$CASE_GITEA_TOKEN"} \
+      ${CASE_BAO_TOKEN:+BAO_TOKEN="$CASE_BAO_TOKEN"} \
       bash "$w" "$@" ) >"$SB/capture.out" 2>"$SB/capture.err"
   return $?
 }
@@ -236,6 +245,24 @@ run_case "$WRAPPER" issue list
 a9="$(argv_line)"; unset GT_REPO
 printf '%s\n' "$a9" | grep -q -- '\-R custom/org' && ok "A9 env slug wins" || bad "A9 argv" "$a9"
 
+echo "--- A10: pr create gets -R injected (agent shape: mise run gt:agent -- pr create) ---"
+GT_HOST="" GT_REPO=""
+run_case "$WRAPPER" pr create --title "docs: shape" --body-file /tmp/pr-body.md --base main --head docs/foo --no-input; a10rc=$?
+a10="$(argv_line)"
+echo "  argv: $a10  [exit=$a10rc]"
+printf '%s\n' "$a10" | grep -q -- "\-R $SLUG" && ok "A10 -R injected for pr create" || bad "A10 -R injection" "$a10"
+printf '%s\n' "$a10" | grep -q -- '--host .* --user forgejo_admin pr create' && ok "A10 --host/--user before path" || bad "A10 global flags" "$a10"
+[ "$a10rc" = 0 ] && ok "A10 exit 0" || bad "A10 exit" "$a10rc"
+
+echo "--- A11: a leading 'gt' is refused, because the wrapper already IS gt ---"
+GT_HOST="" GT_REPO=""
+run_case "$WRAPPER" gt pr create --title "x" --body-file /tmp/pr-body.md --base main --head docs/foo; a11rc=$?
+a11="$(argv_line)"
+echo "  argv: ${a11:-<gt not invoked>}  [exit=$a11rc]"
+[ "$a11rc" = 2 ] && ok "A11 exit 2" || bad "A11 exit" "$a11rc"
+[ -z "$a11" ] && ok "A11 gt never invoked" || bad "A11 gt invoked" "$a11"
+grep -q "drop the leading 'gt'" "$SB/capture.err" && ok "A11 names the fix" || bad "A11 message" "$(cat "$SB/capture.err" 2>/dev/null)"
+
 # =========================================================================
 echo
 echo "--- B1: doctor is read-only diagnostics ---"
@@ -246,11 +273,44 @@ grep -q 'gt-forgejo doctor' "$SB/capture.out" && ok "B1 header" || bad "B1 heade
 grep -q ':443' "$SB/capture.out" && ok "B1 health row" || bad "B1 health" "missing"
 grep -q 'gt auth token' "$SB/capture.out" && ok "B1 warns never to print token" || bad "B1 token warning" "missing"
 
+echo "--- B2: doctor never runs 'gt auth status' (one keyring read per account) ---"
+: > "$SB/calls.log"
+GT_HOST="" GT_REPO=""
+run_case "$WRAPPER" doctor; b2rc=$?
+[ "$b2rc" = 0 ] && ok "B2 exit 0" || bad "B2 exit" "$b2rc"
+if grep -q '^auth status' "$SB/calls.log"; then
+  bad "B2 doctor never runs auth status" "$(grep -c '^auth status' "$SB/calls.log") call(s)"
+else
+  ok "B2 doctor never runs auth status"
+fi
+
+echo "--- B3: doctor names the credential SOURCE (harness vs keyring), never a value ---"
+SENTINEL="sentinel-value-must-never-be-printed"
+CASE_GITEA_TOKEN="$SENTINEL" CASE_BAO_TOKEN="$SENTINEL" run_case "$WRAPPER" doctor; b3rc=$?
+b3="$(cat "$SB/capture.out")"
+[ "$b3rc" = 0 ] && ok "B3 exit 0" || bad "B3 exit" "$b3rc"
+printf '%s\n' "$b3" | grep -q 'source    GITEA_TOKEN' && ok "B3 names the env/harness source" || bad "B3 env source" "$(printf '%s\n' "$b3" | grep -i 'source\|credential' || echo missing)"
+printf '%s\n' "$b3" | grep -q 'BAO_TOKEN set' && ok "B3 reports BAO_TOKEN presence" || bad "B3 BAO_TOKEN" "missing"
+if printf '%s\n%s\n' "$b3" "$(cat "$SB/capture.err")" | grep -q "$SENTINEL"; then
+  bad "B3 never prints a credential value" "value leaked"
+else
+  ok "B3 never prints a credential value"
+fi
+CASE_GITEA_TOKEN="" CASE_BAO_TOKEN=""
+run_case "$WRAPPER" doctor
+b3k="$(cat "$SB/capture.out")"
+printf '%s\n' "$b3k" | grep -q 'source    keyring' && ok "B3 names the keyring source when no env token" || bad "B3 keyring source" "$(printf '%s\n' "$b3k" | grep -i 'source\|credential' || echo missing)"
+printf '%s\n' "$b3k" | grep -q 'mise run gt:doctor' && ok "B3 points the agent at mise run gt:doctor" || bad "B3 agent pointer" "missing"
+
+echo "--- B4: doctor still probes the pinned instance with gt doctor (preserved) ---"
+grep -q '^--host https://forgejo.athanor.local --user forgejo_admin doctor' "$SB/calls.log" \
+  && ok "B4 gt doctor pinned to instance/account" || bad "B4 gt doctor invocation" "$(cat "$SB/calls.log" | tail -3)"
+
 # =========================================================================
 echo
 echo "--- C1: wrapper never echoes credentials or token material ---"
 combined="$SB/o_combined.txt"; : > "$combined"
-for v in a1 a2 a3 a4 a5 a6 a7 a8 a9; do val="${!v:-}"; printf '%s\n' "$val" >> "$combined"; done
+for v in a1 a2 a3 a4 a5 a6 a7 a8 a9 a10; do val="${!v:-}"; printf '%s\n' "$val" >> "$combined"; done
 if rg -l '[0-9a-f]{40}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$combined" >/dev/null 2>&1; then
   bad "C1 no token-shaped strings in argv" "found"; else ok "C1 no token-shaped strings in argv"; fi
 wtext="$(cat "$WRAPPER")"

@@ -31,6 +31,13 @@ Rules:
 - `hosts.yml` MUST NOT be hand-edited. It is written by `gh` itself.
 - `GH_HOST` MUST be set explicitly when the target is not the default
   `github.com`; the allowlist for this repo is `github.com` only.
+- **Every agent-side `gh` invocation MUST be harness-prefixed** —
+  `mise run gh:agent -- <args>`, `mise run gh:issue:new -- <args>`,
+  `mise run gh:notify:poll -- --credential c3`, or
+  `scripts/gh-harness.sh --credential c1a|c3 run <args>`. No skill, script or
+  document in this repo teaches a bare `gh` form for agent use: a bare `gh`
+  is the keyring path (§2), and the harness prefix is what replaces it with a
+  credential materialised from OpenBao.
 
 **A profile must own an entry for the host.** With `GH_HOST` set, `gh`
 resolves the credential for that host from the **OS keyring** when the active
@@ -50,14 +57,31 @@ MUST be resolved and shown before any write. `scripts/gh-harness.sh` enforces
 both: it refuses to run when the profile has no entry for the host, and
 `issue-new` names the acting account before publishing.
 
-The **agent** path adds one more rule: it MUST NOT read the keyring. `gh`
-resolves its token from the OS keyring on every invocation, and each `gh`
-process is a new Secret Service client, so a keyring-backed credential asks
-for access on every single command (KeePassXC 2.7 authorises per D-Bus
-connection — keepassxreboot/keepassxc#7464). The agent credential is
-therefore materialised from OpenBao and handed to the child process as
-`GH_TOKEN`, with the agent profile forced. The keyring slot stays with the
-human login.
+The block above is the **forbidden path, measured once**: a bare `gh` with an
+unprovisioned profile crosses into the keyring credential. The harness guard
+is what stops it — `die 2 "profile '<name>' (<dir>) has no hosts.yml entry for
+<host>"` — so the supported shape is the harness prefix, and the measurement
+stays here as evidence rather than as an example to copy.
+
+The **agent** path adds one more rule: it MUST NOT read the keyring. A bare
+`gh` resolves its token from the OS keyring on every invocation, and each
+`gh` process is a new Secret Service client, so a keyring-backed credential
+asks for access on every single command (KeePassXC 2.7 authorises per D-Bus
+connection — keepassxreboot/keepassxc#7464). The rule therefore holds in one
+case only: **the credential was materialised** — the harness reads it from
+OpenBao and hands it to the child process as `GH_TOKEN` with the agent
+profile forced, and that child never consults the Secret Service. A bare
+`gh …` is the keyring path by definition; no prefix, no invariant.
+
+The default class is **agent-first**: an invocation with no explicit
+`--credential` materialises the agent credential from OpenBao, or dies naming
+the OpenBao path (`secret/data/host/agent/gh`) and the property it could not
+read. It never falls back to the keyring. The keyring is reached only by
+asking for it — `--credential human` / `--profile human` — which is the
+human's interactive choice, not an agent's. The keyring slot stays with the
+human login. The general rule, its per-CLI routes and the forbidden list live
+in `docs/conventions/host-credential-standard.md`; this document only applies
+it to `gh`.
 
 ```sh
 # agent profile (default for agents)
@@ -66,7 +90,7 @@ export GH_CONFIG_DIR="$HOME/.config/gh-agent"
 # human profile (explicit, intentional)
 export GH_CONFIG_DIR="$HOME/.config/gh"
 
-# agent credential, materialised (never in the keyring)
+# agent credential materialised from OpenBao (never the keyring)
 mise run gh:agent -- api user
 ```
 
@@ -211,8 +235,8 @@ C1's budget, it gets its own credential (C2, C3) instead of widening C1.
   already set, so exactly one credential is ever in play:
 
   ```sh
-  mise run gh:agent -- api user                       # C1a
-  mise run gh:agent -- --credential c3 run api notifications
+  mise run gh:agent -- api user                       # C1a (harness default)
+  scripts/gh-harness.sh --credential c3 run api notifications   # C3, explicit
   mise run gh:issue:new -- --credential c1a --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
   ```
 
@@ -285,6 +309,13 @@ When a capability is missing from the table, reach for `gh api` rather than
 inventing a wrapper. Every `gh api` call still obeys §1 (profile), §2
 (credential class) and §4 (remote policy).
 
+Every row names a `gh` subcommand; the invocation is the harness prefix plus
+that subcommand — `mise run gh:agent -- issue list --repo OWNER/NAME`,
+`mise run gh:agent -- api notifications`. The prefix carries the credential
+(materialised from OpenBao, or a loud die naming path + property); the
+subcommand carries the intent. A bare `gh …` is not an alternative form here,
+it is the keyring path §1 excludes.
+
 ## 6. Issue standard
 
 This is the issue standard that the tracker also refers to as
@@ -333,7 +364,7 @@ Before composing the body, search for possible duplicates and paste the top-5
 hits into the draft so the human sees them before confirming:
 
 ```sh
-gh search issues --repo OWNER/NAME <keywords>
+mise run gh:agent -- search issues --repo OWNER/NAME <keywords>
 ```
 
 Show the top 5 (number + title + URL). A likely duplicate is flagged in the
@@ -345,7 +376,7 @@ Before composing the body, check whether the target repo uses a YAML issue
 form:
 
 ```sh
-gh api repos/OWNER/NAME/contents/.github/ISSUE_TEMPLATE
+mise run gh:agent -- api repos/OWNER/NAME/contents/.github/ISSUE_TEMPLATE
 ```
 
 - When the listing shows a YAML form (`.yml`/`.yaml` with `template_choices`
@@ -392,7 +423,7 @@ After every publish, run this as verifiable proof, in addition to the
 owner-URL check above:
 
 ```sh
-gh issue view <n> --repo OWNER/NAME --json number,state,author,title,url
+mise run gh:agent -- issue view <n> --repo OWNER/NAME --json number,state,author,title,url
 ```
 
 Keep the readback output (`number`, `state`, `author`, `title`, `url`) with
@@ -425,7 +456,7 @@ reports `gh` misbehaving. All commands assume the profile prefix from §1.
 ```sh
 gh --version                    # expect 2.102.0
 mise which gh                   # must resolve inside this repo
-gh auth status                  # names, hosts and scopes only — never a token
+mise run gh:whoami              # names, hosts and the credential origin — never a token
 ```
 
 `gh auth status` does not print the token value, but it does print a masked
@@ -440,12 +471,16 @@ as the source of truth for which binary ran.
 
 ### Re-verify command coverage
 
-Every `gh` command cited in the skills MUST keep resolving:
+Every `gh` command cited in the skills MUST keep resolving. These are **help
+probes**: `-h` never authenticates and reads no credential, so they run the
+binary directly. That, and `gh --version` above, are the only harness-free
+`gh` shapes in this document besides the measured forbidden-path block in §1:
 
 ```sh
-gh issue create -h && gh issue list -h && gh issue comment -h \
-  && gh api --help && gh repo view -h && gh search issues -h \
-  && gh release list -h && gh auth status
+ghbin="$(command -v gh)"   # help probes only — no credential, no keyring read
+"$ghbin" issue create -h && "$ghbin" issue list -h && "$ghbin" issue comment -h \
+  && "$ghbin" api --help && "$ghbin" repo view -h && "$ghbin" search issues -h \
+  && "$ghbin" release list -h
 ```
 
 ### Re-verify the host
@@ -469,13 +504,17 @@ echo "${GH_HOST:-github.com}"     # must be in the allowlist (github.com)
 ## References
 
 - `odd/tasks/gh-cli-harness.md` — the tracker that owns this standard.
+- `docs/conventions/host-credential-standard.md` — the one-pop-up rule that
+  governs every host CLI credential (`gh`, `gt`, `podman`): the keyring ban for
+  agents, env-only transport, and the verify-by-effect rules this document
+  assumes in §1-§2.
 - `docs/guides/gt-agent-skills.md` — the Forgejo-side twin of this document.
 - `docs/guides/ci/renovate-bot-rationale.md` — why GitHub is a portfolio
   mirror and carries no CI.
 - `docs/conventions/pr-standard.md` — the mirror/PR policy this document
   extends.
-- `.agents/skills/gh-ops/SKILL.md` — the superseded ad-hoc skill; its
-  constraints are folded into §1-§6 above.
+- the superseded `gh-ops` skill — retired and deleted as a separate entry; its
+  constraints are folded into `.agents/skills/gh-core/SKILL.md` and §1-§6 above.
 - `scripts/gt-forgejo.sh` — the Forgejo access wrapper, the pattern the
   `gh` wrapper mirrors.
 

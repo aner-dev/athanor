@@ -1,0 +1,47 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: komga-cnp
+  namespace: media
+spec:
+  description: "Komga (S1, reader-only slice): ingress on 25600 from the internal gateway and from the media family (the reference client, future komf/comictagger jobs); no egress beyond the cluster-wide DNS baseline, because no enrichment or acquisition component exists in this slice."
+  # Identity via global.nameOverride (ADR-085 B) + the base kustomization
+  # labels: app.kubernetes.io/name=komga is carried by the pods and by nothing
+  # else in this namespace, so this selector cannot widen.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "komga"
+  ingress:
+    # 1. The internal gateway is the only HTTP caller from outside the family.
+    #    Gateway-originated traffic arrives with the reserved `ingress`
+    #    identity (Hubble-proven on navidrome/prowlarr: SYN from identity 8) —
+    #    NOT with the Envoy pod labels: cilium-envoy runs hostNetwork (no
+    #    endpoint identity), so `fromEndpoints: {cilium-envoy}` never matches
+    #    and Envoy gets POLICY_DENIED. Same shape as
+    #    apps/media/navidrome/base/networking/cnp.yaml, the sibling reader.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "25600"
+              protocol: TCP
+    # 2. Family lane (S1): any endpoint in `media` may reach the API directly.
+    #    The consumer today is a human/browser on the internal route; the lane
+    #    exists so a future phase-2 komf (metadata fetcher) or comictagger Job
+    #    does not need a second policy slice — and it is namespace-scoped, so
+    #    it cannot reach outside the family perimeter. Kubelet probes bypass
+    #    CNP evaluation entirely, so no probe lane.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "25600"
+              protocol: TCP
+  # EGRESS: intentionally absent. The cluster-wide baseline already applies
+  # default-deny egress (ccnp-global-zero-trust-baseline) and the only egress
+  # this pod needs — DNS — is granted cluster-wide by ccnp-coredns
+  # (ADR-081 corollary 5: never duplicated per app). Listing an empty `egress:`
+  # would be equivalent in effect but read as an intentional deny-all, which it
+  # is not: komf (metadata fetcher) and comictagger are phase 2 and each would
+  # bring its OWN workload with its own enumerated egress.

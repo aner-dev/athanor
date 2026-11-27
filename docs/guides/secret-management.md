@@ -9,7 +9,7 @@ it already lives; this page routes.
 Default: **ESO + OpenBao via the payload contract.** SOPS only for the
 alerting path.
 
-1. Declare shape in `secrets/contract.yaml` per the
+1. Declare shape in `contracts/contract.yaml` per the
    [payload contract standard](../conventions/external-secrets-contract.md)
    ([ADR-088](../adr/088-secret-payload-contract.md)).
 2. Converge: `mise run bao:converge` creates the OpenBao entry from that shape.
@@ -42,6 +42,10 @@ Operator HOW: [bao-operator skill](../../.agents/skills/bao-operator/SKILL.md)
 - **Root token:** only for the explicitly authorised operation, inline
   substitution in one command, never on disk (`~/.vault-token` must not exist).
   See the bao-operator skill.
+- **Privileged ceremonies:** the agent executes, the human gates — no
+  human-relay loops. Pre-brief, one shell, shape-only outputs, file handoffs,
+  verify-before-shred.
+  Home: `docs/conventions/agent-privileged-ceremonies.md`.
 - **`mise` backends only** — no bare `npx`/`npm`.
 - ESO path gotcha: the mount is `secret/` — `k8s/...` 403s, use
   `-mount=secret k8s/<ns>/<app>`; a `403` is a wrong path, not a permissions

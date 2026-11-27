@@ -54,6 +54,7 @@ spec:
         port: http
 
     # -- Resource Management --
+    # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
     resources:
       requests:
         cpu: "10m"
@@ -88,15 +89,86 @@ spec:
             preferred_ip_protocol: "ip4"
         # dns_udp drives the blocky resolver probe. The operator renders the
         # probe target as the Service address (ClusterIP:53), so query_name
-        # is what the resolver is asked for; the cluster DNS name is the
-        # meaningful question for a filtering resolver.
+        # is what the resolver is asked for. It MUST be a name blocky serves:
+        # blocky NXDOMAINs kubernetes.default.svc.cluster.local by design
+        # (special-use domain filtering, EDE 17) — measured 2026-11-26, lane
+        # open but probe 0 with 0 answer RRs. athanor.local is blocky's customDNS
+        # zone (NOERROR + answer, fully local, deterministic): it proves the
+        # resolver and its custom zone, without depending on Quad9/upstream.
         dns_udp:
           prober: dns
           timeout: 5s
           dns:
             transport_protocol: "udp"
             preferred_ip_protocol: "ip4"
-            query_name: "kubernetes.default.svc.cluster.local"
+            query_name: "athanor.local"
+        # The identity-plane retirement watcher (feat/authelia). It answers ONE
+        # question: does pod-originated traffic to the internal Gateway VIP
+        # COMPLETE? Today it does not (docs/research/
+        # postmortem-2026-11-15-datapath-handoff.md), which is why Authelia is
+        # published to in-cluster OIDC clients through the TLS bridge
+        # `authelia-in-cluster-issuer` + `hostAliases`. When this module starts
+        # succeeding, the bridge is retirable - see the positive rule in
+        # victoriametrics/.../rules/auth-vip-retirement-rule.yaml.
+        #
+        # The target is the VIP by IP (https://192.168.100.241/), so the Host
+        # header and the TLS SNI are what make the answer mean "the Gateway
+        # serves auth.athanor.local" rather than "some listener answered":
+        # without them the probe asks a different question and could pass while
+        # the auth route is still broken.
+        #   * http.headers.Host      the HTTP Host the Gateway routes on.
+        #   * tls_config.server_name the SNI the Gateway selects its auth
+        #     listener by (a Go HTTP client sends no SNI for an IP target).
+        #   * tls_config.insecure_skip_verify the wildcard certificate names
+        #     the HOST, so chain verification against 192.168.100.241 can never
+        #     succeed. Certificate validity has its own lanes; this probe
+        #     measures reachability of the serving path, nothing else.
+        #   * valid_status_codes [200, 302]: 302 to auth.athanor.local is the
+        #     anonymous-request answer, 200 a direct one. 403/404/5xx mean
+        #     something answered but not the identity route, so they stay
+        #     failures. Redirects are NOT followed: the redirect target is the
+        #     same VIP, and following it would conflate DNS with the hand-off.
+        #   * timeout 3s (below the 5s scrapeTimeout): the failure mode is
+        #     dropped packets - the signal we want - not slow responses, so the
+        #     probe must not hang and must never be cut short by the scrape.
+        auth_vip_tls_host:
+          prober: http
+          timeout: 3s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            method: GET
+            follow_redirects: false
+            preferred_ip_protocol: "ip4"
+            valid_status_codes: [200, 302]
+            headers:
+              Host: "auth.athanor.local"
+            tls_config:
+              server_name: "auth.athanor.local"
+              insecure_skip_verify: true
+
+        # Same shape as auth_vip_tls_host, for probes that target an internal
+        # *.athanor.local name instead of the VIP by IP. The name resolves to
+        # 192.168.100.241, so the dial and the SNI are already correct; what
+        # cannot succeed is chain verification, because the wildcard is signed by
+        # the Athanor CA and this container trusts only the public roots.
+        # Measured 2026-11-26: a probe on the shared http_2xx module failed with
+        # "x509: certificate signed by unknown authority" while the request had
+        # already reached the Gateway, i.e. the network path was fine and the
+        # only missing piece was trust.
+        # Follow-up to make it verify: mount the CA bundle (trust-manager) and
+        # drop insecure_skip_verify. Until then this module answers "the client
+        # path serves 2xx", and certificate validity keeps its own lane.
+        http_2xx_internal_tls:
+          prober: http
+          timeout: 5s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            method: GET
+            follow_redirects: false
+            preferred_ip_protocol: "ip4"
+            valid_status_codes: [200]
+            tls_config:
+              insecure_skip_verify: true
 
     serviceMonitor:
       enabled: false

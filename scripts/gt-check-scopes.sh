@@ -92,11 +92,19 @@ fi
 echo "gt-check-scopes: FAIL account '$ACCOUNT' (liveness: $liveness_ok)."
 echo "  faltan:    ${MISSING[*]}"
 echo "  registrados: $GRANTED"
-echo "  remedio (acto humano — el agente no mintea solo):"
-echo "    1. Mintear efímero acotado (server-side, sin password):"
-echo "       kubectl exec -n forgejo deploy/forgejo-forgejo -- forgejo admin user generate-access-token -u <user> -t <nombre> --scopes \"$(IFS=,; echo "${MISSING[*]}")\" --raw"
-echo "    2. Registrarlo con: gt auth login --host <instance> --with-token < token.txt  (refrescar un login existente exige --yes)"
-echo "    3. DELETE al cerrar (efímero = mint-use-DELETE; no hay TTL nativo)."
-echo "    4. Si el token YA tiene el scope (falso negativo del manifest), verificalo con una operación real y registralo en $DISP_MANIFEST."
-echo "  ver: docs/conventions/forgejo-token-lifecycle.md"
+missing_args=""
+for m in "${MISSING[@]}"; do missing_args+=" --scope $m"; done
+cat <<EOF
+  remedio (ADR-111: el agente puede mintear acotado, con ack humano):
+    1. Pedir el minteo — imprime account, scopes, purpose, plan de DELETE y nonce, sin efectos:
+       mise run host:mint -- request --account $ACCOUNT$missing_args --purpose "<track>"
+    2. Registrar el ack humano en el Log del plan y mintear con ese nonce:
+       mise run host:mint -- mint --account $ACCOUNT$missing_args --purpose "<track>" --ack <nonce>
+    3. Cerrar el ciclo al terminar: mise run host:revoke -- <token_id>   (el id sale en la línea de auditoría)
+    4. Si el scope NO está en el techo de '$ACCOUNT' en scripts/host-mint.manifest, esto es orden humana nueva
+       (path (b) del lifecycle: password del humano en la API). El techo es el control, no una sugerencia.
+    5. Si el token YA tiene el scope (falso negativo del manifest), verificalo con una operación real y
+       registralo en $DISP_MANIFEST.
+  ver: docs/conventions/forgejo-token-lifecycle.md y docs/adr/111-host-credential-provisioning-under-one-unlock.md
+EOF
 exit 1

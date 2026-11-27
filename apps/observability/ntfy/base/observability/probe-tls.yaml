@@ -1,0 +1,40 @@
+# The TLS half of the ntfy synthetic lane (scrape-contract §7: target shape and
+# module both have to be honest).
+#
+# Measured 2026-11-26 from the blackbox netns: `http://ntfy.ntfy.svc:8443/`
+# answers 400 — :8443 is TLS-only — so the shared `http_2xx` module could never
+# report 1 for that port, and every job that discovered it carried a
+# permanently-blind series. The same port answers **200 in ~12 ms** to
+# `https://` with `http_2xx_internal_tls` (server-side certificate signed by the
+# Athanor CA, which this container does not trust; the module skips chain
+# verification, so what it measures is "TLS handshake + HTTP 200", while
+# certificate validity keeps its own lane).
+#
+# Separate job on purpose: `blackbox-ntfy` stays the plaintext availability
+# signal, and this one is additive — a dashboard can tell "the HTTP API is down"
+# from "the TLS listener is down" instead of reading one averaged number.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: ntfy-tls-probe
+  namespace: ntfy
+  labels:
+    app.kubernetes.io/name: ntfy
+    athanor.io/role: app
+    athanor.io/probe: blackbox
+spec:
+  jobName: "blackbox-ntfy-tls"
+  module: http_2xx_internal_tls
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  # Static: one address, one protocol. `role: service` would produce the
+  # `http://<svc>:8443/` shape this probe exists to replace.
+  targets:
+    staticConfig:
+      targets:
+        - "https://ntfy.ntfy.svc:8443/"

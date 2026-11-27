@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - helm-release.yaml
+  - networking/cnp.yaml
+  - networking/nginx-config.yaml
+  - networking/viewer-config.yaml
+  - networking/reference-grant.yaml
+  - networking/route-http.yaml
+  - extract/cronjob-argentina.yaml
+  - extract/cnp.yaml
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: tiles
+      app.kubernetes.io/part-of: decloud-stack

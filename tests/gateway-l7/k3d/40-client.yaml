@@ -1,0 +1,30 @@
+# The probe client. In-cluster on purpose: the request then crosses the same
+# Cilium datapath as production traffic (client pod -> Envoy pod -> backend pod)
+# instead of a host port-forward that would bypass the interesting hop.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: l7-client
+  namespace: l7-pipeline
+  labels:
+    app: l7-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: l7-client
+  template:
+    metadata:
+      labels:
+        app: l7-client
+    spec:
+      containers:
+        - name: curl
+          image: curlimages/curl:8.11.1
+          command: ["sleep", "infinity"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              memory: 32Mi

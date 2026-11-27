@@ -1,0 +1,13 @@
+# Disposable lane fixtures for the Gateway L7 datapath repro.
+# Namespace-scoped and self-contained: nothing here references a production
+# Gateway, route, backend, certificate, or secret. Deployed only into the
+# ephemeral k3d cluster by scripts/gateway-l7-k3d-repro.sh; never reconciled
+# by Flux (this directory is not in any Kustomization).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: l7-pipeline
+  labels:
+    app.kubernetes.io/part-of: gateway-l7-pipeline
+    # Namespace-prefixed label (ADR-040) kept for consistency with app namespaces.
+    l7-pipeline.athanor.io/lane: disposable

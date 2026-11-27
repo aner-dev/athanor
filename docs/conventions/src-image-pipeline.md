@@ -166,7 +166,7 @@ stage digest — bump both sides together. Same commit +
   manifest-level tool (`manifest fetch`, `discover`) and, post-T2/T3, the way to
   attach SBOMs/signatures. `regctl` 0.11.2 is the tie-break third opinion.
   Agent recipes: `forgejo-registry` skill (§Registry-inspection ladder +
-  `references/push-pull.md`). Verify commands (`cosign verify`, `trivy image`)
+  `.agents/skills/forgejo-registry/references/push-pull.md`). Verify commands (`cosign verify`, `trivy image`)
   stay trial-gated until T2/T3 go green.
 - **nerdctl (explicitly NOT adopted, T6):** no job for it — CI has no container
   runtime (assembly, not builds), local builds are `podman build`, k3d runs on

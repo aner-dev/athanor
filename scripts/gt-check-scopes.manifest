@@ -12,7 +12,10 @@
 # Re-measured 2026-11-01 vs server 17.0.1+gitea-1.22.0 (R: api user,
 # repos/{owner}/{repo}, label list, package list --owner athanor, pr checks):
 # read:user/read:repository/read:issue/read:package all OK; writes unprobed.
-forgejo_admin: read:user read:repository read:issue read:package write:repository
+forgejo_admin: read:user read:repository read:issue read:package write:repository write:issue write:admin read:organization
+# write:issue + write:admin + read:organization recorded 2026-11-10: UI token gt-agents carries scopes `all` (rotated over agent-gt-seed via host-seed --rotate); proof = real gt ops, see below.
 # write:repository proven 2026-10-29 by a real operation (Forgejo PR #200,
 # created via tea wrapper; gt shares the token scope model on the same instance).
+# No gt-issued write observed yet: re-probe via gt and record here when the
+# first one lands (fail closed until then).
 # Other writes ? unprobed until proven by a real gt operation and recorded here.

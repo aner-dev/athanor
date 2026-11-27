@@ -1,0 +1,28 @@
+# cilium-pre-mangle-guard — converge the CILIUM_PRE_mangle transparent-socket
+# guard once a minute. Workaround for cilium/cilium#49784; class and removal
+# condition in ADR-110, mechanism in
+# docs/til/2026-11-06-transparent-socket-mark-clobber.md.
+#
+# WHY NOT A BOOT HOOK (unlike /etc/local.d/cilium-proxy-return-rule.start):
+# this state lives inside a chain the Cilium agent rebuilds, so it is lost on any
+# agent restart, image bump or rollout — not only at boot. A hook would be green
+# at every boot and still leave the Gateway down after the first bump. cron
+# converges a condition every minute; the boot case is just the first minute.
+#
+# INSTALL — three steps, each a short command (this file is /etc/cron.d format,
+# so it carries the user field and lives in the repo instead of a paste into
+# `crontab -e`: a 128-character line that nvim splits while pasting becomes two
+# broken entries, and one of them silently stops converging the guard).
+#   1. the doas exception, appended LAST in /etc/doas.conf (last match wins):
+#        permit nopass aner cmd /usr/local/sbin/cilium-pre-mangle-guard
+#   2. install this file WITHOUT the .cron suffix (cronie skips dotted names):
+#        install -m 644 scripts/cron/cilium-pre-mangle-guard.cron \
+#                /etc/cron.d/cilium-pre-mangle-guard
+#   3. create the state dir once so the first run can record its outcome:
+#        install -d -o aner -g aner -m 0755 /var/lib/cilium-pre-mangle-guard
+# NTFY_URL does NOT belong here: doas strips the environment, so the script
+# reads it from /etc/cilium-pre-mangle-guard.env (root:root 0600).
+#
+# cronie's minimum granularity is one minute, which is exactly the detection
+# latency budget: a lost guard means a total Gateway outage.
+* * * * * aner doas -n /usr/local/sbin/cilium-pre-mangle-guard converge >> /home/aner/.local/state/cilium-pre-mangle-guard.log 2>&1

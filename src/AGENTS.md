@@ -32,6 +32,18 @@ Forgejo container registry is the default push/pull target. If pull-through
 mirroring is ever needed (closed-homelab program), that is a separate ADR —
 not per-app improvisation.
 
+## Homepage entry (optional, never a gate)
+
+Workloads that serve an HTTP UI MAY add a link in
+`apps/dashboard/homepage/base/config/services.yaml` (or `bookmarks.yaml`)
+with `url:` + reachability (`ping:`). CLI tools, libraries, and static
+sites without dynamic state SHOULD declare absence in the operator README
+instead of adding a card (precedent: `src/personal-site/README.md:12`
+"No dashboard (static, no `/metrics` — declared absence)").
+A missing homepage entry never blocks ship (hard rule 3 is unchanged);
+a widget claiming metrics the app does not expose is a defect — link or
+declare absence, never invent a widget.
+
 ## Reviews
 
 App PRs review code + tests. IaC PRs review manifests. Mixed PRs are split

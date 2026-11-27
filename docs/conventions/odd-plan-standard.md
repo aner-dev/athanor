@@ -16,7 +16,7 @@ Read that section before writing a plan. This file only says what the repo adds.
 
 One optional section, justified by precedent rather than preference: `## Problem`
 — the harness authors' own plan uses it
-(`gentle-shell/odd/tasks/2180-model-source-task-record.md`).
+(`upstream:gentle-shell/odd/tasks/2180-model-source-task-record.md`).
 
 Nothing else. A previous draft of this standard proposed ten more sections
 (`Authorized scope`, `Delegation mandate`, `Route declaration`, `Applicable
@@ -46,7 +46,9 @@ k3s per worktree, flannel default, no Cilium); CNP/network/Flux-structure →
 `disposable-full` (Cilium + Flux bootstrap from the slice branch, CNP dry-run
 gate); live cluster → `live` (post-merge single-writer only); no manifests at
 all → `none` (with justification). Home of the routing rule:
-`.agents/skills/k3d-local-dev/SKILL.md` Decision Gates (link, never copy).
+`.agents/skills/k3d-local-dev/SKILL.md` Decision Gates (link, never copy). What each
+lane may touch, who executes it, and the gates it must prove:
+`docs/conventions/implementation-lanes.md` (link, never copy).
 
 | Status | Meaning |
 |---|---|
@@ -72,11 +74,14 @@ doctrine as S20).
 | Fact | Home |
 |---|---|
 | Validation layers L1–L6 and the scoped-gate doctrine | `docs/guides/testing-and-validation.md` |
+| Lane taxonomy, gates per lane, and the declaration recipe | `docs/conventions/implementation-lanes.md` |
 | PR body, evidence fields, `Risk:` | `.forgejo/PULL_REQUEST_TEMPLATE.md`, `docs/conventions/pr-standard.md` |
 | RDD/TDD baseline and the risk-class list | ADR-089 |
 | Session handoff and close-out obligation (until the dedicated standard lands; tracked in `odd/tasks/agentic-harness-standard.md` T4) | `odd/TEMPLATE.md` `## Log` rule + `scripts/check-odd-plan.sh` S6 |
 | Delegation triggers and routing | `AGENTS.md` |
 | Branch vocabulary, worktree rules, post-merge phase | `docs/conventions/branch-worktree-naming.md`, `docs/conventions/worktree-workflow.md` |
+| API-backed config-as-code live apply proof | `docs/conventions/config-as-code-apply-proof.md` |
+| Feature identity: one live document per branch, rounds extend, `Parent track:` | `docs/conventions/branch-worktree-naming.md` |
 
 ## Artifacts
 

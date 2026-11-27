@@ -46,7 +46,7 @@ fleet/
 ### FluxInstance with Git Sync
 
 Configure `FluxInstance.spec.sync` to apply the cluster directory from the fleet repo
-(full FluxInstance spec in `references/flux-operator.md`):
+(full FluxInstance spec in `flux-operator.md`):
 
 ```yaml
 spec:
@@ -165,7 +165,7 @@ Promotion to prod is copying the image into the prod registry (`flux mirror`).
 
 Full manifests, ordering chain, and the rules that must hold (plain-name images, YAML-safe
 semver ranges, namespace as plain manifest, unique names) are in
-`references/monorepo-delivery.md`.
+`monorepo-delivery.md`.
 
 ## Multi-Repo Git-Based Pattern
 
@@ -401,7 +401,7 @@ Each cluster carries a `flux-runtime-info` ConfigMap in `flux-system` with
 cluster-specific variables, e.g. `ENVIRONMENT: production`, `CLUSTER_NAME: prod-eu-1`,
 `CLUSTER_DOMAIN: prodeu1.example.com`, `ARTIFACT_TAG: latest-stable`. The canonical
 manifest — including the `reconcile.fluxcd.io/watch: Enabled` label and the
-`kustomize.toolkit.fluxcd.io/ssa: "Merge"` annotation — is in `references/flux-operator.md`.
+`kustomize.toolkit.fluxcd.io/ssa: "Merge"` annotation — is in `flux-operator.md`.
 
 Variables are consumed by:
 - `postBuild.substituteFrom` in Kustomizations → `${ENVIRONMENT}`, `${CLUSTER_DOMAIN}`

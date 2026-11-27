@@ -3,3 +3,4 @@ kind: Kustomization
 
 resources:
   - snapshot-class.yaml
+  - class-recurring-jobs.yaml # 4 lifecycle-class RecurringJobs (ADR-131), namespace longhorn-system

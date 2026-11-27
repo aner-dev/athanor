@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14122b">
+<title>Design system — own blue-violet foundation</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg-base: #14122b;
+  --bg-surface0: #1b1840;
+  --bg-surface1: #232055;
+  --bg-overlay: #38336f;
+  --text: #edeafa;
+  --muted: #aaa5d2;
+  --muted-dim: #76616b;
+  --accent-violet: #a78bfa;
+  --accent-blue: #7aa8ff;
+  --ember: #e8a33d;
+  --parchment: #f3ecdd;
+  --umber: #4a3418;
+  --bronze: #8a6a2f;
+  --flame: #b3551e;
+  --gold: #f5d67f;
+  --near-black: #14100b;
+  --font-mono: "IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg-base);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 65ch;
+  margin-inline: auto;
+  padding: 1rem 1.5rem 4rem;
+}
+a { color: var(--accent-blue); }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent-violet); outline-offset: 2px; }
+.skip { display: inline-block; margin-bottom: 1rem; }
+.site-nav {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline;
+  border: 1px solid var(--bg-overlay); border-radius: 8px;
+  background: var(--bg-surface0); padding: 0.5rem 1rem; margin: 1rem 0 2.5rem;
+}
+.site-nav .brand { color: var(--gold); font-weight: 700; margin-right: auto; }
+.site-nav a[aria-current="page"] {
+  color: var(--accent-violet); text-decoration: underline;
+  text-decoration-thickness: 2px; text-underline-offset: 4px;
+}
+.badge {
+  display: inline-block; font-size: 0.8125rem; border-radius: 4px;
+  padding: 0.25rem 0.5rem; border: 1px solid var(--bg-overlay);
+  background: var(--bg-surface1); color: var(--gold);
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
+.swatch { border: 1px solid var(--bg-overlay); border-radius: 8px; overflow: hidden; }
+.swatch .chip { padding: 1.5rem 1rem; font-weight: 700; }
+.swatch .meta { padding: 0.5rem 1rem 1rem; background: var(--bg-surface0); }
+.swatch .meta small { display: block; color: var(--muted); }
+section { margin-bottom: 2.5rem; }
+h1 { font-size: 2.25rem; line-height: 1.2; margin: 1.5rem 0 1rem; }
+h2 { font-size: 1.625rem; line-height: 1.2; margin: 2.5rem 0 1rem; border-bottom: 1px solid var(--bg-overlay); padding-bottom: 0.5rem; }
+h3 { font-size: 1.25rem; line-height: 1.2; }
+.muted { color: var(--muted); }
+.large-display-dim { color: var(--muted-dim); font-size: 1.625rem; line-height: 1.2; }
+code, pre { font-family: var(--font-mono); }
+code.inline { background: var(--bg-surface1); color: var(--accent-violet); padding: 0.1rem 0.35rem; border-radius: 4px; }
+pre.block {
+  background: var(--bg-surface1); color: var(--text);
+  border: 1px solid var(--bg-overlay); border-radius: 8px;
+  padding: 1rem; overflow-x: auto;
+}
+pre.block .v { color: var(--accent-violet); }
+.nest { border-radius: 8px; border: 1px solid var(--bg-overlay); padding: 1rem; }
+.nest .l0 { background: var(--bg-base); }
+.nest .l1 { background: var(--bg-surface0); }
+.nest .l2 { background: var(--bg-surface1); }
+.nest .l3 { background: var(--bg-overlay); color: var(--text); }
+.nest div { border-radius: 8px; border: 1px solid var(--bg-overlay); padding: 1rem; margin: 0.5rem 0; }
+.scale-row { display: flex; align-items: baseline; gap: 1rem; border-bottom: 1px solid var(--bg-overlay); padding: 0.5rem 0; }
+.bars div { background: var(--bg-surface1); border: 1px solid var(--bg-overlay); border-radius: 4px; color: var(--muted); padding: 0.25rem 0.5rem; margin-bottom: 0.5rem; }
+footer.page { border: 1px solid var(--bg-overlay); border-radius: 8px; background: var(--bg-surface0); padding: 1rem; color: var(--muted); }
+footer.page a { color: var(--accent-blue); }
+table.tokens { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+table.tokens th, table.tokens td { border: 1px solid var(--bg-overlay); padding: 0.35rem 0.5rem; text-align: left; }
+table.tokens th { background: var(--bg-surface1); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<nav class="site-nav" aria-label="Primary">
+<span class="brand">Aner — portfolio</span>
+<a href="/" aria-current="page">home</a>
+<a href="/cv">cv</a>
+<a href="/architecture">architecture</a>
+<a href="/decisions">decisions</a>
+<a href="/incidents">incidents</a>
+<a href="/projects">projects</a>
+<a href="/status">status</a>
+<a href="/writing">writing</a>
+<a href="/about">about</a>
+<a href="/colophon">colophon</a>
+</nav>
+</header>
+<main id="main">
+<h1>Own blue-violet design foundation</h1>
+<p>Status provisional, 2026-11-07, owners T9. Seeded only from the authored foundation (Source A) and the project palette (Source B); every invented value carries a <span class="badge">provisional — T9 owns ratification</span> badge.</p>
+
+<section aria-labelledby="sourced">
+<h2 id="sourced">Sourced colour tokens</h2>
+<div class="grid">
+<div class="swatch"><div class="chip" style="background:#14122b;color:#edeafa">base</div><div class="meta">--bg-base · #14122b<small>Source A — authored 2026-11-07</small></div></div>
+<div class="swatch"><div class="chip" style="background:#1b1840;color:#edeafa">surface0</div><div class="meta">--bg-surface0 · #1b1840<small>Source A — authored 2026-11-07</small></div></div>
+<div class="swatch"><div class="chip" style="background:#232055;color:#edeafa">surface1</div><div class="meta">--bg-surface1 · #232055<small>Source A — authored 2026-11-07</small></div></div>
+<div class="swatch"><div class="chip" style="background:#38336f;color:#edeafa">overlay</div><div class="meta">--bg-overlay · #38336f<small>Source A — authored 2026-11-07</small></div></div>
+<div class="swatch"><div class="chip" style="background:#edeafa;color:#14122b">text</div><div class="meta">--text · #edeafa<small>Source A — authored 2026-11-07</small></div></div>
+<div class="swatch"><div class="chip" style="background:#14122b;color:#aaa5d2">muted</div><div class="meta">--muted · #aaa5d2<small>Source A — authored 2026-11-07</small></div></div>
+<div class="swatch"><div class="chip" style="background:#1b1840;color:#76616b">muted-dim, large only</div><div class="meta">--muted-dim · #76616b<small>Source A — large and display text only</small></div></div>
+<div class="swatch"><div class="chip" style="background:#232055;color:#a78bfa">violet</div><div class="meta">--accent-violet · #a78bfa<small>Source A — code, focus, active nav</small></div></div>
+<div class="swatch"><div class="chip" style="background:#14122b;color:#7aa8ff">blue</div><div class="meta">--accent-blue · #7aa8ff<small>Source A — links</small></div></div>
+<div class="swatch"><div class="chip" style="background:#e8a33d;color:#14100b">ember</div><div class="meta">ember · #e8a33d<small>Source B — project palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#f3ecdd;color:#14100b">parchment</div><div class="meta">parchment · #f3ecdd<small>Source B — project palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#4a3418;color:#edeafa">umber</div><div class="meta">umber · #4a3418<small>Source B — project palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#8a6a2f;color:#edeafa">bronze</div><div class="meta">bronze · #8a6a2f<small>Source B — project palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#b3551e;color:#edeafa">flame</div><div class="meta">flame · #b3551e<small>Source B — project palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#f5d67f;color:#14100b">gold</div><div class="meta">wordmark gold · #f5d67f<small>Source B — project palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#14100b;color:#f5d67f">near-black</div><div class="meta">near-black · #14100b<small>Source B — project palette</small></div></div>
+</div>
+<p class="muted">Tagline (Source B): steady heat · sealed vessel.</p>
+<h3>Measured contrast pairs</h3>
+<table class="tokens">
+<tr><th>Pair</th><th>Ratio</th><th>Verdict</th></tr>
+<tr><td>text on base</td><td>15.42</td><td>AA-normal pass</td></tr>
+<tr><td>text on surface0</td><td>14.19</td><td>AA-normal pass</td></tr>
+<tr><td>muted on surface0</td><td>7.21</td><td>AA-normal pass</td></tr>
+<tr><td>muted on base</td><td>7.84</td><td>AA-normal pass</td></tr>
+<tr><td>blue on base</td><td>7.71</td><td>AA-normal pass</td></tr>
+<tr><td>blue on surface0</td><td>7.09</td><td>AA-normal pass</td></tr>
+<tr><td>violet on surface1</td><td>5.48</td><td>AA-normal pass</td></tr>
+<tr><td>violet on surface0</td><td>6.17</td><td>AA-normal pass</td></tr>
+<tr><td>dim on surface0</td><td>3.97</td><td>large and display text only</td></tr>
+</table>
+</section>
+
+<section aria-labelledby="type">
+<h2 id="type">Mono type scale <span class="badge">provisional — T9 owns ratification</span></h2>
+<div class="scale-row"><span style="font-size:2.25rem">Aa</span><span>h1 · 2.25rem — Incident review: gateway 503 at 03:12</span></div>
+<div class="scale-row"><span style="font-size:1.625rem">Aa</span><span>h2 · 1.625rem — Architecture notes for the status page</span></div>
+<div class="scale-row"><span style="font-size:1.25rem">Aa</span><span>h3 · 1.25rem — Decisions carry their context with them</span></div>
+<div class="scale-row"><span style="font-size:1rem">Aa</span><span>body · 1rem/1.6 — The deploy finished in eleven minutes with no drift.</span></div>
+<div class="scale-row"><span style="font-size:0.8125rem">Aa</span><span>small · 0.8125rem — Colophon: set in a monospace stack, rendered static.</span></div>
+<p class="large-display-dim">Large display line set in the dim tone — display sizes only.</p>
+</section>
+
+<section aria-labelledby="space">
+<h2 id="space">Spacing and radius <span class="badge">provisional — T9 owns ratification</span></h2>
+<div class="bars">
+<div style="max-width:2rem">0.25</div>
+<div style="max-width:4rem">0.50</div>
+<div style="max-width:8rem">1.00</div>
+<div style="max-width:12rem">1.50</div>
+<div style="max-width:20rem">2.50</div>
+<div style="max-width:28rem">4.00</div>
+</div>
+<p>Radius: <span style="border:1px solid #38336f;border-radius:4px;padding:0.1rem 0.4rem">4px</span> <span style="border:1px solid #38336f;border-radius:8px;padding:0.1rem 0.4rem">8px</span> <span style="border:1px solid #38336f;border-radius:12px;padding:0.1rem 0.4rem">12px</span></p>
+</section>
+
+<section aria-labelledby="surface">
+<h2 id="surface">Surface hierarchy</h2>
+<div class="nest"><div class="l0">base #14122b — page ground
+<div class="l1">surface0 #1b1840 — cards, nav, footer
+<div class="l2">surface1 #232055 — code blocks, raised wells
+<div class="l3">overlay #38336f — borders, hover wash, deepest layer</div>
+</div></div></div>
+</div>
+</section>
+
+<section aria-labelledby="comp">
+<h2 id="comp">Core component rules</h2>
+<h3>Body text and headings</h3>
+<p>Body text at 1rem with 1.6 line height. The CV page lists three roles, newest first, each with one measurable outcome. <span class="muted">Muted note: last deploy verified with a clean build.</span></p>
+<h3>Link and inline code</h3>
+<p>Read the <a href="/decisions">decision log</a> before changing the build, then run <code class="inline">zola build</code> from the site root.</p>
+<h3>Code block</h3>
+<pre class="block"><code><span class="v">$</span> zola build
+Building site...
+Checking 10 routes: /cv /projects /status — done</code></pre>
+<h3>Provisional badge</h3>
+<p>Unratified tokens are labelled inline: <span class="badge">provisional — T9 owns ratification</span></p>
+</section>
+</main>
+<footer class="page">
+<p>steady heat · sealed vessel — <a href="/about">about</a> · <a href="/colophon">colophon</a> · <a href="/status">status</a></p>
+<p>Provisional foundation, 2026-11-07, owners T9. Surface rules provisional.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,638 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: romm
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # S5/T5 (odd/tasks/arr-stack-games.md): RomM ships Docker images only (no
+  # vendor Helm chart), so the chartless vehicle applies: shared app-template
+  # OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  #
+  # TWO CONTROLLERS, ONE RELEASE. MariaDB (the `db` controller) is a separate
+  # Deployment in this same HelmRelease, not a CNPG Cluster and not a client of
+  # one. The rationale is in README.md §Database and it is a decision, not a
+  # default: upstream's CI matrix tests `mariadb:13.0.2` + `valkey:9.0.6` and
+  # nothing else, and under this leg's metadata protocol RomM's DB is a
+  # RENEWABLE CACHE (P0+P1: `docs/guides/arr-stack-topology.md` §Pata
+  # videojuegos) — so CNPG's backup/PITR machinery would be engineering a
+  # restore path for something a re-scan rebuilds.
+  values:
+    global:
+      fullnameOverride: romm
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelectors (networking/cnp.yaml,
+      # networking/cnp-db.yaml) read. The `db` controller overrides it for its
+      # own pods with extraSelectorLabels (mechanism A) — see the note there.
+      nameOverride: romm
+
+    controllers:
+      romm:
+        type: deployment
+        replicas: 1
+        # Recreate, never RollingUpdate. /romm is a RWO Longhorn claim and
+        # `qbittorrent-data` is RWO as well: a surge pod cannot attach either
+        # while the old pod holds it, so RollingUpdate would deadlock.
+        strategy: Recreate
+        # ADR-085 mechanism A: same closed set as B, explicit on the primary
+        # controller so the Service, the CNP and the CNP's egress peer agree.
+        extraSelectorLabels:
+          app.kubernetes.io/name: romm
+
+        initContainers:
+          # Startup ORDERING, not a health check: RomM's init runs
+          # `alembic upgrade head` and exits on failure (docker/init_scripts/
+          # init, upstream 5.4.1), so a RomM that beats the DB to readiness
+          # would crash-loop on migrations instead of waiting.
+          # Same-pod-network TCP probe, no credentials: the DB password never
+          # appears in a command line or a log line.
+          # IMAGE: the python pin ALREADY in this family
+          # (apps/media/qbittorrent/base/helm-release.yaml:61/253) — ADR-015:
+          # reuse an existing pin instead of minting a fourth. The tag's digest
+          # has since moved (2026-11-17: python:3.13-alpine resolves to
+          # sha256:9ef1a599…), so re-resolving would silently add a SECOND
+          # python pin to the family; the pinned digest below is immutable and
+          # points at the same content the *arr init containers run.
+          wait-for-db:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - python3
+              - -c
+            args:
+              - |
+                import socket, sys, time
+                for attempt in range(150):
+                    try:
+                        with socket.create_connection(("romm-db", 3306), 2):
+                            sys.exit(0)
+                    except OSError:
+                        time.sleep(2)
+                sys.exit("romm-db did not accept a TCP connection within 300s")
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                cpu: 50m
+                memory: 32Mi
+
+        containers:
+          romm:
+            image:
+              # docker.io/rommapp/romm 5.4.1 — re-read from the registry in
+              # THIS session (2026-11-17, crane), never `:latest`:
+              #   crane digest rommapp/romm:5.4.1
+              #     -> sha256:8677fb7b81b1d3db20b849e989a1dadc2a11159e51eb34a2acdcb01102274edf
+              # The tag is a multi-arch OCI index, so the value below is the
+              # INDEX digest; the amd64 child (crane digest --platform
+              # linux/amd64) is
+              #   sha256:923a808be529a834a171b3e045821aeb7e2851f4b6fc9514076785b68a9142f6
+              repository: rommapp/romm
+              tag: 5.4.1
+              digest: sha256:8677fb7b81b1d3db20b849e989a1dadc2a11159e51eb34a2acdcb01102274edf
+            # umask 002 house rule (family invariant: dirs 775, files 664).
+            # The image's ENTRYPOINT is `/docker-entrypoint.sh` with CMD
+            # `/init` (verified with crane config, 2026-11-17) and it has no
+            # umask knob, so the only place to set it is in front of the
+            # entrypoint. The image is digest-pinned, so the path cannot drift
+            # under us; re-check both pins together on any version bump.
+            command:
+              - /bin/sh
+              - -c
+            args:
+              - "umask 002 && exec /docker-entrypoint.sh /init"
+            env:
+              # S5: the whole RomM contract is `ROMM_*` env vars plus the
+              # image's own defaults (`backend/config/__init__.py`, tag 5.4.1,
+              # read 2026-11-17). Values the image already sets are repeated
+              # only where a silent default change would move DATA.
+              #
+              # DATABASE (required: `config_manager.py` accepts only
+              # mariadb|mysql|postgresql and exits 3 otherwise; DB_HOST has no
+              # default). Driver is spelled out even though mariadb IS the
+              # upstream default, so the contract is readable in one place.
+              - name: ROMM_DB_DRIVER
+                value: mariadb
+              - name: DB_HOST
+                value: romm-db # Service generated by app-template (service.db)
+              - name: DB_PORT
+                value: "3306"
+              - name: DB_NAME
+                value: romm
+              - name: DB_USER
+                value: romm
+              - name: DB_PASSWD
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-secrets # ExternalSecret (security/external-secret.yaml)
+                    key: db_password
+              # S5: signs/encrypts sessions and client tokens. The init script
+              # GENERATES A RANDOM ONE WHEN UNSET (docker/init_scripts/init),
+              # which would silently log every user out on every restart — the
+              # secret is what makes the value stable, not a nicety.
+              - name: ROMM_AUTH_SECRET_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-secrets
+                    key: auth_secret_key
+              # T2/S2: intentional API bootstrap. RomM's first-run wizard is
+              # UI-only: on an empty DB it owns creation of the first admin and
+              # leaves automation no path (the resulting account is always an
+              # Admin, whatever the env vars say). Skipping it here means the
+              # first admin MUST then be created through the API by the
+              # bootstrap script — never by injecting a DB row. Written as a
+              # quoted string so the chart cannot reinterpret the value.
+              # Removing this key restores the wizard on an empty DB.
+              - name: DISABLE_SETUP_WIZARD
+                value: "true"
+              # House timezone (mold: apps/media/base, apps/media/komga).
+              - name: TZ
+                value: "America/Argentina/Buenos_Aires"
+              # S5: no egress beyond the database (networking/cnp.yaml). The
+              # UPC lookup is the ONE metadata path that defaults to ON
+              # upstream (`UPC_LOOKUP_ENABLED`, `config/__init__.py`), and it
+              # only fires when a human adds a physical game by barcode — with
+              # the CNP denying world egress it would pay a DNS resolve plus a
+              # connect timeout. Off, explicitly, so the failure is immediate.
+              - name: UPC_LOOKUP_ENABLED
+                value: "false"
+              # DELIBERATELY ABSENT — recorded, never silent:
+              #   * REDIS_HOST / REDIS_PORT: unset means RomM starts its OWN
+              #     valkey-server against /redis-data (docker/init_scripts/
+              #     init). Setting REDIS_HOST would silently drop the internal
+              #     instance and leave this pod with a second, missing service.
+              #   * ROMM_PORT / ROMM_BASE_PATH / DEV_PORT: image defaults
+              #     (8080 / /romm / 5000). ROMM_BASE_PATH moves
+              #     resources+assets+config+library together and the nginx
+              #     symlink, so it is NOT a per-deploy knob.
+              #   * Metadata providers (SCREENSCRAPER_*, IGDB_*, MOBYGAMES_*,
+              #     STEAMGRIDDB_*, RETROACHIEVEMENTS_*, HASHEOUS_API_ENABLED,
+              #     TGDB_API_ENABLED, HLTB_API_ENABLED …): no keys in this
+              #     slice, and each one is a credential plus a world-egress
+              #     lane — a new authorization, not a default.
+              #   * scan.gamelist.export / scan.pegasus.export: these live in
+              #     config.yml, NOT in env, and both default to False
+              #     (`config_manager.py:903` and `:916`, tag 5.4.1). They MUST
+              #     stay False: export writes gamelist.xml/Pegasus metadata
+              #     INTO the platform directory, i.e. into `media/games`,
+              #     which would turn RomM into a second writer and void the
+              #     single-writer design (README.md §Library is read-only).
+              #   * ENABLE_* schedulers / ENABLE_RESCAN_ON_FILESYSTEM_CHANGE /
+              #     ENABLE_SYNC_*: all default False upstream. The library is
+              #     written by the DAT manager, never by RomM, so a filesystem
+              #     watcher here would be a watcher on someone else's writes.
+              #   * OIDC_*: RomM speaks OIDC, but the client registration +
+              #     secret is an identity-plane change outside this slice
+              #     (docs/conventions/ui-authentication.md). The edge
+              #     ExternalAuth filter in networking/route-http.yaml is the
+              #     identity check this slice ships.
+            # READINESS = "nginx + gunicorn + DATABASE are up": `/api/heartbeat`
+            # is unauthenticated upstream (`endpoints/heartbeat.py`, no
+            # @protected_route) and its SHOW_SETUP_WIZARD field runs a real DB
+            # query (`db_user_handler.get_admin_users()`), so it fails while
+            # the DB is unreachable — which is exactly the readiness claim.
+            # LIVENESS = `/`: nginx serving the SPA with 200. Deliberately NOT
+            # the heartbeat path: a restart of RomM cannot fix a dead database,
+            # and a DB-coupled liveness probe would crash-loop the pod through
+            # every DB maintenance window instead of parking it NotReady.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 8080
+                  # First start runs alembic migrations against a brand-new
+                  # database; keep the first check late.
+                  initialDelaySeconds: 60
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/heartbeat
+                    port: 8080
+                  initialDelaySeconds: 20
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # The image ships NO `User:` (crane config: config.User is null —
+              # it CREATES uid 1000 `romm` and then runs as root unless told
+              # otherwise), so pod-level runAsUser/runAsGroup 568 IS the
+              # identity contract and the init script's `if EUID -ne 0` branch
+              # is what takes the non-root nginx path. `runAsNonRoot: true`
+              # refuses to start if a future image ever bakes in uid 0.
+              runAsNonRoot: true
+              # Read-only rootfs. Writable paths, all mounted below:
+              # /tmp (nginx pid + client_body/proxy temp paths, gunicorn
+              # config copy, CACHE_BASE_PATH=/tmp/romm/cache, pid files),
+              # /etc/nginx/conf.d (envsubst renders the vhost there on every
+              # start), /redis-data (internal valkey dumps), /romm (resources,
+              # assets, config — the PVC). Nothing else is written.
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # Pequeño tier per docs/conventions/hardware-limits.md
+              # (200m/256Mi requests, 500m/512Mi limits) for the FIRST pass:
+              # this is a web catalog over a read-only library with no
+              # transcoding. It runs gunicorn (4 workers upstream default),
+              # nginx AND an internal valkey in one container, so if the first
+              # full scan OOMs the knob is WEB_SERVER_CONCURRENCY / SCAN_WORKERS
+              # (both upstream env vars) before it is the tier. Tune from
+              # VictoriaMetrics after 48h of real load, never from a guess.
+              # MEDIDO EN EL CLUSTER (2026-11-18, media/romm sobre
+              # athanor-node-01), no estimado. Con limits.memory 512Mi y la
+              # biblioteca VACIA: `kubectl top pod` reporta 511Mi/512Mi, el OOM
+              # killer del cgroup empieza a matar procesos hijos y el contenedor
+              # completo termina OOMKilled (exit 137) entre 2 y 8 minutos por vida
+              # (pod romm-56959db5d4: restarts 2, lastState exitCode 137).
+              # Sintoma visible mientras tanto, y el que engania: el pod figura
+              # Running porque nginx y el entrypoint siguen vivos, pero gunicorn
+              # ya no contesta `/api/heartbeat` y la readiness falla con 499 /
+              # "context deadline exceeded". Lee el lastState, no el STATUS.
+              # Causa: RomM no es un proceso. En un solo contenedor levanta nginx
+              # + gunicorn + CUATRO workers rq (high/default/low/scan) + sus
+              # schedulers + valkey interno; cada proceso carga la app entera.
+              # `kubectl top node` mostraba 15 GiB/27 GiB usados al momento del
+              # fallo, o sea que el defecto era el manifiesto, no la capacidad.
+              # 2Gi es techo PROPUESTO y se confirma por efecto despues del merge
+              # (`kubectl top pod` sostenido + heartbeat respondiendo). Si vuelve a
+              # OOMKear, el paso siguiente NO es subir este numero: es bajar
+              # WEB_SERVER_CONCURRENCY / SCAN_WORKERS, que es una decision sobre
+              # cuantos workers corre el catalogo, no un bump.
+              # El request sube porque 256Mi garantizaba que el scheduler apretara
+              # el pod en un nodo cargado.
+              requests:
+                cpu: 300m # Ver docs/conventions/hardware-limits.md: 3,75% de 8000m disponible
+                memory: 512Mi # Ver docs/conventions/hardware-limits.md: ~1,8% de 28GB disponible
+              limits:
+                cpu: 1500m # Ver docs/conventions/hardware-limits.md: 18,75% de 8000m disponible
+                memory: 2Gi # Techo propuesto: pendiente de confirmar por efecto post-merge
+
+      # -- MariaDB: RomM's database, in-pod (decision: README.md §Database) --
+      db:
+        type: deployment
+        replicas: 1
+        # Recreate: the datadir is a RWO claim. Two mariadbd processes against
+        # one datadir is corruption, and a surge pod cannot attach the claim.
+        strategy: Recreate
+        # ADR-085 mechanism A applied to the SECOND controller, and the reason
+        # is the whole point of this pair: `global.nameOverride` labels every
+        # controller `app.kubernetes.io/name: romm`, which would make the CNP
+        # that guards the web app also match the database pod (and the Service
+        # `romm` widen to include it). `extraSelectorLabels` overrides the
+        # standard selector labels per controller, so the database carries its
+        # own semantic name and each selector matches exactly one workload.
+        # This keeps `app.kubernetes.io/name` as the taxonomy's primary
+        # workload identifier (labels-taxonomy.md) with no new selector key.
+        extraSelectorLabels:
+          app.kubernetes.io/name: romm-db
+
+        containers:
+          mariadb:
+            image:
+              # docker.io/library/mariadb 13.0.2 — the version upstream RomM
+              # tests against (README.md §Database). Re-read from the registry
+              # in this session (2026-11-17, crane), never `:latest`:
+              #   crane digest mariadb:13.0.2
+              #     -> sha256:54f493ea0d60b621a5bff84e5b20100f8b86b6efa6b79158e04756c5194a5e4d
+              # Multi-arch OCI index (amd64/arm64/ppc64le/s390x), so this is
+              # the INDEX digest; the amd64 child is
+              #   sha256:4817c4f8ac0c9141f6fe42337ec256b7a88dc9461e37be725528688066567e9d
+              repository: docker.io/library/mariadb
+              tag: 13.0.2
+              digest: sha256:54f493ea0d60b621a5bff84e5b20100f8b86b6efa6b79158e04756c5194a5e4d
+            # umask 002, same wrapper as RomM: the datadir lands 775/664.
+            # The image's ENTRYPOINT is `docker-entrypoint.sh` with CMD
+            # `mariadbd` (crane config, 2026-11-17); the entrypoint only runs
+            # its root-only branch when uid 0, which this pod never is.
+            command:
+              - /bin/sh
+              - -c
+            args:
+              - "umask 002 && exec /usr/local/bin/docker-entrypoint.sh mariadbd"
+            env:
+              # ONE record, ONE password, TWO accounts. The entrypoint refuses
+              # to initialise an empty datadir without a root password option,
+              # and its only non-logging options are a random password (printed
+              # to the log) or an empty one. So root and the app user share the
+              # generated `db_password` from the same contract record: an
+              # internal pod-only database whose only client is the RomM pod
+              # (networking/cnp-db.yaml), where a second generated secret would
+              # buy nothing but another rotation to get wrong. `MARIADB_ROOT_HOST`
+              # stays unset on purpose (default `localhost`): root is never
+              # reachable over the network, which the CNP also enforces.
+              - name: MARIADB_DATABASE
+                value: romm
+              - name: MARIADB_USER
+                value: romm
+              - name: MARIADB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-secrets
+                    key: db_password
+              - name: MARIADB_ROOT_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-secrets
+                    key: db_password
+              # DELIBERATELY ABSENT — recorded, never silent:
+              #   * MARIADB_AUTO_UPGRADE: on a fresh volume there is nothing to
+              #     upgrade, and an in-place mariadb-upgrade is a deliberate
+              #     operator step, not a restart side effect.
+              #   * MARIADB_ROOT_HOST (default localhost) and MARIADB_INITDB_*:
+              #     see above / nothing to seed — the schema comes from
+              #     RomM's own alembic migrations.
+              #   * bind-address / port: image defaults (0.0.0.0:3306 inside
+              #     the pod; nothing outside the pod reaches it).
+            # `healthcheck.sh --connect` (image ships it at
+            # /usr/local/bin/healthcheck.sh) is the honest readiness signal on
+            # a NON-ROOT pod: it answers 0 as soon as mariadbd accepts a
+            # connection, and it treats "access denied" as connected on
+            # purpose (healthcheck.sh:95-96 — the server answered, we just have
+            # no MariaDB account for the unix-socket OS user 568).
+            # NOT `--innodb_initialized`: that test runs an authenticated
+            # `select` over the socket, which uid 568 cannot do, so it would
+            # report unhealthy forever. A restart of MariaDB is the correct
+            # response to it dying, hence the same probe for liveness with a
+            # later first check (first start initialises the datadir).
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - healthcheck.sh
+                      - --connect
+                  initialDelaySeconds: 120
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - healthcheck.sh
+                      - --connect
+                  initialDelaySeconds: 20
+                  periodSeconds: 10
+                  timeoutSeconds: 10
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Non-root, same identity as the rest of the family. The image
+              # creates uid 999 `mysql` and its entrypoint switches to it ONLY
+              # from root (`exec gosu mysql`); started as 568 it stays 568 and
+              # initialises the datadir as 568, which is why the PVC needs
+              # nothing but fsGroup. See README.md §Database for the measured
+              # entrypoint path.
+              # TODO(verify): the non-root FIRST-START path (empty datadir →
+              # `mariadb-install-db` as uid 568) is read from the pinned image's
+              # entrypoint and Dockerfile, not yet observed running. First live
+              # check on the k3d lane: `kubectl logs deploy/romm-db` shows
+              # "Initializing database files" WITHOUT "Switching to dedicated
+              # user 'mysql'", and the pod reaches Ready.
+              runAsNonRoot: true
+              # Read-only rootfs. Writable paths mounted below: /var/lib/mysql
+              # (the PVC), /run/mysqld (image ships it 1777 — socket + lock
+              # files, so it needs an emptyDir once the rootfs is immutable)
+              # and /tmp (mariadbd's tmpdir, and mariadb-install-db scratch).
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # Pequeño tier. MariaDB 13 derives innodb_buffer_pool_size from
+              # container memory; with a 512Mi limit that is a small pool,
+              # which is the right first pass for a catalog of a few thousand
+              # titles. Tune from VictoriaMetrics/`SHOW ENGINE INNODB STATUS`
+              # after real load, never from a guess.
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 768Mi # Medido: 142Mi en reposo (kubectl top, 2026-11-18), y el datadir crece con el catálogo. 768Mi da airbag sin regalar RAM al nodo
+
+    # Stable in-cluster endpoints. NO ingress/route keys in the values:
+    # Gateway API owns exposure (networking/route-http.yaml, internal gateway
+    # only). Two Services on purpose — `main` is the app, `db` is the only
+    # name RomM's DB_HOST is allowed to resolve to.
+    service:
+      main:
+        controller: romm
+        type: ClusterIP
+        # `forceRename` keeps the in-cluster name `romm` (the sibling mould:
+        # Komga/Navidrome Service names are the bare app name). Without it the
+        # chart appends the identifier to every service once there is more
+        # than one (`romm-main`), and the HTTPRoute below would have to name a
+        # Service that reads like a chart artefact instead of the app.
+        forceRename: romm
+        ports:
+          http:
+            port: 8080
+            protocol: TCP
+      # `romm-db` is RomM's DB_HOST (helm-release env above). Rendered name is
+      # pinned by the identifier only because there are two services; no
+      # forceRename needed.
+      db:
+        controller: db
+        type: ClusterIP
+        ports:
+          mysql:
+            port: 3306
+            protocol: TCP
+
+    # Every entry is mounted with `advancedMounts`, not `globalMounts`: there
+    # are two controllers in this release and the web app must never receive
+    # the database volume (or vice versa).
+    persistence:
+      # /romm is RomM's ENTIRE base path: resources/ (covers, screenshots
+      # fetched from metadata sources), assets/ (UPLOADED SAVES AND SAVE-STATES
+      # — the irreplaceable bytes of this leg) and config/ (config.yml).
+      # `library/` is the read-only mount below, INSIDE this tree: the image
+      # declares `VOLUME /romm` and nothing else precisely so all of these sit
+      # on ONE mount (`st_dev`), which is what keeps cross-directory hardlinks
+      # working (docker/Dockerfile:389-391, tag 5.4.1).
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        # Chart names every claim `<fullname>-<identifier>` once there is more
+        # than one claim; the rename pins the operator-facing names, because
+        # these two PVCs are what the imperative Volume label (RecurringJob
+        # membership) and every restore runbook references.
+        forceRename: romm-data
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        # 5Gi first pass: config.yml is kilobytes, saves/states are megabytes
+        # per title, resources grow with the catalog (one cover set per game).
+        # Re-check with `df` after the first full scan — the same open item
+        # Komga carries for its 2Gi /config.
+        size: 5Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned PVC);
+        # `extraPvcLabels` is a native-chart key and fails the schema here.
+        # Enrolls the claim in the `romm` RecurringJob group
+        # (storage/recurring-jobs.yaml), never the `default` group
+        # (docs/conventions/longhorn-recurring-jobs.md). The PVC label is
+        # INTENT, not coverage: the Volume needs the imperative label.
+        labels:
+          recurring-job-group.longhorn.io/romm: enabled
+        advancedMounts:
+          romm:
+            romm:
+              - path: /romm
+      # S5: the library is PRODUCER-OWNED media, mounted READ-ONLY through a
+      # subPath (navidrome/komga mould; storage-management.md Q2). The single
+      # writer of `media/games` is the DAT manager — RomM catalogs and must
+      # never write there, or the corpus stops being hash-verifiable and a
+      # reader could delete library files.
+      #
+      # PLATFORM SLUGS: `media/games/<platform>/` uses the READER's slug
+      # (`snes`, `psx`, `ps2`, `gba`…) per docs/guides/arr-stack-topology.md
+      # §Pata videojuegos — the path is a key, the human name lives in
+      # metadata.
+      #
+      # PRECONDITION (human/ops): `media/games` MUST exist inside the
+      # `qbittorrent-data` claim, owned 568:568, BEFORE the first start. qBit's
+      # `init-data-dirs` creates `media` but not `media/games`, and a missing
+      # dir makes the kubelet create it root:root for the subPath bind
+      # (unreadable for uid 568). Seeding is a human/ops step, never a
+      # manifest one: a reader must not chown the library — the writer owns it.
+      games-library:
+        existingClaim: qbittorrent-data
+        advancedMounts:
+          romm:
+            romm:
+              - path: /romm/library
+                subPath: media/games
+                readOnly: true
+      # readOnlyRootFilesystem above: nginx keeps its pid
+      # (/tmp/nginx.pid), its temp paths (client_body/proxy/fastcgi/scgi/uwsgi,
+      # all under /tmp in the image's nginx.conf) and RomM its zip/convert
+      # cache (CACHE_BASE_PATH=/tmp/romm/cache) and gunicorn config copy here.
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          romm:
+            romm:
+              - path: /tmp
+      # The internal valkey writes dump.rdb here (docker/init_scripts/init:
+      # `valkey-server --dir /redis-data`, started because REDIS_HOST is
+      # unset). Disposable: RQ jobs, sessions and metadata caches — nothing
+      # here is state anyone restores. emptyDir is therefore the honest type,
+      # not an economy.
+      redis-data:
+        type: emptyDir
+        advancedMounts:
+          romm:
+            romm:
+              - path: /redis-data
+      # /etc/nginx/conf.d is chmod a+w in the image because `envsubst`
+      # renders the vhost there on EVERY start (docker-entrypoint.sh calls
+      # 20-envsubst-on-templates.sh). With an immutable rootfs that write
+      # needs a volume, and a fresh emptyDir per start is exactly the shape:
+      # the rendered vhost is derived, never edited.
+      nginx-conf:
+        type: emptyDir
+        advancedMounts:
+          romm:
+            romm:
+              - path: /etc/nginx/conf.d
+
+      # -- MariaDB state --
+      # The datadir. A RENEWABLE CACHE by decision (README.md §Database): a
+      # re-scan rebuilds every row from `media/games`. It gets its own claim on
+      # the same strict-local class (never `longhorn-media-xfs`: that class is
+      # the re-downloadable queue plane, and RomM's DB is not media).
+      db-data:
+        enabled: true
+        type: persistentVolumeClaim
+        forceRename: romm-db-data
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        # InnoDB metadata + the catalog rows for a few thousand titles. 2Gi is
+        # the family's default state size (navidrome/komga) and is generous
+        # for a cache; re-check after the first full scan.
+        size: 2Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        labels:
+          recurring-job-group.longhorn.io/romm: enabled
+        advancedMounts:
+          db:
+            mariadb:
+              - path: /var/lib/mysql
+      # mariadbd puts its unix socket and lock files here; the image ships
+      # /run/mysqld as 1777 precisely so any uid can create them. Once the
+      # rootfs is read-only that has to be a volume. fsGroup 568 makes the
+      # emptyDir group-writable, which is what uid 568 needs.
+      # TODO(verify): `/run/mysqld/mysqld.sock` is the Ubuntu-packaged default
+      # the image's own Dockerfile comment names ("socket and lock files"), not
+      # a path this repo has observed on a live pod. If the first start reports
+      # a socket/permission error, the fix is `--socket=` on the mariadbd args,
+      # never a writable rootfs.
+      db-run:
+        type: emptyDir
+        advancedMounts:
+          db:
+            mariadb:
+              - path: /run/mysqld
+      # mariadbd's tmpdir, plus mariadb-install-db scratch on first start.
+      db-tmp:
+        type: emptyDir
+        advancedMounts:
+          db:
+            mariadb:
+              - path: /tmp
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        # Non-root at the pod level too (not only per-container) so the
+        # kubelet-derived identity — and anything that inspects the pod
+        # securityContext — sees the same contract for BOTH controllers.
+        # This is the guardrail ADR-117 asks for: the `media` namespace is PSS
+        # `enforce: privileged` (gluetun needs NET_ADMIN), so the namespace
+        # admits far more than this leg needs — the context below is what
+        # actually refuses it.
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        # Group ownership for the provisioned /romm and /var/lib/mysql claims;
+        # OnRootMismatch keeps restarts cheap on a restored volume.
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

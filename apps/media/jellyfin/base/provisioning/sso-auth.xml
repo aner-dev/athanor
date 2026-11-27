@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Jellyfin SSO-Auth plugin configuration SEED (odd/tasks/jellyfin-sso.md T2,
+  S1/S2/S3). Copied ONCE into the /config claim as
+  /config/plugins/configurations/SSO-Auth.xml by the `seed-sso-plugin` init
+  container, with exclusive-create semantics: an existing file is never
+  overwritten, so the SERVER OWNS THIS FILE from the first start on (every save
+  from the plugin settings page rewrites it). Same caveat as system.xml, same
+  reason: a read-only bind would break the plugin's own first save, and a
+  writable seed would fight it.
+
+  THE PLACEHOLDER IS LITERAL. The `OidSecret` element below carries the
+  double-underscore token `OIDC_CLIENT_SECRET` between underscores; the init
+  container replaces EXACTLY that one occurrence at pod start, from the
+  ESO-projected Secret (key `client_secret`). The real value is never in git,
+  never in this file and never in a ConfigMap — which is also why the token has
+  no second occurrence in this comment. If the Secret is absent the init
+  container leaves the file unseeded and logs it: Jellyfin then runs exactly as
+  before, with local password login only.
+
+  SHAPE is the plugin's own serializer output, not a convenient hand shape: the
+  plugin stores `PluginConfiguration.OidConfigs` as a `SerializableDictionary`
+  whose `WriteXml` emits `<item><key>…</key><value>…</value></item>`
+  (SSO-Auth/SerializableDictionary.cs at tag v6.1.0.0), and the value is
+  serialized by `new XmlSerializer(typeof(OidConfig))`, whose `[XmlRoot]` names
+  the element `PluginConfiguration`. Dropping that inner wrapper makes the
+  deserializer consume the first field as the object root and silently read an
+  EMPTY provider.
+
+  Elements absent here keep the plugin's own defaults. `EnforceSsoOnly` stays
+  false ON PURPOSE (S2): true moves every SSO-linked account to a provider that
+  always rejects the password, which is precisely what Roku (http:80, no SSO
+  browser) and the reconcile Job need to keep working.
+
+  Redirect URI registered on the Authelia side (case-sensitive, both spellings
+  because the plugin derives it from the start URL the browser hit):
+    https://jellyfin.athanor.local/sso/OID/redirect/authelia
+    https://jellyfin.athanor.local/sso/OID/r/authelia
+-->
+<PluginConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <OidConfigs>
+    <item>
+      <!-- The provider KEY is the path segment of the callback URL and is
+           case-sensitive on both sides: it must stay lowercase `authelia`. -->
+      <key>authelia</key>
+      <value>
+        <PluginConfiguration>
+          <!-- Through the in-cluster TLS bridge: this pod resolves the issuer
+               name to the bridge ClusterIP (hostAliases in helm-release.yaml),
+               never to the Gateway VIP — an OIDC issuer must match `iss` byte
+               for byte (docs/conventions/in-cluster-client-endpoints.md). -->
+          <OidEndpoint>https://auth.athanor.local</OidEndpoint>
+          <OidClientId>jellyfin</OidClientId>
+          <!-- Substituted at pod start. Never the real value here. -->
+          <OidSecret>__OIDC_CLIENT_SECRET__</OidSecret>
+          <Enabled>true</Enabled>
+
+          <!-- RBAC: an Authelia user must carry group `jellyfin-users` to be
+               let in, and `jellyfin-admins` to be admin (OIDC `groups` claim,
+               which is why the scope below is requested on top of the
+               always-sent `openid profile`). -->
+          <EnableAuthorization>true</EnableAuthorization>
+          <Roles>
+            <string>jellyfin-users</string>
+          </Roles>
+          <AdminRoles>
+            <string>jellyfin-admins</string>
+          </AdminRoles>
+          <RoleClaim>groups</RoleClaim>
+          <OidScopes>
+            <string>groups</string>
+          </OidScopes>
+
+          <!-- The three library roots stay visible: library ACCESS is not what
+               RBAC is for here, the mount is (read-only subPaths). -->
+          <EnableAllFolders>true</EnableAllFolders>
+          <EnabledFolders />
+
+          <!-- The admin account is provisioned by the reconcile Job through the
+               API, not by group membership: with strict role sync an SSO login
+               by that account would DEMOTE it when no admin role matches, i.e.
+               a role typo would cost the operator the only admin. -->
+          <PreserveAdminPermissions>true</PreserveAdminPermissions>
+
+          <!-- Credentials travel in the token-request BODY, matching this
+               client's `token_endpoint_auth_method: client_secret_post` in
+               apps/authelia/base/helm-release.yaml. Pushed Authorization always
+               uses a Basic header, so PAR is off: keeping it on would send the
+               token leg in a shape Authelia was not told to expect. -->
+          <UseClientSecretBasic>false</UseClientSecretBasic>
+          <DisablePushedAuthorization>true</DisablePushedAuthorization>
+
+          <!-- Authelia advertises no `end_session_endpoint`; without this the
+               plugin's sign-out would end the Jellyfin session and leave the
+               Authelia one alive. -->
+          <LogoutUrl>https://auth.athanor.local/logout</LogoutUrl>
+
+          <!-- EMPTY ON PURPOSE (S2). Set, the plugin reassigns an account's auth
+               provider to this provider after an SSO login; empty means "change
+               nothing", so an account keeps its local password — the Roku path
+               and the reconcile Job's /Users/AuthenticateByName path depend on
+               it. -->
+          <DefaultProvider />
+        </PluginConfiguration>
+      </value>
+    </item>
+  </OidConfigs>
+  <EnforceSsoOnly>false</EnforceSsoOnly>
+</PluginConfiguration>

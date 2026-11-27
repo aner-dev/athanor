@@ -1,0 +1,159 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: qbittorrent-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for the torrent plane (gluetun + qBit) in the shared
+    media family namespace. Ingress: the direct Web API clients (qui and the
+    arr managers lidarr/radarr/mylar3) on 8080. Egress only to the world lanes
+    torrents need —
+    trackers/provider APIs over 443/TCP and the WireGuard handshake on
+    51820/UDP plus the 1637/UDP provider lane (S2/S4: additive, 51820
+    removal is the purchase-slice cutover). No Gateway route (S4). DNS is inherited
+    from ccnp-global-dns-egress, and metrics ingress from
+    ccnp-metrics-target-ingress via the namespace scrape label; neither is
+    duplicated here.
+  # Identity: app-template pins app.kubernetes.io/name to the semantic app
+  # name via global.nameOverride (ADR-085 mechanism B on the 5.3.0 pin) and
+  # extraSelectorLabels (mechanism A) on the primary controller, which is what
+  # this endpointSelector, the Service and the blackbox target read. Gate B:
+  # key traced to the Cilium auto-added namespace default
+  # (k8s:io.kubernetes.pod.namespace) + the app label set in this base's
+  # Kustomization (ADR-045). The sibling prowlarr-cnp selects
+  # `app.kubernetes.io/name: prowlarr`, so the two policies never overlap.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "qbittorrent"
+  ingress:
+    # 1. qui -> qBit Web API (S7: *arr keep talking to qbit DIRECT; qui is
+    #    the other direct client). Same namespace, so the peer is identified
+    #    by the namespace-prefixed name label (ADR-040). The reciprocal
+    #    egress lane lives in apps/media/qui/base/networking/cnp.yaml; both
+    #    halves are required — Cilium admits a connection only when BOTH ends
+    #    allow it. Kubelet probes bypass CNP evaluation and need no lane.
+    #    No Gateway/Envoy lane: qBit has no HTTPRoute (S4). Metrics/blackbox
+    #    ingress arrives cluster-wide via ccnp-metrics-target-ingress (the
+    #    `media` namespace carries athanor.io/metrics-scrape).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "qui"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 2. lidarr -> qBit Web API (L3b, S16): the library manager sends the grab
+    #    DIRECT (S2 — Prowlarr never proxies a download). Peer pinned to the
+    #    app label, not the family, because only the two direct clients talk to
+    #    the client. Reciprocal egress half: apps/media/lidarr/base/networking/cnp.yaml.
+    #    Both ends must allow — Cilium admits a connection only when both do.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "lidarr"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 3. radarr -> qBit Web API (S11, additive): the movies library manager
+    #    sends the grab DIRECT, exactly like lidarr — Prowlarr never proxies a
+    #    download (S2). Peer pinned to the app label, not the family, because
+    #    only the direct clients talk to the client. Reciprocal egress half:
+    #    apps/media/radarr/base/networking/cnp.yaml. Both ends must allow —
+    #    Cilium admits a connection only when both do. Additive on purpose:
+    #    qBittorrent's behaviour is frozen pre-VPN (replicas 0, no values
+    #    change); this is a policy block, not a change to the workload.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "radarr"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 4. mylar3 -> qBit Web API (comics slice, S2/S3): the comics manager
+    #    sends its grab DIRECT over WebUI API v2, exactly like lidarr/radarr;
+    #    Prowlarr never proxies a download. Peer pinned to the app label, not
+    #    the family. Reciprocal egress half:
+    #    apps/media/mylar3/base/networking/cnp.yaml. Both ends must allow.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "mylar3"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 5. librarr -> qBit Web API (books slice, S4/S5): the books acquisition
+    #    writer sends its grab DIRECT over WebUI API v2, exactly like
+    #    lidarr/radarr/mylar3; Prowlarr never proxies a download. Peer pinned
+    #    to the app label with the namespace-prefixed short lane (ADR-040/061),
+    #    which matches librarr's own endpointSelector identity. Reciprocal
+    #    egress half: apps/media/librarr/base/networking/cnp.yaml. Both ends
+    #    must allow — Cilium admits a connection only when both do.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "librarr"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule; ADR-081 corollary 5).
+    # 1. Trackers / provider APIs / image-adjacent HTTPS. Pinned port, named
+    #    peer (world). This is the ONLY egress that works pre-VPN-purchase:
+    #    gluetun runs in blocking firewall mode (kill-switch, never disabled
+    #    per torrent-plane skill), so without VPN credentials the pod has no
+    #    internet and this lane stays idle — storage/CNP/wiring is still
+    #    provable without leaking the real IP.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. WireGuard handshake to the VPN provider (default port; providers
+    #    vary — re-verify the exact port against the provider docs immediately
+    #    before buying per S5, and widen this lane then if the provider uses
+    #    something else). Separated from rule 1 so the purchase-time diff is
+    #    one lane, not a rewrite.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "51820"
+              protocol: UDP
+    # 3. WireGuard handshake to the CHOSEN provider (AirVPN, S2). AirVPN's
+    #    WireGuard entry points listen on 1637/UDP; the port is verified
+    #    against two independent client implementations (vopono
+    #    airvpn/wireguard.rs and serversathome/airvpn-wg.sh) and against
+    #    AirVPN's own generator, which answers "zero files in package" for
+    #    every other port including 51820 — so this lane, not rule 2, is the
+    #    one the tunnel uses.
+    #    ADDITIVE by S4: 51820 is NOT removed here. Removing a lane is the
+    #    purchase-slice cutover (after a live handshake proves 1637 is the
+    #    lane in use); until then the pod holds both and one of them is dead
+    #    surface, which is cheaper than a pre-purchase rewrite.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "1637"
+              protocol: UDP
+    # NOTE (deferred, not widened now): torrent peer traffic uses negotiated
+    # ports after the VPN is up. Widening world TCP/UDP to the swarm happens
+    # in the VPN-purchase slice together with FIREWALL_OUTBOUND_SUBNETS, not
+    # here — a wide-open egress on an idle pre-purchase stack would be dead
+    # surface, not defense in depth.
+    #
+    # WHY the world lane stays here and NOT in the prowlarr shape: this is the
+    # only workload in the family whose peer set is genuinely unbounded
+    # (arbitrary peers, trackers, DHT). Prowlarr's rule set is enumerated by
+    # decision (odd/tasks/prowlarr.md F6/S8/T3) and must never copy this
+    # lane. Teardown note: when the VPN purchase slice lands, the tunnel range
+    # must not overlap FIREWALL_OUTBOUND_SUBNETS (gluetun#3013) — that is a
+    # values change, not a policy change.

@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ente
+  labels:
+    # Capability labels are written here (docs/guides/namespace-label-contract.md
+    # §1). Machinery/governance labels come from ../kustomization.yaml, never
+    # duplicated on resources.
+    athanor.io/network-zone: "apps"
+    athanor.io/gateway: internal
+    # ADR-052 layer 1: the namespace half of the RustFS two-layer contract.
+    # The pod half is injected by defaultPodOptions.labels in helm-release.yaml,
+    # so no workload document repeats either key.
+    athanor.io/s3-client: "true"
+    # Trust anchor for server-side TLS to internal names: the trust-manager Bundle
+    # athanor-homelab-root-ca-bundle targets namespaces carrying this label and
+    # projects ca.crt here. Museum needs it because it calls
+    # https://s3.athanor.local itself (Head on the uploaded object) and Go trusts
+    # only the public roots without SSL_CERT_FILE.
+    trust.athanor.io/root-ca: "true"
+    # Metrics plane gate: ccnp-metrics-target-ingress admits the VMAgent and
+    # blackbox exporters into every target whose NAMESPACE carries this label
+    # (ccnp-infra-observability-baseline.yaml lane 1c selects on it). Without it
+    # the scrape lane opens on the source side and the target still drops the
+    # SYN, which shows up as up{job="ente-museum"} == 0 with the series present.
+    athanor.io/metrics-scrape: "true"
+    # Pod Security Standards admission (platform-admission plane, not capability).
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"

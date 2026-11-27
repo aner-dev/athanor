@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tiles-nginx
+  namespace: tiles
+  labels:
+    app.kubernetes.io/name: tiles
+data:
+  # PMTiles needs Range (nginx default, kept explicit) + CORS, because the map
+  # frontend is served from another origin. Without Access-Control-* the JS
+  # reader fails after the first range request (docs.protomaps.com/pmtiles/
+  # cloud-storage). OPTIONS preflight answers 204.
+  #
+  # The document root is the `tiles/` subdirectory of the claim, never the
+  # claim root: build inputs (pbf, planetiler tmp, sources) must not be
+  # reachable through the gateway. Directory listings are off for the same
+  # reason — this is a map, not a filer.
+  default.conf: |
+    server {
+      listen 8080;
+      server_name _;
+      root /usr/share/nginx/html;
+      index index.html;
+      autoindex off;
+
+      # Defence in depth: even if a build artefact lands here, it is refused.
+      location ~ ^/(data|tmp|lost\+found|build)/ {
+        deny all;
+        return 404;
+      }
+
+      location / {
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, HEAD, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'Range, If-Match, If-None-Match' always;
+        add_header 'Access-Control-Expose-Headers' 'Accept-Ranges, Content-Length, Content-Range, ETag' always;
+        add_header 'Access-Control-Max-Age' '86400' always;
+        if ($request_method = OPTIONS) {
+          return 204;
+        }
+        try_files $uri $uri/ /index.html;
+      }
+
+      types {
+        application/octet-stream pmtiles;
+        application/javascript js;
+        text/css css;
+        application/json json;
+        text/html html;
+        font/woff2 woff2;
+        image/png png;
+        image/svg+xml svg;
+        # nginx's stock mime.types has NO pbf entry; without this line the glyph
+        # ranges ship as octet-stream (works, but hides real 404s behind a
+        # plausible content type). Reference servers send x-protobuf.
+        application/x-protobuf pbf;
+      }
+
+      # These three are mutable with every viewer deploy. A browser holding the
+      # previous app.js makes a shipped fix look like it never landed (measured
+      # 2026-11-19 after the route preflight fix), so revalidate instead of
+      # reusing blindly. Glyph ranges below stay immutable.
+      location = /app.js {
+        add_header Cache-Control "no-cache" always;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+      }
+
+      location = /index.html {
+        add_header Cache-Control "no-cache" always;
+      }
+
+      location = / {
+        add_header Cache-Control "no-cache" always;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, HEAD, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'Range, If-Match, If-None-Match' always;
+        add_header 'Access-Control-Expose-Headers' 'Accept-Ranges, Content-Length, Content-Range, ETag' always;
+        add_header 'Access-Control-Max-Age' '86400' always;
+        if ($request_method = OPTIONS) {
+          return 204;
+        }
+        try_files /index.html =404;
+      }
+
+      # Glyph ranges are immutable, small and fetched in bursts: cache them hard
+      # in the browser and compress on the wire (SDF PBFs gzip well).
+      location /fonts/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        gzip on;
+        gzip_types application/x-protobuf;
+        if ($request_method = OPTIONS) {
+          return 204;
+        }
+      }
+    }

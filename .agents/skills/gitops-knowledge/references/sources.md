@@ -401,7 +401,7 @@ on the missing base:
 
 To generate the per-artifact Kustomizations automatically instead of writing one per app,
 pair the generator with a `ResourceSetInputProvider` of `type: ExternalArtifact` and a
-`ResourceSet` — load `references/monorepo-delivery.md`.
+`ResourceSet` — load `monorepo-delivery.md`.
 
 **Key spec fields:**
 
@@ -426,6 +426,6 @@ pair the generator with a `ResourceSetInputProvider` of `type: ExternalArtifact`
   structure; useful for charts built with `helm package` or `flux build artifact`
 
 **Copy semantics:**
-- `@source/file.yaml` → `@artifact/dest/` copies the file to `dest/file.yaml`
+- `@source/file.yaml` → `@artifact/dest/` copies the file to `upstream:dest/file.yaml`
 - `@source/dir/` copies the directory as a subdirectory
 - `@source/dir/**` copies contents recursively (flattened)

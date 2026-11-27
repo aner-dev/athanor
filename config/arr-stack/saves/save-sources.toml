@@ -1,0 +1,56 @@
+# Fuentes de guardado/BIOS/prefix — datos de la prueba sintética (T3, S4-S6).
+# `~` se resuelve bajo `--fixture-root/home`; `<appid>` se sustituye por `appid`.
+# Ninguna ruta se resuelve contra el home real ni contra el cluster.
+# `destination` es la lane lógica: athanor-vault, nunca athanor-media.
+
+schema = 1
+destination = "athanor-vault"
+appid = "000000" # appid sintético: no identifica ningún título real
+
+[[sources]]
+id = "duckstation-retro"
+family = "retro"
+engine = "DuckStation"
+path = "~/.config/duckstation/"
+destination = "athanor-vault"
+files = [
+  "bios/synthetic-bios.bin",
+  "memcards/fixture-card.mcr",
+  "states/fixture-title.sstate",
+]
+
+[[sources]]
+id = "pcsx2-retro"
+family = "retro"
+engine = "PCSX2"
+path = "~/.config/PCSX2/"
+destination = "athanor-vault"
+files = [
+  "inis/PCSX2-synthetic.ini",
+  "memcards/fixture-card.mcr",
+  "states/fixture-title.sstate",
+]
+
+[[sources]]
+id = "dolphin-retro"
+family = "retro"
+engine = "Dolphin"
+path = "~/.config/dolphin-emu/"
+destination = "athanor-vault"
+files = [
+  "Config/Dolphin-synthetic.ini",
+  "Gc/fixture-card.raw",
+  "States/fixture-title.sstate",
+]
+
+[[sources]]
+id = "pc-proton-prefix"
+family = "pc"
+engine = "Proton/umu"
+path = "~/Games/compatdata/<appid>/pfx/"
+destination = "athanor-vault"
+files = [
+  "drive_c/users/fixture/SavedGames/fixture-title/synthetic-save.dat",
+  "drive_c/users/fixture/AppData/Local/fixture-title/config.ini",
+  "drive_c/users/fixture/SavedGames/fixture-title/synthetic-state.dat",
+]

@@ -1,0 +1,56 @@
+# qbittorrent Longhorn protection (single 60Gi `longhorn-media-retain` volume).
+#
+# Mold: apps/linkding/base/storage/recurring-jobs.yaml + norms in
+# docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
+# 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1; per-app group, never
+# `default`; cluster defaultBackupStore s3://athanor-backups/longhorn needs no
+# per-job wiring).
+#
+# Group membership does NOT ride the PVC label. Measured 2026-11-13: Longhorn
+# copies neither the PVC label nor a PVC annotation onto the Volume, so every
+# volume in this cluster carries only `recurring-job-group.longhorn.io/default`
+# and this group has no members at all. The media claim's volume was enrolled by
+# hand (step 2 of docs/conventions/longhorn-recurring-jobs.md:
+# `kubectl label volumes.longhorn.io <vol> -n longhorn-system
+# recurring-job-group.longhorn.io/qbittorrent=enabled`, applied 2026-11-13 to
+# pvc-81e01195-5265-499f-a9ec-ca7ef9e5a00f). Re-resolve the volume id after any
+# reprovision — a recreated claim is a NEW volume with no membership.
+# Fleet-wide repair: odd/tasks/longhorn-recurring-job-membership.md.
+#
+# WIRING NOTE: this file is NOT listed in base/storage/kustomization.yaml and
+# must never be pulled through base/ (base carries the `media` namespace
+# pin). Wire pin-free from apps/media/qbittorrent/production/kustomization.yaml
+# as a `../base/storage` resource so the jobs keep their source
+# `longhorn-system` (pin-escape rule; same effect as the linkding overlay).
+#
+# Single-volume tradeoff (honest): one PVC holds incomplete/ + complete/ +
+# media/, so snapshots cover all three prefixes. incomplete/ churn rides along
+# until a qBit cleanup cron lands (pending-ops gap); complete/ + media/ are
+# the protected lanes. Retain + snapshots per arr-stack-standards.md L0.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: qbittorrent-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: qbittorrent-daily-snapshot
+  groups:
+    - qbittorrent
+  task: snapshot # fast local snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: qbittorrent-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: qbittorrent-weekly-backup
+  groups:
+    - qbittorrent
+  task: backup # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

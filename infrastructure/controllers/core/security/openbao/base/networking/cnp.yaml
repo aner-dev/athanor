@@ -66,6 +66,22 @@ spec:
             - port: "8200"
               protocol: TCP
 
+    # 6. Allow the scheduled raft snapshot job Ingress (CronJob
+    #    openbao-snapshot-backup, storage/openbao-cronjob-scheduled-backup.yaml).
+    #    Its pods carry no `app.kubernetes.io/name`, so rule 2 above never matches
+    #    them and ccnp-global-zero-trust-baseline default-denies the login call
+    #    (`bao write auth/kubernetes/login` + `operator raft snapshot save`) — the
+    #    BackoffLimitExceeded loop. The job's egress leg lives in
+    #    cnp-openbao-snapshot-backup.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "openbao"
+            app.kubernetes.io/component: "snapshot-backup"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
   egress:
     # 1. Allow Raft Peer Communication & Auto-Unseal Egress to Transit Engine
     - toEndpoints:
@@ -137,6 +153,45 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-openbao-snapshot-backup
+  namespace: openbao
+  labels:
+    app.kubernetes.io/managed-by: Flux
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Egress for the scheduled raft snapshot CronJob: the API leg only"
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: "openbao"
+      app.kubernetes.io/component: "snapshot-backup"
+
+  egress:
+    # 1. API leg: kubernetes auth login (role backup-executor) + raft snapshot read
+    #    against BAO_ADDR http://openbao-openbao-internal...:8200. Tier 0 peer
+    #    (app name + namespace) narrowed by component=server: the raft peer ports
+    #    are NOT opened here, the job is not a raft member.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "openbao"
+            app.kubernetes.io/name: "openbao"
+            app.kubernetes.io/component: "server"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+    # NOTE: the RustFS upload leg is deliberately NOT duplicated here. The repo
+    # owns that contract once, in ccnp-rustfs-s3-egress/ingress-contract
+    # (infrastructure/controllers/core/networking/cilium/production/
+    # network-policies/ccnp-rustfs-s3-access.yaml): namespace label
+    # `athanor.io/s3-client=true` (already on the openbao Namespace) AND the
+    # pod label `athanor.io/requires-s3=true` set on this CronJob's pod
+    # template. Adding a second :9000 allow here would fork the SSOT.
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

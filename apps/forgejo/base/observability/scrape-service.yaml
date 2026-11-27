@@ -16,18 +16,14 @@ spec:
       path: /metrics
       interval: 30s
       honorLabels: true
-      # B3/T3.7: forgejo answers HTTPS on :3000. The scrape spoke plain HTTP
-      # and the server rejected it with "400 Client sent an HTTP request to an
-      # HTTPS server". Live-proven 2026-10-20 from inside the cluster:
-      #   http://forgejo-forgejo-http.forgejo.svc:3000/metrics -> HTTP 400
-      #   https://forgejo-forgejo-http.forgejo.svc:3000/metrics -> HTTP 401
-      # The 401 is a SEPARATE defect (the metrics endpoint requires the
-      # forgejo-metrics-token, which does not exist yet - an ExternalSecret
-      # ceremony outside this task). This fix only corrects the scheme; the
-      # token remains an open, reported item.
-      scheme: https
-      tlsConfig:
-        insecureSkipVerify: true
+      # Forgejo serves plain HTTP on :3000 (PROTOCOL http in
+      # helm-release.yaml; TLS terminates at the Gateway websecure
+      # listener). The pre-2026-10-27 comment about HTTPS-only :3000
+      # is stale since the F2/F3 revert. The metrics endpoint still
+      # requires the token (HTTP 401 without it), hence the bearer
+      # secret below. Live-proven 2026-11-12: vmagent lastError was
+      # `http: server gave HTTP response to HTTPS client`.
+      scheme: http
       bearerTokenSecret:
         name: forgejo-metrics
         key: token

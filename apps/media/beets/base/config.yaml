@@ -1,0 +1,65 @@
+# beets configuration — the tag-writer of the arr family (S4, Modelo A).
+#
+# Built into the `beets-config` ConfigMap by kustomization.yaml
+# (configMapGenerator, disableNameSuffixHash: the CronJob names it) and passed
+# explicitly with `beet -c /etc/beets/config.yaml`, because /etc/beets is a
+# read-only ConfigMap mount while the state lives on the /data claim.
+#
+# THE CONTRACT (S4): tag IN PLACE. Never move, never copy, never rename.
+# Lidarr tracks files by absolute path and is the only process allowed to
+# relocate anything under the library root; a beets move would orphan
+# lidarr.db permanently, and a copy would break the hardlink the seed depends
+# on.
+
+# State: inside the family claim `qbittorrent-data`, under /data/media/.beets.
+# The db is what makes a repeated run cheap (already-imported items are
+# skipped), so it must survive the pod — hence the claim, not an emptyDir.
+library: /data/media/.beets/library.db
+statefile: /data/media/.beets/state.pickle
+
+# The library root (S12). Same filesystem as /data/torrents/complete, so the
+# files here are the hardlinked copies Lidarr made from the seeded torrents.
+directory: /data/media/music
+
+# Never walk our own state dir or the OS junk a music share always attracts.
+ignore:
+  - ".*"
+  - "System Volume Information"
+  - "lost+found"
+  - "@eaDir"
+
+import:
+  move: false  # in place: Lidarr owns every relocation
+  copy: false  # never duplicate a hardlinked file
+  link: false  # we are not the importer; Lidarr already hardlinked
+  write: true  # the whole point: enrich tags on the file that is already there
+  autotag: true
+  # Interactive on purpose: an album-level decision is a human decision (S10).
+  # Prompts are answered through `kubectl attach -it` (see README.md); an
+  # unattached pod reads EOF, and beets skips rather than guessing.
+  quiet: false
+  incremental: false
+
+# MusicBrainz is the metadata source for everything beets writes, and
+# `parentwork` is what makes this toolbox worth owning for classical: it walks
+# the work hierarchy and records the PARENT work, which is where
+# work/mb_workid/movement come from (release-level taggers stop at the track).
+# Both hostnames are enumerated in networking/cnp.yaml.
+plugins:
+  - parentwork
+
+musicbrainz:
+  enabled: true
+  searchlimit: 5
+  # GENRES: deliberately OFF, and this is a contract, not a preference.
+  #
+  # MusicBrainz assigns its own genre vocabulary. The Pansofia period is a
+  # CRITICAL VERDICT about one work (named critic + publication + date), and a
+  # work with no verdict is allowed to have NO period. Letting the musicbrainz
+  # plugin write `genre` would fill the single filterable period field with an
+  # aggregate guess, which is exactly what the period rule forbids
+  # (docs/research/classical-period-critical-sources.md, S10).
+  #
+  # Consequence, accepted: beets does not touch `genre`. Periods arrive later,
+  # from curated verdicts, through the applier (T10/T11).
+  genres: no

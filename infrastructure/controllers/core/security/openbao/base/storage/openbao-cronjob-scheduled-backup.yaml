@@ -39,6 +39,22 @@ spec:
   jobTemplate:
     spec:
       template:
+        metadata:
+          # Functional layer (ADR-045 §4.2, label-placement-protocol §3.3): narrow
+          # pod-template keys, never the Kustomization governance layer.
+          #  - component: read by cnp-openbao-snapshot-backup (egress to the API on
+          #    :8200) and by the `snapshot-backup` ingress allowlist in
+          #    cnp-openbao-core. Deliberately WITHOUT `app.kubernetes.io/name:
+          #    openbao`: that would graft these short-lived job pods onto
+          #    cnp-openbao-core's whole egress budget (raft 8201, kube-apiserver,
+          #    host 443/6443) for a two-leg job.
+          #  - requires-s3: pod half of the RustFS contract
+          #    (ccnp-rustfs-s3-access: namespace label athanor.io/s3-client on
+          #    openbao + this key). Without it the s3-uploader has no egress to
+          #    rustfs:9000 under the cluster baseline.
+          labels:
+            app.kubernetes.io/component: "snapshot-backup"
+            athanor.io/requires-s3: "true"
         spec:
           serviceAccountName: openbao-backup-sa
           automountServiceAccountToken: true
@@ -80,6 +96,18 @@ spec:
               args:
                 - >
                   aws s3 cp /share/openbao-$(date +%F).snap s3://athanor-backups/openbao/openbao-$(date +%F).snap --endpoint-url http://rustfs.rustfs.svc.cluster.local:9000
+              resources:
+                # Efímero (docs/conventions/hardware-limits.md, doctrina de tarea
+                # esporádica): un solo `s3 cp` del snapshot del día y exit, sin
+                # estado propio. 10m/32Mi = 0.125% de CPU y 0.11% del budget
+                # 8000m/28Gi. El `snapshotter` (initContainer) quedó fuera de
+                # este lote: el gate sólo registra containers de un CronJob.
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
               volumeMounts:
                 - name: snapshot-share
                   mountPath: /share

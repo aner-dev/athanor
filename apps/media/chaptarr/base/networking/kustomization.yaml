@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Phase A ships ONE policy object: the standalone CNP. No route-http.yaml and
+# no reference-grant.yaml — the pilot has no HTTPRoute (port-forward only,
+# README.md "Access") and no reference toward another app, so both files would
+# be invented surface rather than wiring. Adding them is the first manifest
+# step of Phase B, not a placeholder to keep.
+resources:
+  - cnp.yaml

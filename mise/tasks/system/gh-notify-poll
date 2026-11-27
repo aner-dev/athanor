@@ -2,16 +2,23 @@
 #MISE description="Poll GitHub notifications (C3 classic PAT) and print new thread ids"
 #MISE alias="gh:notify:poll"
 #
-# Requires the C3 credential (classic PAT, `notifications` scope only) in
-# GH_TOKEN or GITHUB_TOKEN, and the agent profile in GH_CONFIG_DIR. Prints
-# one "<id>\t<updated_at>" line per NEW thread; the ntfy pipeline consumes
-# those lines. Dedupe is by thread id + updated_at, kept in a state file.
+# Agent-safe and OpenBao-only: the C3 credential (classic PAT, `notifications`
+# scope only) is materialized from `secret/data/host/agent/gh` (property
+# `github_notifications_token`) by scripts/gh-harness.sh and handed to the
+# child process as GH_TOKEN. The OS keyring is never read, so a poll raises no
+# KeePassXC dialog; the keyring is reachable only by asking for it, with
+# `--credential human`.
+#
+# Prints one "<id>\t<updated_at>" line per NEW thread; the ntfy pipeline
+# consumes those lines. Dedupe is by thread id + updated_at, kept in a state
+# file. The `# token-expiry:` line goes to stderr.
 #
 #   mise run gh:notify:poll
 #   mise run gh:notify:poll -- --since 2026-10-01T00:00:00Z
 #
+# Requires BAO_TOKEN once per shell: eval "$(mise run bao:auth)".
 # Normative source: docs/conventions/github-cli-standard.md, section 2 (C3).
 
 set -euo pipefail
 
-exec scripts/gh-harness.sh notify-poll "$@"
+exec scripts/gh-harness.sh --credential c3 notify-poll "$@"

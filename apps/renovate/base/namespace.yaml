@@ -9,6 +9,10 @@ metadata:
     # any Gateway (same shape as ddns-updater: CronJob, no ingress, no
     # HTTPRoute, no external exposure). Alerts ride the cluster pipeline.
     reloader.stakater.com/auto: "true"
+    # Internal CA trust (ADR-070, label-gated): trust-manager writes the
+    # athanor-homelab-root-ca-bundle secret here; the CronJob mounts it for
+    # Node (NODE_EXTRA_CA_CERTS) + git (GIT_SSL_CAINFO) TLS to the Gateway.
+    trust.athanor.io/root-ca: "true"
     # --- 2. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"

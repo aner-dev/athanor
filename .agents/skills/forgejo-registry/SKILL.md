@@ -68,7 +68,10 @@ are dead names from previous generations — never use, never reintroduce.
 - Lifetime trap: `podman login` defaults to the runtime file (tmpfs, wiped on
   reboot), so a plain re-login is NOT durable.
 - Persistent re-login: `REGISTRY_AUTH_FILE=~/.config/containers/auth.json mise run podman-login`
-  (PAT from KeePassXC via secret-tool, `--password-stdin`, never prints values).
+  (PAT read from OpenBao `secret/data/host/agent/gt` property
+  `forgejo_registry_token`, `--password-stdin`, never prints values — no
+  `secret-tool` lookup, no KeePassXC pop-up:
+  `docs/conventions/host-credential-standard.md`).
 - Verification: `podman manifest inspect <registry>/<org>/<image>@sha256:<digest>`.
   Benign `Treating single images as manifest lists is not implemented` means auth
   is OK (manifest returned); real failure

@@ -1,0 +1,28 @@
+# A Gateway API Gateway of our own, so the lane exercises the exact path the
+# cluster uses (GatewayClass cilium -> cilium-envoy -> transparent proxy to the
+# backend) without touching either production Gateway. Plain HTTP on purpose:
+# TLS termination is a listener-level invariant already covered structurally
+# (docs/guides/gateway-backends-hierarchy.md), and the mark-clobber class being
+# reproduced lives below TLS.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: l7-pipeline
+  namespace: l7-pipeline
+  labels:
+    app.kubernetes.io/part-of: gateway-l7-pipeline
+spec:
+  gatewayClassName: cilium-l7-lane
+  infrastructure:
+    labels:
+      # Propagated onto the generated Service, which is how the VIP pool and the
+      # L2 announcement policy both find it (production labels its Gateways the
+      # same way).
+      l7-pipeline.athanor.io/l2-announced: "true"
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same

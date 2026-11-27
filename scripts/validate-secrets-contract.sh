@@ -45,8 +45,8 @@ else
 fi
 
 printf '\n== 3. contract ConfigMap render ==\n'
-if ! rendered="$(kustomize build secrets 2>&1)"; then
-  fail "kustomize build secrets"
+if ! rendered="$(kustomize build contracts 2>&1)"; then
+  fail "kustomize build contracts"
   printf '%s\n' "${rendered}" | head -5 | sed 's/^/      /'
 elif ! grep -q '^kind: ConfigMap$' <<<"${rendered}" \
   || ! grep -q 'name: secret-payload-contract' <<<"${rendered}"; then

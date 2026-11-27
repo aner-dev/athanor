@@ -11,10 +11,54 @@ spec:
   hostnames:
     - "headplane.athanor.local"
   rules:
+    # Root has no content: the app serves the console under /admin/
+    # (basename router) and answers 404 elsewhere. Redirect bare / there.
+    - matches:
+        - path:
+            type: Exact
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /admin/
+            statusCode: 302
     - matches:
         - path:
             type: PathPrefix
             value: /
+      # T5 (ADR-119 §4): edge ExternalAuth in front of headplane's own admin
+      # login — the console is browser-only. The Exact `/` RequestRedirect rule
+      # above stays ungated on purpose: it serves no backend, and the redirect
+      # target (/admin/) is matched by THIS rule, so the browser is sent to the
+      # IdP before the console renders. Unreachable Authelia ⇒ 403 (no
+      # failOpen in the CRD); break-glass = revert this block.
+      # Cross-namespace backendRef ⇒ reference-grant.yaml in the authelia
+      # namespace names the `headplane` namespace (it does).
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401, never the 302 login redirect (post-#425 proof).
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
       backendRefs:
         - name: headplane-headplane
           port: 3000

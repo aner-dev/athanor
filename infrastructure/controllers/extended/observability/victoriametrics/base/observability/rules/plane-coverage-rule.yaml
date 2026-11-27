@@ -21,7 +21,12 @@ metadata:
 spec:
   groups:
     - name: plane.coverage.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): `up{}` freshness checks
+      # with `for: 5m..10m`, so the tick sits inside the burn-in and halving it
+      # costs at most 30s of detection while halving the query arrival rate at
+      # the TSDB. plane.lifecycle.rules below is already 60s for the same
+      # reason; this makes the coverage family match it.
+      interval: 60s
       labels:
         alertgroup: observability
       rules:
@@ -73,24 +78,53 @@ spec:
       labels:
         alertgroup: observability
       rules:
-        # The backup that silently stopped is worse than no backup: the
-        # metrics TSDB had no backup for 80 days and nothing said so. The
-        # window is 25h against a 24h schedule, so one missed run is
-        # tolerated and two are not. The absent arm covers the case where
-        # the CronJob has NEVER succeeded - a metric that does not exist
-        # yet is not a fresh metric.
+        # B8/T5.3/T5.5: three different facts, three different alerts.
+        #
+        # kube-state-metrics exports kube_cronjob_status_last_successful_time
+        # only AFTER the first successful Job, so a rule that folds "the series
+        # is absent" into a staleness check fires forever on a backup that
+        # never worked. That is exactly what happened: vm-backup-athanor
+        # reported "stale" for 104 days while its real state was "never ran",
+        # and a permanently red critical is indistinguishable from noise.
+        # Never add an absent() arm back to the staleness rule: absence is
+        # state (a), not staleness.
+        # The 25h window against a 24h schedule tolerates one missed run.
+        - alert: MetricsBackupNeverSucceeded
+          expr: |
+            (time() - sum by (namespace, cronjob) (kube_cronjob_created{namespace="victoriametrics", cronjob="vm-backup-athanor"}) > 90000)
+              unless on (namespace, cronjob)
+            sum by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="vm-backup-athanor"})
+          for: 15m
+          labels:
+            severity: critical
+            job: "vm-backup-athanor"
+          annotations:
+            summary: "The VictoriaMetrics backup has never completed a run"
+            description: "vm-backup-athanor has existed for more than 25 hours without a single successful Job, so there is no snapshot of the metrics TSDB in RustFS at all. This is a wiring or scheduling failure, not staleness: check whether the CronJob is creating Jobs before looking at S3."
+
         - alert: MetricsBackupStale
           expr: |
-            (time() - kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="vm-backup-athanor"} > 90000)
-            or
-            absent(kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="vm-backup-athanor"})
+            time() - sum by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="vm-backup-athanor"}) > 90000
           for: 15m
           labels:
             severity: critical
             job: "vm-backup-athanor"
           annotations:
             summary: "The VictoriaMetrics backup is stale"
-            description: "The vm-backup-athanor CronJob has not completed successfully in the last 25 hours. The metrics TSDB has no fresh snapshot in RustFS."
+            description: "The last successful vm-backup-athanor Job is more than 25 hours old, so the snapshot in RustFS is not fresh. It has succeeded before, so the wiring works and the regression is recent."
+
+        # If the object itself disappears, both rules above go silent - which
+        # would make "delete the CronJob" a way to mute the backup alerts.
+        - alert: MetricsBackupCronJobMissing
+          expr: |
+            absent(kube_cronjob_created{namespace="victoriametrics", cronjob="vm-backup-athanor"})
+          for: 15m
+          labels:
+            severity: critical
+            job: "vm-backup-athanor"
+          annotations:
+            summary: "The VictoriaMetrics backup CronJob does not exist"
+            description: "kube-state-metrics reports no CronJob named vm-backup-athanor in namespace victoriametrics, so nothing schedules the metrics snapshot and no freshness rule has anything to read."
 
         # The TSDB volume is 20Gi and retention is 3M: the disk fills long
         # before the retention window ends if the series count grows.

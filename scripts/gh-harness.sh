@@ -34,33 +34,44 @@
 #   gh-harness whoami
 #   gh-harness issue-new --repo OWNER/NAME --title "..." --body-file BODY.md
 #   gh-harness issue-new --repo OWNER/NAME --title "..." --body-file BODY.md --publish
-#   gh-harness issue-new --profile human --repo OWNER/NAME --title "..." --body-file BODY.md
 #   gh-harness notify-poll [--since ISO8601] [--state-file PATH]
 #   gh-harness notify-push [--since ISO8601] [--state-file PATH]
-#   gh-harness --credential c1a run api user
-#   gh-harness --credential c3 notify-poll
+#   gh-harness --credential c1 run api user
+#   gh-harness issue-new --profile human --repo OWNER/NAME --title "..." --body-file BODY.md
 #
 # Credential classes (--credential):
-#   human  the active profile, no token materialized (default)
+#   human  the active profile, no token materialized — the OS keyring path.
+#          Never a default: it is reachable only when asked for explicitly,
+#          with --credential human or --profile human.
 #   c1     the human credential, read from OpenBao and handed to the child
 #          process as GH_TOKEN; the agent profile is forced. Use it when the
-#          human's interactive gh must not touch the OS keyring.
-#   c1a    the agent issue-filer credential, same mechanism
-#   c3     the agent notifications credential, same mechanism
+#          human's interactive gh must act from OpenBao, not the OS keyring.
+#   c1a    the agent issue-filer credential, same mechanism (default for
+#          whoami, issue-new and run)
+#   c3     the agent notifications credential, same mechanism (default for
+#          notify-poll and notify-push)
+#   broker the GitHub App material, for `token` only (default for token)
+#
+# Defaults are agent-first: a subcommand with no --credential resolves to the
+# OpenBao class above, and a failed OpenBao read is fatal — it names the
+# record path and the property and never falls back to the keyring. The
+# human/keyring path still works, explicitly.
 #
 # Environment:
 #   GH_CONFIG_DIR  profile dir (default: $HOME/.config/gh)
 #   GH_HOST        target host (default: github.com, allowlisted)
-#   GH_HARNESS_PROFILE  profile selector: human | agent (default: human)
 #   GH_HARNESS_STATE_DIR  dedupe state dir (default: $XDG_STATE_HOME/gh-harness)
 #   NTFY_URL  ntfy topic URL for notify-push (required there, never printed)
 #   GH_AGENT_TOKEN_PATH  OpenBao KVv2 record holding the agent credentials
-#   BAO_ADDR / BAO_TOKEN  OpenBao endpoint and token (eval "$(mise run bao:auth)")
+#   BAO_ADDR / BAO_TOKEN  OpenBao endpoint and token (eval "$(mise run bao:auth)",
+#                         or the 6h cached child: mise run cluster:bao-session)
 set -euo pipefail
 
 readonly ALLOWED_HOSTS="github.com"
 readonly HUMAN_PROFILE="$HOME/.config/gh"
 readonly AGENT_PROFILE="$HOME/.config/gh-agent"
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # Host-plane agent material. The record lives in OpenBao (the repo's
 # machine-material home); one record, one property per credential class.
@@ -79,7 +90,13 @@ profile_dir="${GH_CONFIG_DIR:-$HUMAN_PROFILE}"
 profile_name="custom"
 host="${GH_HOST:-github.com}"
 state_dir="${GH_HARNESS_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/gh-harness}"
-credential_class="human"
+credential_class=""
+# Human-readable origin of the materialized credential (record path +
+# property, never a value). Empty on the human/keyring path.
+credential_origin=""
+# Where BAO_TOKEN came from: none (unset, no cache), env (the caller set it),
+# or cache (adopted from the 6h read-only session child). Names only.
+session_source="none"
 # broker mode: when --credential broker, we mint installation tokens
 broker_mode=0
 
@@ -92,7 +109,31 @@ die() {
 }
 
 usage() {
-  sed -n '/^# Usage:/,/^# Environment:/p' "$0" | sed 's/^# \{0,1\}//'
+  # The header owns the only `# Usage:` block. Stop at its `# Environment:`
+  # sentinel: later comment blocks in this file (cmd_token's) also start with
+  # `# Usage:` and must not leak into --help.
+  awk '/^# Usage:/{seen=1} seen{print} /^# Environment:/{exit}' "$0" | sed 's/^# \{0,1\}//'
+}
+
+adopt_session_token() {
+  # Session cache first (docs/conventions/host-credential-standard.md §4/§6):
+  # while a 6h read-only child minted by `mise run cluster:bao-session` is live,
+  # the agent lookups below run with no KeePassXC dialog. scripts/bao-session.sh
+  # owns that file, its 0600 rule, its path and its reuse floor, so none of that
+  # is re-implemented here; the helper never mints and never touches the keyring.
+  if [[ -n "${BAO_TOKEN:-}" ]]; then
+    if [[ "${session_source}" == "none" ]]; then
+      session_source="env"
+    fi
+    return 0
+  fi
+  [[ -x "${script_dir}/bao-session.sh" ]] || return 0
+  local session
+  session="$(bash "${script_dir}/bao-session.sh" token 2>/dev/null || true)"
+  [[ -n "${session}" ]] || return 0
+  export BAO_TOKEN="${session}"
+  unset session
+  session_source="cache"
 }
 
 preflight() {
@@ -112,8 +153,11 @@ preflight() {
     # agent profile silently acts as the human account. (Verified with gh
     # 2.102.0: GH_CONFIG_DIR=<empty> + GH_HOST=github.com authenticates as
     # the human login; without GH_HOST it reports no login.)
-    if ! profile_owns_host; then
-      die 2 "profile '${profile_name}' (${profile_dir}) has no hosts.yml entry for ${host} — gh would fall back to the OS keyring credential for that host and cross the profile boundary. Provision the profile (gh auth login against ${profile_dir}) or export a token explicitly."
+    # The broker class talks to the GitHub API with its own App material and
+    # never runs `gh`, so a gh profile (and the keyring entry behind it) is
+    # not a precondition there.
+    if [[ "${broker_mode}" -eq 0 ]] && ! profile_owns_host; then
+      die 2 "profile '${profile_name}' (${profile_dir}) has no hosts.yml entry for ${host} — gh would fall back to the OS keyring credential for that host and cross the profile boundary. Pass --credential c1a/c3 (OpenBao only, no profile needed) or, for the human path, provision the profile (gh auth login against ${profile_dir})."
     fi
   fi
 
@@ -139,7 +183,13 @@ cmd_whoami() {
     # and the acting account instead of the account list.
     local source="GITHUB_TOKEN"
     [[ -n "${GH_TOKEN:-}" ]] && source="GH_TOKEN"
-    printf 'credential: env (%s)\n' "${source}"
+    if [[ -n "${credential_origin}" ]]; then
+      # Materialized from OpenBao: name the record and the property, never the
+      # value. This is the verification-by-effect line for the agent path.
+      printf 'credential: %s\n' "${credential_origin}"
+    else
+      printf 'credential: env (%s)\n' "${source}"
+    fi
     printf 'account: %s\n' "$(acting_account || echo unknown)"
     return 0
   fi
@@ -187,8 +237,10 @@ cmd_issue_new() {
     printf 'profile: %s\n' "${profile_name} (${profile_dir})"
     printf 'account: %s\n' "${account:-unknown}"
     printf '\nPre-draft checks (run before confirm):\n'
-    printf '  duplicate search: gh search issues --repo %s <keywords>  (paste top-5 hits into the draft)\n' "${repo}"
-    printf '  YAML form check:  gh api repos/%s/contents/.github/ISSUE_TEMPLATE  (honor template_choices/form frontmatter; fall back to the 6-section body; never invent required answers)\n' "${repo}"
+    # The suggested follow-ups go through this wrapper with the credential
+    # this run resolved: a bare `gh` here would read the OS keyring.
+    printf '  duplicate search: scripts/gh-harness.sh --credential %s run search issues --repo %s <keywords>  (paste top-5 hits into the draft)\n' "${credential_class}" "${repo}"
+    printf '  YAML form check:  scripts/gh-harness.sh --credential %s run api repos/%s/contents/.github/ISSUE_TEMPLATE  (honor template_choices/form frontmatter; fall back to the 6-section body; never invent required answers)\n' "${credential_class}" "${repo}"
     printf '\nRe-run with --publish only after an explicit human confirmation of\nrepo + title + body.\n'
     return 0
   fi
@@ -354,26 +406,40 @@ acting_account() {
   printf '%s\n' "${login}"
 }
 
+agent_token_path() {
+  printf '%s' "${GH_AGENT_TOKEN_PATH:-${AGENT_TOKEN_PATH_DEFAULT}}"
+}
+
+agent_property_for() {
+  # One record, one property per credential class.
+  case "$1" in
+    c1) printf '%s' "${GH_AGENT_TOKEN_PROPERTY_C1:-${AGENT_TOKEN_PROPERTY_C1}}" ;;
+    c1a) printf '%s' "${GH_AGENT_TOKEN_PROPERTY_C1A:-${AGENT_TOKEN_PROPERTY_C1A}}" ;;
+    c3) printf '%s' "${GH_AGENT_TOKEN_PROPERTY_C3:-${AGENT_TOKEN_PROPERTY_C3}}" ;;
+    *) die 2 "unknown credential class: $1" ;;
+  esac
+}
+
 resolve_agent_token() {
   # Reads one agent credential from OpenBao and returns it on stdout.
   # The value is captured by the caller into a variable and handed to the
   # child process as an env var; it is never logged and never printed by the
   # harness itself.
   local class="$1"
-  local path="${GH_AGENT_TOKEN_PATH:-${AGENT_TOKEN_PATH_DEFAULT}}"
-  local property
-  case "${class}" in
-    c1) property="${GH_AGENT_TOKEN_PROPERTY_C1:-${AGENT_TOKEN_PROPERTY_C1}}" ;;
-    c1a) property="${GH_AGENT_TOKEN_PROPERTY_C1A:-${AGENT_TOKEN_PROPERTY_C1A}}" ;;
-    c3) property="${GH_AGENT_TOKEN_PROPERTY_C3:-${AGENT_TOKEN_PROPERTY_C3}}" ;;
-    *) die 2 "unknown credential class: ${class}" ;;
-  esac
+  local path property
+  path="$(agent_token_path)"
+  property="$(agent_property_for "${class}")"
 
   command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+  adopt_session_token
+  # Explicit gate: before this, an unset token fell through to the read and sent
+  # an unauthenticated request at the vault. Refuse first, name the fix.
+  [[ -n "${BAO_TOKEN:-}" ]] \
+    || die 2 "BAO_TOKEN is unset and no live session cache exists — one authorized pop-up: run 'mise run cluster:bao-session' (mints the 6h read-only child and caches it 0600) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell, then retry"
 
   local raw
-  if ! raw="$(bao kv get -format=json -mount=secret "${path}" 2>/dev/null)"; then
-    die 2 "cannot read the agent credential from OpenBao (${path}) — check BAO_ADDR (${BAO_ADDR:-unset}), BAO_TOKEN (eval \"\$(mise run bao:auth)\") and that the OpenBao port-forward is up"
+  if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
+    die 2 "cannot read property '${property}' from OpenBao (${path}) — the agent path has no keyring fallback. Check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN: run 'mise run cluster:bao-session' (one authorized pop-up, 6h read-only child cached 0600) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell. Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed). The manual forward is break-glass only, when the route itself is down: kubectl port-forward -n openbao svc/openbao-openbao 8200:8200"
   fi
 
   local value
@@ -397,10 +463,28 @@ materialize_agent_credential() {
   fi
   export GH_TOKEN="${token}"
   unset token
+  credential_origin="OpenBao $(agent_token_path) property $(agent_property_for "${class}")"
   # The agent credential never lives in the keyring: the keyring slot belongs
   # to the human login for this (host, account) pair.
   profile_dir="${AGENT_PROFILE}"
   profile_name="agent"
+}
+
+default_credential_class() {
+  # Agent-first default, per subcommand. `${2}` is the explicitly requested
+  # profile, and `--profile human` is the explicit opt-in to the keyring path,
+  # so it pins the human class even when the subcommand default is agent-side.
+  local sub="$1" explicit_profile="${2:-}"
+  if [[ "${explicit_profile}" == "human" ]]; then
+    printf 'human'
+    return 0
+  fi
+  case "${sub}" in
+    notify-poll|notify-push) printf 'c3' ;;
+    whoami|issue-new|run) printf 'c1a' ;;
+    token) printf 'broker' ;;
+    *) printf 'human' ;;
+  esac
 }
 
 # ---- GitHub App Token Broker (T3) -------------------------------------------
@@ -451,10 +535,11 @@ cmd_token() {
   # Read broker credentials from OpenBao
   local path="${GH_AGENT_TOKEN_PATH:-${BROKER_TOKEN_PATH_DEFAULT}}"
   command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+  adopt_session_token
 
   local raw
-  if ! raw="$(bao kv get -format=json -mount=secret "${path}" 2>/dev/null)"; then
-    die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR, BAO_TOKEN (eval \"$(mise run bao:auth)\") and port-forward"
+  if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
+    die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR and BAO_TOKEN (run 'mise run cluster:bao-session' for the 6h read-only child, or eval \"\$(mise run bao:auth)\" for a root token). Connectivity first move is the declarative route (BAO_ADDR=https://bao.athanor.local); the manual port-forward is break-glass only"
   fi
 
   local private_key app_id installation_id
@@ -527,14 +612,14 @@ main() {
   # Global flags (--profile, --credential) may appear before OR after the
   # subcommand; the first non-flag argument is the subcommand and everything
   # else belongs to it.
-  local rest=() arg sub=""
+  local rest=() arg sub="" explicit_profile="" cred_set=0
   while [[ $# -gt 0 ]]; do
     arg="$1"
     case "${arg}" in
-      --profile) select_profile "${2:-}"; shift 2 ;;
-      --profile=*) select_profile "${arg#--profile=}"; shift ;;
-      --credential) credential_class="${2:-}"; shift 2 ;;
-      --credential=*) credential_class="${arg#--credential=}"; shift ;;
+      --profile) explicit_profile="${2:-}"; select_profile "${2:-}"; shift 2 ;;
+      --profile=*) explicit_profile="${arg#--profile=}"; select_profile "${arg#--profile=}"; shift ;;
+      --credential) credential_class="${2:-}"; cred_set=1; shift 2 ;;
+      --credential=*) credential_class="${arg#--credential=}"; cred_set=1; shift ;;
       *)
         if [[ -z "${sub}" ]]; then
           sub="${arg}"
@@ -545,6 +630,15 @@ main() {
     esac
   done
   set -- "${rest[@]:-}"
+
+  # Agent-first: with no --credential the subcommand decides (see
+  # default_credential_class). Nothing here can wander into the keyring by
+  # omission — `human` has to be asked for by name.
+  if [[ "${cred_set}" -eq 0 ]]; then
+    credential_class="$(default_credential_class "${sub}" "${explicit_profile}")"
+  elif [[ "${explicit_profile}" == "human" && "${credential_class}" != "human" ]]; then
+    die 2 "--profile human conflicts with --credential ${credential_class}: the human profile is the keyring path, and ${credential_class} materializes from OpenBao with the agent profile forced"
+  fi
 
   # The credential class is resolved BEFORE the preflight: materializing the
   # agent credential forces the agent profile, and the preflight's rules are

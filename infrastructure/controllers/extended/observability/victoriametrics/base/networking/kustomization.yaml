@@ -3,4 +3,7 @@ kind: Kustomization
 
 resources:
   - cnp.yaml
+  # The fqdn-egress-canary CronJob's own policy: `toFQDNs` — the only lane
+  # that lets its probe through, so a broken FQDN path fails the probe.
+  - cnp-fqdn-egress-canary.yaml
   - route-http.yaml

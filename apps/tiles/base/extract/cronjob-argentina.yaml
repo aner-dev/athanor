@@ -1,0 +1,212 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tiles-extract-argentina
+  namespace: tiles
+  labels:
+    app.kubernetes.io/name: tiles-extract
+    app.kubernetes.io/part-of: decloud-stack
+spec:
+  # DECISION (2026-11-18, odd/tasks/decloud-tiles-cron.md): monthly, not
+  # one-shot-with-a-manual-delete. The first build proved the pipeline; from
+  # here the archive drifts from OSM reality every day it is not rebuilt, and
+  # a schedule removes the "someone remembers to rebuild" failure mode. OSM
+  # data for a country moves slowly enough that monthly is honest; weekly
+  # would spend ~7 min of node CPU + a 743 MB rewrite for no navigational gain.
+  schedule: "0 4 1 * *" # 04:00 on the 1st, quiet hours, after the nightly backups
+  timeZone: America/Argentina/Buenos_Aires
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  # Keep two finished runs for forensics; the archive itself lives on the PVC.
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      # A failed build must not retry into a half-built archive: the next
+      # scheduled run is the retry, and the init container starts clean.
+      backoffLimit: 0
+      # Long enough to cover a slow Geofabrik mirror without hanging a slot.
+      activeDeadlineSeconds: 5400
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: tiles-extract
+            app.kubernetes.io/part-of: decloud-stack
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 101
+            fsGroup: 101
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # Deterministic fetch: the URL is pinned in git, not resolved by
+            # planetiler's --download path (which would hide the source host).
+            - name: fetch
+              # Molde: observability canary cronjob (curlimages/curl pin).
+              image: docker.io/curlimages/curl@sha256:ed154ad601683a2a85f8634398a6fbefd64d624df7b8432bbad512f8b8bfbf93
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  # Layout: the claim root holds build inputs; ONLY /data/tiles is
+                  # published (the serving pod mounts it as its document root).
+                  mkdir -p /data/tiles /data/build
+                  # One-time migration from the flat layout that served the pbf
+                  # and planetiler's tmp next to the archive.
+                  for legacy in argentina.pmtiles argentina-latest.osm.pbf tile_weights.tsv.gz; do
+                    if [ -f "/data/$legacy" ]; then
+                      dest=/data/build
+                      [ "$legacy" = "argentina.pmtiles" ] && dest=/data/tiles
+                      echo "migrating legacy /data/$legacy -> $dest/"
+                      mv -f "/data/$legacy" "$dest/"
+                    fi
+                  done
+                  [ -d /data/data ] && mv -f /data/data /data/build/data 2>/dev/null || true
+                  [ -d /data/tmp ] && mv -f /data/tmp /data/build/tmp 2>/dev/null || true
+                  # Vendor the browser assets ONCE, pinned by version AND digest.
+                  # From here the browser only talks to this origin: a CDN fetch
+                  # per visit would leak the visit to a third party.
+                  fetch_pinned() {
+                    url="$1"; dest="$2"; want="$3"
+                    if [ -s "$dest" ] && [ "$(sha256sum "$dest" | cut -d' ' -f1)" = "$want" ]; then
+                      echo "vendor ok: $dest"
+                      return 0
+                    fi
+                    echo "vendor fetch: $url"
+                    curl -fsSL --retry 3 --retry-delay 5 -o "$dest.part" "$url"
+                    got=$(sha256sum "$dest.part" | cut -d' ' -f1)
+                    if [ "$got" != "$want" ]; then
+                      echo "vendor digest mismatch for $url: got $got want $want" >&2
+                      rm -f "$dest.part"
+                      return 1
+                    fi
+                    mv -f "$dest.part" "$dest"
+                  }
+                  mkdir -p /data/tiles/vendor
+                  fetch_pinned https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js \
+                    /data/tiles/vendor/maplibre-gl.js \
+                    be9633c4d870e26fb37f1cfe5c5a77181667114003ea16207ac7850d8da8add1
+                  fetch_pinned https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css \
+                    /data/tiles/vendor/maplibre-gl.css \
+                    576b085fdd9487a65a19215328c1e086c07ce5bf6da09b666b3806d3d008dae9
+                  fetch_pinned https://cdn.jsdelivr.net/npm/pmtiles@3.2.1/dist/pmtiles.js \
+                    /data/tiles/vendor/pmtiles.js \
+                    367c19f8936d1d6c1b1820b0dee053f793fc29277655c3e471f5ed4d37b5f045
+                  # Glyphs: SDF PBF ranges, 256 code points each. Spanish lives
+                  # entirely in 0-255 (Latin-1 Supplement); 256-511/768-1023
+                  # cover Latin Extended and 8192-8447 typographic quotes and
+                  # dashes. ~345 KB for the whole Latin quad — the reason this is
+                  # a DIRECTORY and not a glyph SERVER: tileserver-gl is 282 MB
+                  # and Martin is a workload to audit, for zero gain at one font.
+                  glyph_dir="/data/tiles/fonts/Noto Sans Regular"
+                  mkdir -p "$glyph_dir"
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/0-255.pbf' \
+                    "$glyph_dir/0-255.pbf" \
+                    62c6d49b15fa836eb6aa45e259c7ca6762f44b011b09e47776efbe4a6db1b397
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/256-511.pbf' \
+                    "$glyph_dir/256-511.pbf" \
+                    2eca7561f9f566bcacfda5dd04fb5880baec1328ec0f5484678289a13994de8a
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/768-1023.pbf' \
+                    "$glyph_dir/768-1023.pbf" \
+                    537ccbee79180f4f8b3f6d2bdd27df979260ce1a0358c40d7aa7db505d9b03aa
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/8192-8447.pbf' \
+                    "$glyph_dir/8192-8447.pbf" \
+                    8ea977a587352fe31b4159ffdbc9a40be79056f2472017c742ea1e4a931864b9
+                  target=/data/build/argentina-latest.osm.pbf
+                  # A previous artifact blocks the rebuild (planetiler refuses an
+                  # existing output unless --force, and --force also disables its
+                  # disk/RAM preflight). Remove it unconditionally: this run
+                  # exists to produce the archive, so whatever is there is
+                  # superseded. Measured 2026-11-18: the OOM run left a partial
+                  # large enough to escape a "truncated" heuristic and blocked
+                  # the next attempt, costing a whole run.
+                  # Same volume, mounted here at /data; the serving path is the
+                  # sibling mount /usr/share/nginx/html.
+                  out=/data/tiles/argentina.pmtiles
+                  if [ -f "$out" ]; then
+                    size=$(wc -c < "$out")
+                    echo "removing previous archive ($size bytes) before rebuild"
+                    rm -f "$out"
+                  fi
+                  # Re-fetch only when the pbf is older than the schedule window:
+                  # a same-day rerun (debug, retry) must not re-download 436 MB.
+                  if [ -s "$target" ] && [ -n "$(find "$target" -mtime -1 2>/dev/null)" ]; then
+                    echo "pbf is fresh ($(wc -c < "$target") bytes); skipping fetch"
+                    exit 0
+                  fi
+                  echo "fetching Geofabrik argentina-latest.osm.pbf"
+                  curl -fsSL --retry 3 --retry-delay 5 -o "$target.part" \
+                    https://download.geofabrik.de/south-america/argentina-latest.osm.pbf
+                  mv "$target.part" "$target"
+                  echo "fetched $(wc -c < "$target") bytes"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: false
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+          containers:
+            - name: planetiler
+              # planetiler 0.10.2 (= release), multi-arch index digest.
+              image: ghcr.io/onthegomap/planetiler@sha256:cf32202dbc001a9ab4bc11534b642b13de3798179817da8558e567a3d13dd403
+              # Downloads land in ./data/sources; on the PVC they survive a retry.
+              workingDir: /data/build
+              env:
+                # README's 0.5× the .osm.pbf is a FLOOR, not a fit: measured
+                # 2026-11-18, Argentina (436 MB pbf) died with
+                # `java.lang.OutOfMemoryError: Java heap space` in the osm stage
+                # at -Xmx1g. 2g completes the read phase with headroom; the pod
+                # limit covers heap + off-heap (mmap/sparse_array) + page cache.
+                - name: JAVA_TOOL_OPTIONS
+                  value: "-Xmx2g"
+              args:
+                # The OpenMapTiles profile needs three global auxiliary datasets
+                # (lake_centerline, water_polygons, natural_earth) on top of the
+                # country pbf: measured 2026-11-18 — without --download the build
+                # dies on "data/sources/lake_centerline.shp.zip does not exist".
+                # With --osm-path given it does NOT re-fetch the country extract.
+                - --download
+                - --osm-path=/data/build/argentina-latest.osm.pbf
+                - --output=/data/tiles/argentina.pmtiles
+                - --tmpdir=/data/build/tmp
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 2Gi
+                # heap 2g + off-heap sparsearray/mmap + OS page cache for the
+                # tmp store. 4Gi was enough for neither at -Xmx1g.
+                limits:
+                  cpu: "4"
+                  memory: 6Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: false
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                # One mount: build inputs and published output both live on the
+                # claim, separated by directory (the serving pod mounts only
+                # the `tiles` subtree).
+                - name: data
+                  mountPath: /data
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                # Chart-provisioned claim (global.fullnameOverride: tiles).
+                claimName: tiles

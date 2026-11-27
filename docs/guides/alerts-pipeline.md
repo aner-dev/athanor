@@ -1,7 +1,10 @@
 # Cluster alerts pipeline — producers, transport, and the why
 
 The `athanor` incident-response path: two independent producer lanes converge
-on one self-hosted `ntfy` sink, and the maintainer's phone is the last hop.
+on one self-hosted `ntfy` sink, and that sink has two consumers — the
+maintainer's phone and, since 2026-11-13, an attended read-only agent lane that
+reads the four alert topics and proposes next actions but never acts
+([agent ntfy reader](agent-ntfy-reader.md)).
 This guide records **why** the pipeline is shaped this way, with `file:line` or
 live evidence per claim. Topic and credential rules live in
 [ntfy topics and auth](../conventions/ntfy-topics-and-auth.md); the workload
@@ -19,12 +22,14 @@ flowchart LR
     end
     SINK[ntfy :8080<br/>deny-all + require-login]
     PHONE[phone · native ntfy app]
+    AGENT[agent-reader · attended CLI<br/>report-only]
     WATCH[workstation cron watchers]
     EXTERNAL[external ntfy.sh topic]
 
     NC -->|generic Provider, Bearer header| SINK
     VMA -->|3 webhook receivers, Bearer| SINK
     SINK --> PHONE
+    SINK -->|poll, report-only| AGENT
     WATCH --> EXTERNAL
 ```
 
@@ -139,7 +144,12 @@ The absent arm keeps the job's identity: a rule carrying an
 absent branch fires with no job and a receiver that routes by job cannot tell
 which target went missing. The contract is mechanical and enforced by
 `scripts/check-vmrules.sh` (C1 absence arm, C2 static job label, C3
-alertgroup, C4 unique names, C5 inventory coverage); the scrape inventory
+alertgroup, C4 unique names, C5 inventory coverage). Ojo con el alcance de C3: el
+`alertgroup` declarado en `spec.groups[].labels` llega a la alerta como
+`exported_alertgroup` (vmalert es dueño de la key `alertgroup`) y por lo tanto
+**no rutea** — la alerta cae en el receiver `blackhole`. La forma que rutea es
+`severity: critical` o el label `namespace` por-alerta; medido 2026-11-11 y
+re-medido 2026-11-13 durante la prueba de entrega.; the scrape inventory
 (`tests/observability/expected-targets.yaml`) is the SSOT for what MUST be
 scraped.
 
@@ -153,7 +163,7 @@ purpose.
 ## The watchdog - the dead-man switch
 
 One rule fires unconditionally (`vector(1)`): `VictoriaMetricsHeartbeat`
-(`.../victoriametrics/base/observability/rules/heartbeat-watchdog-rule.yaml`).
+(`infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/heartbeat-watchdog-rule.yaml`).
 It is not an alert about anything - it is the assertion that the pipeline
 itself is working. Its **absence** is the signal.
 

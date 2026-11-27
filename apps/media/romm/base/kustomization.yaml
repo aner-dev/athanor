@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# RomM lives in the `media` family namespace (L0.5 / ADR-114): its library is a
+# read-only subPath of the producer-owned `qbittorrent-data` claim, and a PVC
+# cannot mount cross-namespace.
+#
+# No namespace.yaml here on purpose: the `media` Namespace object is owned by
+# apps/media/base/namespace.yaml (one Namespace per family, ADR-114 L0.5). This
+# kustomization only pins the namespace of its own namespaced resources.
+# (ADR-117 is the PSS level of that namespace, a different question.)
+namespace: media
+
+resources:
+  - helm-release.yaml
+  - networking
+  - security
+  # security/ carries the ExternalSecrets for the contract-generated auth secret
+  # and DB password (`k8s/media/romm`) and for the headless first-admin
+  # credentials (`romm-admin`). The record and the manifests are ONE change:
+  # the payload gate checks both directions, so either half alone fails.
+  #
+  # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
+  # that must keep their source namespace `longhorn-system`. It is wired
+  # pin-free from production/kustomization.yaml instead (pin-escape rule).
+
+# ADR-045: labels live ONLY here, never duplicated in the resources.
+# The database pod of the same HelmRelease carries `app.kubernetes.io/name:
+# romm-db` from its controller's extraSelectorLabels (ADR-085 A) — a chart
+# values knob, not a Kustomize label, so there is no duplicate-key collision
+# here; and this transformer only labels the CRs in this overlay (the
+# HelmRelease, the CNPs, the HTTPRoute), never chart-rendered pods.
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "romm"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

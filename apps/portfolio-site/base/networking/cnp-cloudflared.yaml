@@ -51,13 +51,73 @@ spec:
             - port: "7844"
               protocol: UDP
     # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload
-    # block, same as the site CNP. No other egress: the tunnel client needs
-    # nothing else (no registry pulls at runtime, no metrics push).
-    # In-cluster origin reach-back: the upstream hop cloudflared -> backend:8080
-    # is enforced against the ORIGINAL source identity (cilium/proxy
-    # filter_state_cilium_policy.cc::enforceNetworkPolicy applies the ORIGIN
-    # pod's egress on the upstream hop), so the tunnel client needs an explicit
-    # egress allowance to the backend. This does not soften 7844/DNS scoping.
+    # block, same as the site CNP.
+    # In-cluster origin reach-back (shared Gateway HCM): the tunnel origin
+    # https://cilium-gateway-external-gateway:443 serves portfolio.athanor.fyi
+    # AND vpn.athanor.fyi (dashboard ingress + local config.yaml). Address lane
+    # (toCIDRSet, port-pinned :443/TCP): the Gateway ClusterIP is a Cilium L7
+    # LB with NO backend pod (no Endpoints object at all), so no toEndpoints /
+    # toServices peer selector can ever match it — same shape as the forgejo
+    # OIDC precedent (apps/forgejo/base/networking/cnp.yaml: rule 1 — pod ->
+    # internal-gateway ClusterIP, toCIDRSet by address, not peer selector).
+    # MEASURED 2026-11-19 (fix/vpn-fyi-road Fase 1): the ClusterIP entry alone
+    # is NOT enough from pod netns — it IS in the agent policy table
+    # (`cidr:10.43.239.15/32` present, endpoint ready) with zero hubble
+    # Policy-denied drops, yet the dial still dies as
+    # `dial tcp 10.43.239.15:443: i/o timeout` (edge 502, phone). Cilium
+    # programs the ClusterIP as `=> 127.0.0.1:13012` (node-local Envoy
+    # redirect): reachable from host netns (node -> ClusterIP:443 = 200,
+    # ~8ms) but a blackhole from pod netns. The pod-visible lane is the LB
+    # VIP .240 — the same address LAN clients and Blocky use. Both /32s stay:
+    # ClusterIP documents the configured dial target, VIP carries the traffic.
+    # Only the gateway plane exposes :443 on either address, so the two /32s
+    # + single-port pin keep the scope minimal.
+    # MAINTENANCE: reconfirm both with `kubectl -n kube-system get svc
+    # cilium-gateway-external-gateway -o jsonpath='{.spec.clusterIP} {.status.loadBalancer.ingress}'`.
+    - toCIDRSet:
+        - cidr: 10.43.239.15/32
+        - cidr: 192.168.100.240/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # ADR-137: cloudflared's public vpn origin is now the HAProxy TLS front
+    # (headscale-haproxy:443, SNI vpn.athanor.fyi). Tier 0 peer, Gate A
+    # matchLabels exact, Gate C short (singleton workload). Port-pinned :443.
+    # This is the egress half of the headscale-side haproxy ingress lane.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "haproxy"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # In-cluster origin reach-back -> headscale DIRECT (pre-ADR-137,
+    # retained until the dashboard tunnel origin is switched to HAProxy).
+    # The Gateway Envoy L7 path hangs the SYN from pod netns (hubble:
+    # `to-proxy FORWARDED` with no SYN-ACK, even with CIDR allows live), so the
+    # tunnel origin is now http://headscale.headscale-system.svc.cluster.local:8080
+    # (plain HTTP; public TLS terminates at the Cloudflare edge). Tier 0 peer:
+    # app name + namespace (headscale has both). Gate A: matchLabels, exact.
+    # Gate C: short form, singleton workload. Hubble-proved gap before this
+    # rule: `policy-verdict:none EGRESS DENIED` from cloudflared (ID:86667)
+    # -> headscale-sample-0:8080 (ID:82368).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "headscale"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Legacy direct-backend origin (pre-Gateway): the upstream hop
+    # cloudflared -> backend:8080 is enforced against the ORIGINAL source
+    # identity (cilium/proxy filter_state_cilium_policy.cc::enforceNetworkPolicy
+    # applies the ORIGIN pod's egress on the upstream hop), so the tunnel
+    # client needs an explicit egress allowance to the backend. This does not
+    # soften 7844/DNS scoping. STALE since the origin moved to the shared
+    # Gateway HCM above — kept until the portfolio lane confirms removal.
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "portfolio-site"

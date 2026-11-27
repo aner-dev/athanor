@@ -40,3 +40,11 @@ input: USB OPTICAL MOUSE as /devices/.../input16
 ```bash
 echo "usbhid" | doas tee /etc/modules-load.d/usbhid.con
 ```
+
+---
+
+**Corrección (2026-11-18).** En este host no hay systemd y `/etc/modules-load.d/` no existe: el
+canal que realmente carga módulos al arrancar es OpenRC, `/etc/conf.d/modules`, donde `usbhid`
+figura en la lista `modules="…"` y el servicio `modules` está en el runlevel `boot`. El comando de
+arriba no persistió nada (y el `.con` del final es un typo de `.conf`). Ver
+`2026-11-18-module-persistence-openrc-not-systemd.md`.

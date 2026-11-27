@@ -1,0 +1,34 @@
+# host-mint ceiling — the MAXIMUM scopes an agent may mint, per target account.
+#
+# Consumed by scripts/host-mint.sh (preflight 2 and 3). Format:
+#   "<account>: <scope> <scope> ..."
+#
+# Deny by DEFAULT, in both directions:
+#   - an account absent from this file cannot be minted for;
+#   - a scope absent from that account's line is refused before any network call;
+#   - `all` and any admin-class scope are refused structurally by the script.
+#
+# This file and scripts/gt-check-scopes.manifest answer DIFFERENT questions:
+#   gt-check-scopes.manifest  what the account HOLDS (measured, dated evidence)
+#   host-mint.manifest        what the account MAY BE GIVEN (a bound)
+# They cannot drift silently: `mise run host:mint -- status` asserts
+# granted ⊆ ceiling for every measured account and exits non-zero on a violation.
+#
+# Widening a line is a human order recorded in the driving plan's Log FIRST, and
+# this edit second (ADR-111 D3). A scope the admin route cannot cover is path (b)
+# in docs/conventions/forgejo-token-lifecycle.md (human password at the prompt),
+# never a reason to store a password here.
+#
+# NEVER token values, token ids or token names in this file. Scopes only.
+
+# forgejo_admin — the site-admin service account the agent path already spends
+# via `mise run gt:agent`. Its write:repository is what lets it push branches and
+# open PRs; write:issue is what labels issues without a UI visit.
+forgejo_admin: read:user read:repository read:issue read:package write:repository write:issue read:organization
+
+# renovate-bot — non-admin service account (ODD renovate-bot-integration).
+# The four scopes are the exact set Forgejo accepts together with a
+# `repositories` restriction (measured 2026-11-01, lifecycle doc §Persistent
+# exception). Its rotation stays human-triggered at 90d; the mint itself is this
+# wrapper with an ack.
+renovate-bot: read:repository write:repository read:issue write:issue

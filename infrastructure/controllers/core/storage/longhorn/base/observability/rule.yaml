@@ -105,3 +105,94 @@ spec:
           annotations:
             summary: "Longhorn Backup Target unreachable"
             description: "Longhorn cannot connect to Garage S3 target ({{ $labels.backup_target }})."
+
+    # --------------------------------------------------------------------------
+    # GROUP 5: Blind spots — absence arms for the series Groups 2/3/4 ride on
+    # --------------------------------------------------------------------------
+    # B5 absence semantics (docs/conventions/scrape-contract.md §5): `up` stays 1
+    # whenever longhorn-manager answers /metrics — and it answers from the SAME
+    # port as its Go runtime metrics, so an exporter that stops emitting its
+    # collector series keeps the target green. Every alert in Groups 2-4 then
+    # evaluates against an EMPTY vector and never fires, which looks exactly like
+    # health. `up == 0` cannot see that (the series is gone, not zero); only an
+    # `absent()` arm can. These three cover every Longhorn series the rules above
+    # depend on, so the blindness is at most one window long instead of permanent.
+    - name: longhorn.blindspot.alerts
+      interval: 30s
+      labels:
+        alertgroup: storage
+      rules:
+        - alert: LonghornVolumeMetricsAbsent
+          expr: |
+            absent(longhorn_volume_robustness{job="longhorn-backend"})
+          for: 10m
+          labels:
+            severity: critical
+            job: "longhorn-backend"
+          annotations:
+            summary: "Longhorn exports no volume metrics — every volume alert is blind"
+            description: "`longhorn_volume_robustness` has no series although the target is being scraped. LonghornVolumeFaulted, LonghornVolumeDegraded and LonghornVolumeStorageFillingUp cannot fire in this state. Check the manager version first (a renamed or dropped collector), then the manager logs — not the volumes."
+
+        - alert: LonghornNodeStorageMetricsAbsent
+          expr: |
+            absent(longhorn_node_storage_available_bytes{job="longhorn-backend"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "longhorn-backend"
+          annotations:
+            summary: "Longhorn exports no node storage metrics — headroom alerting is blind"
+            description: "`longhorn_node_storage_available_bytes` / `longhorn_node_storage_capacity_bytes` are absent, so LonghornNodeDiskCapacityCritical cannot fire and the disk can fill unnoticed. The watcher (`scripts/check-longhorn-health.sh`, HEADROOM-LOW) computes the same floor straight from the Node CR and is the surviving source until the series return."
+
+        - alert: LonghornBackupTargetMetricsAbsent
+          expr: |
+            absent(longhorn_backup_target_available{job="longhorn-backend"})
+          for: 15m
+          labels:
+            severity: warning
+            job: "longhorn-backend"
+          annotations:
+            summary: "Longhorn exports no backup-target metrics — target sync is blind"
+            description: "`longhorn_backup_target_available` is absent, so LonghornBackupTargetStoreDown cannot fire. A target that stopped being reported is not a target that is reachable."
+
+# -----------------------------------------------------------------------------
+# N/A — signals this rule file deliberately does NOT alert on, with the reason and
+# where each one is covered instead (S2: low-level volume-data tracking).
+#
+# Discipline: a Prometheus alert may only use series this repo can SHOW exist. An
+# alert written against an invented name evaluates against an empty vector forever
+# — permanently silent, and indistinguishable from healthy, i.e. worse than no
+# alert because it is counted as coverage. So each unverified signal below is an
+# explicit N/A with the one-shot read that would promote it, and the watcher
+# `scripts/check-longhorn-health.sh` carries it until then.
+#
+# 1. Volume-state inventory (attached / detached / attaching / detaching counts).
+#    `longhorn_volume_state` is documented for Longhorn's manager metrics, but this
+#    repo holds no evidence of it: it appears in no expression here and no captured
+#    /metrics dump exists in-tree, so an alert against it could never have been
+#    observed to fire. N/A — promote with one read-only read:
+#      kubectl -n longhorn-system exec deploy/longhorn-manager -- \
+#        curl -s localhost:9500/metrics | rg '^longhorn_volume_state'
+#    Covered today by the watcher: ATTACHED-INVENTORY (per-volume `status.state`
+#    and `status.robustness` straight from the Volume CRs).
+#
+# 2. Per-volume snapshot / backup counts and freshness (newest snapshot age, newest
+#    backup age). The manager exposes no per-object snapshot/backup series; the only
+#    backup series in use is target-level (`longhorn_backup_target_available`, Group
+#    4), which says the S3 target is reachable, never that a volume was copied. N/A —
+#    promote with:
+#      ... curl -s localhost:9500/metrics | rg '^longhorn_(snapshot|backup)_'
+#    Covered today by the watcher: SNAPSHOT-STALE / BACKUP-STALE (newest
+#    `snapshots.longhorn.io` / `backups.longhorn.io` age per volume, from
+#    metadata.creationTimestamp).
+#
+# 3. Group-membership drift. Membership truth is the
+#    `recurring-job-group.longhorn.io/<group>=enabled` label on the live Volume CR
+#    (docs/conventions/longhorn-recurring-jobs.md §Wiring step 2 — a PVC label or
+#    annotation does not enroll), and no metric carries it: volume series are
+#    labelled `volume`/`node`/`robustness`, never by recurring-job group. N/A —
+#    there is no series to promote. Covered today by the watcher: GROUP-DRIFT
+#    (default-only volume set delta = a volume born unprotected; declared groups
+#    with zero members = a job that schedules forever and protects nothing; group
+#    labels with no matching job).
+

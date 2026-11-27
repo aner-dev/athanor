@@ -1,0 +1,132 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: offsite-mirror-gost
+  namespace: offsite-mirror
+spec:
+  targetNamespace: offsite-mirror
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # WHY THIS OBJECT EXISTS. The B2 leg cannot be expressed as a per-pod peer on
+  # this cluster: `toFQDNs` is inert here (ADR-122 d1 — the pod->L7 DNS hand-off
+  # never completes, so the FQDN cache stays empty and every FQDN peer denies
+  # with ICMP, which the pod reports as `no route to host`), and the host set of
+  # rclone's native `b2` backend is not statically enumerable (the upload
+  # endpoint comes back from a per-request `b2_get_upload_url`). So the mirror
+  # container points `HTTP(S)_PROXY` at this proxy and the destination set leaves
+  # the workload's policy entirely — ADR-122 d2, form 1, the default for a
+  # workload that must reach an external HTTP(S) API.
+  #
+  # WHY A PRIVATE INSTANCE RATHER THAN THE `media` ONE. `apps/media/gost` admits
+  # `k8s:io.kubernetes.pod.namespace: "media"` inbound only, and the backup plane
+  # must not depend on the media plane being up. The precedent is exactly this
+  # shape one namespace over: `apps/miniflux/base/helm-release-gost.yaml`.
+  #
+  # vehicle: app-template chartless (ADR-113). gost publishes container images
+  # and no chart, so the shared OCI pin applies
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys. The CronJob next to it stays raw — see the
+  # `# vehicle: raw` note in cronjob.yaml for why the split is deliberate.
+  values:
+    global:
+      fullnameOverride: offsite-mirror-gost
+      nameOverride: offsite-mirror-gost
+
+    controllers:
+      offsite-mirror-gost:
+        type: deployment
+        replicas: 1
+        # Stateless forwarder: one listener, one image, nothing to deadlock on.
+        # Recreate keeps the listener set trivially auditable (one pod, one port).
+        strategy: Recreate
+        extraSelectorLabels:
+          app.kubernetes.io/name: offsite-mirror-gost
+        containers:
+          offsite-mirror-gost:
+            # Same image and digest as `apps/media/gost` and `miniflux-gost`
+            # (verified there, 2026-11-26): one gost version in the cluster, so a
+            # proxy-behaviour surprise is diagnosed once.
+            image:
+              repository: docker.io/gogost/gost
+              tag: "3.3.3"
+              digest: sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67
+            # HTTP CONNECT only. rclone's Go HTTP client opens a CONNECT tunnel
+            # for the `b2` backend's `https://` calls; no SOCKS5 listener and no
+            # upstream chain is needed for one nightly copy.
+            args:
+              - -L
+              - http://:8888
+            # Nano class (docs/conventions/hardware-limits.md): the proxy
+            # forwards sockets and keeps nothing — no cache, no queue, no
+            # resident index.
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              runAsNonRoot: true
+              runAsUser: 568
+              runAsGroup: 568
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            # A TCP handshake on the real listener is the health signal (a
+            # proxy has no HTTP health route of its own). Kubelet probes bypass
+            # CNP evaluation, so no probe lane is added to either policy.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8888
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8888
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+
+    service:
+      main:
+        controller: offsite-mirror-gost
+        type: ClusterIP
+        ports:
+          http:
+            port: 8888
+            protocol: TCP
+
+    # No persistence: listeners plus in-memory forwarding only. No Cilium keys
+    # in values (`networkpolicies` is a GATE violation, docs/conventions/
+    # app-template-values-subset.md rule 1) — the policy lives in
+    # networkpolicy.yaml as its own manifest.
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

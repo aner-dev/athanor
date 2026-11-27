@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: authelia
+  labels:
+    # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
+    # "infra": the identity plane is not one app in one zone — it fronts the
+    # apps, observability and storage zones alike (ADR-119 §3), so it is
+    # platform infrastructure. Same zone as headplane/forgejo-runner.
+    athanor.io/network-zone: "infra"
+    # Protected routes live on internal-gateway (ADR-119 §3, *.athanor.local
+    # only). Recorded here so the gateway/CNP slice (T3) starts from the same
+    # statement, not from a guess.
+    athanor.io/gateway: internal
+    # ESO re-projects rotated OpenBao material (ADR-088); without this the pod
+    # keeps the old Secret until the next config-driven rollout.
+    reloader.stakater.com/auto: "true"
+    # No athanor.io/metrics-scrape: configMap.telemetry.metrics is left at its
+    # chart default (disabled) in this slice — there is no /metrics port open
+    # and no ServiceMonitor to serve, so opening ccnp-metrics-target-ingress for
+    # this namespace would advertise a target that does not exist. Absence is
+    # declared in README.md (same rule as apps/media).
+    # No athanor.io/s3-client: Authelia speaks no S3.
+
+    # --- 2. Pod Security Standards Admission (PSS) ---
+    # enforce: restricted — chosen after reading the chart's actual security
+    # context, not assumed:
+    #   * charts/authelia 0.11.22 ships NO securityContext of its own
+    #     (values.yaml `pod.securityContext.pod` and `.container` are both {}),
+    #     so every field `restricted` requires is authored by us in
+    #     helm-release.yaml (runAsNonRoot, runAsUser/runAsGroup=1000, fsGroup,
+    #     allowPrivilegeEscalation: false, capabilities.drop: [ALL],
+    #     seccompProfile: RuntimeDefault).
+    #   * the chart runs the binary directly (`command: [authelia]`), so
+    #     upstream entrypoint.sh's root-only `chown -R /config` + `su-exec`
+    #     branch is never taken; its non-root branch is a plain `exec authelia`.
+    #   * the image ENV carries PUID=0/PGID=0 (Dockerfile, tag authelia-0.11.22),
+    #     i.e. it *would* run as root by default; that is exactly why the pod
+    #     spec pins a non-root UID instead of relying on the image.
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "docs/adr/119-identity-plane-authelia-hybrid-sso.md"

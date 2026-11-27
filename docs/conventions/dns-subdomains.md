@@ -12,7 +12,7 @@ unresolved — see Engram `dns-doc-stale`.
 The internal TLD for all Kubernetes services is:
 `*.athanor.local`
 
-Authoritative mapping (Blocky `customDNS`, `blocky/base/config.yaml`):
+Authoritative mapping (Blocky `customDNS`, `infrastructure/controllers/extended/networking/blocky/base/config.yaml`):
 
 | Hostname | IP Address | Description |
 | :--- | :--- | :--- |
@@ -32,20 +32,36 @@ stated it for `.fyi` before; this amendment is the SSOT (verified against
 | Hostname | Path | Description |
 | :--- | :--- | :--- |
 | `portfolio.athanor.fyi` | CF proxied CNAME → tunnel → external-gateway `:443` | Public read-only site (tunnel origin + `originServerName`, Full Strict) |
-| `vpn.athanor.fyi` | Same tunnel, second ingress hostname → external-gateway `:443` | Tailnet control plane (Android trusts public roots only); LAN clients split-horizon below |
+| `vpn.athanor.fyi` | CF proxied CNAME → tunnel → HAProxy TLS front → headscale:8080 | Tailnet control plane (Android trusts public roots only). **Road-only:** CF Tunnel (L7) strips the TS2021 `Upgrade` header, so enrollment cannot complete through this path — see control-plane exception below. |
 
 - **DNS is tofu-managed** (`tofu/cloudflare/`: `cloudflare_dns_record` + import
   for existing records; `prevent_destroy`). Dashboard is read-only lookup
   (account/zone/record IDs) — never hand-edit records there.
 - **TLS:** LE wildcard `athanor-public-wildcard-tls` on external-gateway
-  (`websecure` listener, Full Strict). One tunnel UUID fans out by hostname;
-  a second cloudflared buys nothing.
-- **Split-horizon (no CF round-trip at home):** Blocky `customDNS` maps the
-  public name to the external-gateway LB VIP (`.240`, verified live:
-  `cilium-gateway-external-gateway 192.168.100.240 :443`). Off-LAN resolves
-  via CF to the tunnel. Precedent: `vpn.athanor.fyi → 192.168.100.240`
-  (`blocky/base/config.yaml`). The `.local` route stays alongside (dual
-  routes, one backend) — internal names never leave the LAN.
+  (`websecure` listener, Full Strict) for public SITES. The tailnet control
+  plane terminated at the in-cluster HAProxy (`headscale-server-tls`, ADR-137)
+  since Cilium Envoy does not carry TS2021. One tunnel UUID fans out by
+  hostname; a second cloudflared buys nothing.
+- **Split-horizon with a control-plane exception (updated 2026-11-24, ADR-137):**
+  Blocky `customDNS` maps `vpn.athanor.fyi → 192.168.100.245` (the HAProxy
+  `mode tcp` TLS front), NOT `.240` (external-gateway Envoy). Off-LAN resolves
+  via CF to the tunnel, which works for `/health` but **drops the TS2021
+  Upgrade header** — enrollment/control must use a plaintext/L4 path:
+  `http://192.168.100.244` (headscale-plaintext LB) or `.245` (HAProxy).
+  Road access needs the VPS HAProxy L4; the public-site rule below stays
+  authoritative for `portfolio.athanor.fyi`/apex/www only. The `.local` route
+  stays alongside (dual routes, one backend).
+
+## Split DNS on the tailnet
+
+Clients can resolve `*.athanor.local` off-LAN via restricted nameservers:
+headscale `dns.nameservers.split` (ADR-146) sends `athanor.local` queries
+to Blocky (`192.168.100.242`) **through the tunnel**, while every other
+domain keeps the device's local resolver (`override_local_dns: false`).
+This does not create a public name: `.local` stays internal. The host
+keeps `--accept-dns=false`; only tailnet clients that accept DNS get the
+names. Verify: `navidrome.athanor.local` resolves off-LAN, `google.com`
+still uses local DNS.
 
 ## Kubernetes Ingress (The "Dynamic" Layer)
 We use a **Wildcard DNS** entry to route all subdomains to the Gateway. This allows for instant deployment of new services without modifying DNS records.

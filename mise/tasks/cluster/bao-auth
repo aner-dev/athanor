@@ -1,13 +1,121 @@
 #!/usr/bin/env bash
-#MISE description="Print export lines for OpenBao auth from KeePassXC (eval the output, exports die with this process)"
+#MISE description="Print export lines for OpenBao auth from the session cache or KeePassXC (eval the output, exports die with this process)"
 #MISE alias="bao-auth"
 
 set -euo pipefail
 
 # On-demand only: never ambient via _.source or shell rc — the root token
 # must not live in every shell. Usage:
-#   eval "$(mise run bao:auth)"
-token="$(secret-tool lookup Title 'openbao root token')"
+#   eval "$(mise run bao:auth)"              # session cache first, pop-up only if none
+#   eval "$(mise run bao:auth -- --root)"    # always the root token (cache bypassed)
+#
+# Attempt order:
+# 0. The cached session child (scripts/bao-session.sh: policy
+#    agent-session-reader, TTL 6h, file 0600 under $XDG_RUNTIME_DIR). While it is
+#    live this task opens no KeePassXC dialog at all — that is the point of the
+#    child: one pop-up per day, not one per command. The child is read-only, so
+#    a lane that writes (host:seed, contract:ceremony, converge) needs --root.
+# 1. keyfile-only machine DB via `keepassxc-cli show -a Password -s --no-password` — no D-Bus
+#    connection, so no per-connection access prompt (keepassxc#7464).
+# 2. `secret-tool lookup` — D-Bus path, kept as fallback until the machine DB
+#    is provisioned (~/sysadmin, human lane); it prompts per call.
+#
+# The machine-DB path is diagnosed out loud on stderr (names and paths only,
+# never values) instead of being swallowed by `|| true`: a silent failure here
+# is what turned the single daily root-token pop-up into one pop-up per command.
+# `KEEPASSXC_REQUIRE_MACHINE_DB=1` makes the secret-tool fallback a fatal error
+# (fail-closed) instead of a warning.
+machine_db="${KEEPASSXC_MACHINE_DB:-${HOME}/.config/keepassxc/machine.kdbx}"
+machine_keyfile="${KEEPASSXC_MACHINE_KEYFILE:-${HOME}/.config/keepassxc/machine.keyx}"
+entry_title='openbao root token'
+require_machine_db="${KEEPASSXC_REQUIRE_MACHINE_DB:-}"
+
+# Pure-bash path resolution (no `dirname`): this task is exercised by an
+# offline suite whose PATH is a hermetic sandbox of four core tools.
+script_dir="$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)"
+session_helper="${script_dir}/../../../scripts/bao-session.sh"
+force_root=0
+for arg in "$@"; do
+  case "${arg}" in
+    --root) force_root=1 ;;
+    -h|--help)
+      printf '%s\n' "Usage: mise run bao:auth [-- --root]" \
+        "  (no flag)  session cache first: a live 6h child means no KeePassXC dialog," \
+        "             falling back to the machine DB / secret-tool path" \
+        "  --root     skip the session cache and always read the root token"
+      exit 0 ;;
+    *)
+      printf 'bao-auth: error: unknown argument %s (the only flag is --root)\n' "${arg}" >&2
+      exit 2 ;;
+  esac
+done
+
+# Cache-first: scripts/bao-session.sh is the only reader of that file, so the
+# 0600 rule, the TTL floor and the path resolution are not re-implemented here.
+# The helper prints the value and exits 0 only for a usable session; it is
+# silent when there is none, and it never mints (minting needs --root anyway).
+if [[ "${force_root}" -eq 0 && -x "${session_helper}" ]]; then
+  session_token="$(bash "${session_helper}" token 2>/dev/null || true)"
+  if [[ -n "${session_token}" ]]; then
+    # Hex tokens contain no quotes; single-quoting is safe here.
+    printf "export BAO_TOKEN='%s' VAULT_TOKEN='%s'\n" "${session_token}" "${session_token}"
+    if [[ -t 1 ]]; then
+      echo "Hint: serving the cached session child (policy agent-session-reader, read-only). A root token needs: eval \"\$(mise run bao:auth -- --root)\"" >&2
+    fi
+    exit 0
+  fi
+fi
+
+token=""
+# Why the zero-dialog path did not yield a token. Carries entry names and file
+# paths only — a value never reaches this variable.
+machine_db_why=""
+
+if ! command -v keepassxc-cli >/dev/null 2>&1; then
+  machine_db_why="keepassxc-cli not found on PATH"
+elif [[ ! -r "${machine_db}" ]]; then
+  machine_db_why="machine DB missing or unreadable: ${machine_db}"
+elif [[ ! -r "${machine_keyfile}" ]]; then
+  machine_db_why="machine keyfile missing or unreadable: ${machine_keyfile}"
+else
+  # Read-only probe of the DB itself: `ls` prints entry names and nothing else,
+  # so its merged output is safe to read. It separates the two failures the old
+  # `|| true` collapsed into one: "the composite key does not open this DB"
+  # (password-protected DB reached with a keyfile only) and "the DB opens but
+  # the entry/attribute is not there". stdin from /dev/null fails fast instead
+  # of waiting on a password prompt.
+  if ! db_listing="$(keepassxc-cli ls --no-password --key-file "${machine_keyfile}" "${machine_db}" 2>&1 </dev/null)"; then
+    case "${db_listing}" in
+      *"Invalid credentials"*|*"HMAC mismatch"*|*[Ii]nvalid*[Pp]assword*)
+        machine_db_why="machine DB rejected keyfile-only credentials: db=${machine_db} keyfile=${machine_keyfile}" ;;
+      *)
+        machine_db_why="keepassxc-cli could not read machine DB: ${machine_db}" ;;
+    esac
+  elif [[ $'\n'"${db_listing}"$'\n' != *$'\n'"${entry_title}"$'\n'* ]]; then
+    machine_db_why="entry not found: '${entry_title}' in ${machine_db}"
+  else
+    # `--no-password` deactivates the password key: without it the CLI prompts
+    # even for a passwordless DB. -a Password selects only the password value;
+    # without it `show -s` dumps the whole multi-line entry and BAO_TOKEN
+    # becomes invalid. stderr is dropped on the value-carrying call and the
+    # reason is classified by the probe above instead.
+    token="$(keepassxc-cli show -a Password -s --no-password --key-file "${machine_keyfile}" "${machine_db}" "${entry_title}" 2>/dev/null </dev/null || true)"
+    if [[ -z "${token}" ]]; then
+      machine_db_why="entry '${entry_title}' in ${machine_db} has no readable Password attribute"
+    fi
+  fi
+fi
+
+if [[ -z "${token}" ]]; then
+  if [[ "${require_machine_db}" == "1" ]]; then
+    echo "bao-auth: error: machine DB path failed: ${machine_db_why}" >&2
+    echo "bao-auth: error: KEEPASSXC_REQUIRE_MACHINE_DB=1 forbids the secret-tool fallback (fail-closed)." >&2
+    exit 1
+  fi
+  echo "bao-auth: warning: machine DB path failed: ${machine_db_why}" >&2
+  echo "bao-auth: warning: falling back to secret-tool — a D-Bus connection where KeePassXC prompts once per command. Set KEEPASSXC_REQUIRE_MACHINE_DB=1 to fail closed instead." >&2
+  token="$(secret-tool lookup Title 'openbao root token' || true)"
+fi
 
 if [[ -z "${token}" ]]; then
   echo "Error: failed to fetch 'openbao root token' from KeePassXC." >&2
@@ -16,4 +124,8 @@ fi
 
 # Hex tokens contain no quotes; single-quoting is safe here.
 printf "export BAO_TOKEN='%s' VAULT_TOKEN='%s'\n" "${token}" "${token}"
-echo "Hint: run as eval \"\$(mise run bao:auth)\" so the exports land in your shell." >&2
+# Hint only for a human at a terminal: under `eval "$(…)"` or a pipe this
+# stderr line would be noise (and the eval path must stay silent).
+if [[ -t 1 ]]; then
+  echo "Hint: run as eval \"\$(mise run bao:auth)\" so the exports land in your shell." >&2
+fi

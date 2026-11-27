@@ -33,6 +33,112 @@ spec:
     multitenant: false
     networkPolicy: false # handled through `cnp.yaml`
     domain: "cluster.local" #WARN: do not change to `athanor.local/cypherpunk.station`
+  # odd/tasks/forgejo-registry-in-cluster-bridge.md T3 (S2/S3, L4/L5):
+  # strategic-merge patches on the Flux-managed install, using the CRD's
+  # `spec.kustomize.patches[].patch` + `.target` shape (vendored CRD
+  # infrastructure/crds/flux-operator/crds.yaml:231-292). No postRenderers,
+  # no separate manifest, no CoreDNS rewrite, no ROOT_URL change.
+  kustomize:
+    patches:
+      # S2/L4: flux-system had no `trust.athanor.io/root-ca` label, so the
+      # ADR-070 label-gated Bundle never materialized its Secret here. Patch
+      # the Namespace itself with the SAME label media/forgejo-runner/grafana
+      # carry; the existing Bundle selector then targets flux-system without
+      # a global catch-all or a second Bundle (whose Secret name would differ).
+      # T3 synthetic-probe-blindness: the instance OWNS this Namespace object
+      # (manager=flux-operator; a live kubectl label is reverted on the next
+      # reconcile), and both halves of the probe path key on it — the CCNP
+      # ingress lane and the blackbox egress lane select namespaces on
+      # metrics-scrape=true. base/namespace.yaml declares it but never lands
+      # live; this patch is the durable owner.
+      - patch: |-
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: flux-system
+            labels:
+              trust.athanor.io/root-ca: "true"
+              athanor.io/metrics-scrape: "true"
+        target:
+          kind: Namespace
+          name: flux-system
+
+      # S1/S3/L5: hostAliases handles the NAME (the advertised ROOT_URL Bearer
+      # realm), while trust handles the CA (S2): neither alone is enough.
+      # 10.43.250.10 is the pinned bridge Service IP
+      # (apps/authelia/base/networking/in-cluster-issuer/service.yaml), never
+      # the Gateway VIP 192.168.100.241 that pods cannot reach. The bridge
+      # Service targets nginx on 8443; its certificate now carries both names.
+      # The Flux-managed source-controller container is named `manager`
+      # (confirmed in the live spec by L5's resourceFieldRef evidence), so the
+      # env/volumeMount must merge into that container, not a guessed name.
+      - patch: |-
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: source-controller
+            namespace: flux-system
+          spec:
+            template:
+              spec:
+                hostAliases:
+                  - ip: "10.43.250.10"
+                    hostnames:
+                      - "forgejo.athanor.local"
+                      - "registry.athanor.local"
+                volumes:
+                  - name: athanor-homelab-root-ca-bundle
+                    secret:
+                      secretName: athanor-homelab-root-ca-bundle
+                      items:
+                        - key: ca.crt
+                          path: ca.crt
+                containers:
+                  - name: manager
+                    env:
+                      - name: SSL_CERT_FILE
+                        value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+                    volumeMounts:
+                      - name: athanor-homelab-root-ca-bundle
+                        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+                        readOnly: true
+        # Flux Operator v2.9.1: `patch.target` MUST NOT carry `namespace` — all
+        # patches apply in the instance namespace. With it, kustomize silently
+        # skips the patch (no error, Ready=True) and hostAliases/CA never land.
+        target:
+          kind: Deployment
+          name: source-controller
+      # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+      # reaches pods carrying athanor.io/scrape-target. These two controllers
+      # are FluxInstance-owned, not part of the flux-operator chart, so the
+      # label cannot come from chart values — it lands via instance patch,
+      # pod template only (never the Deployment selector, never the Service).
+      - patch: |-
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: notification-controller
+          spec:
+            template:
+              metadata:
+                labels:
+                  athanor.io/scrape-target: "pod"
+        target:
+          kind: Deployment
+          name: notification-controller
+      - patch: |-
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: webhook-receiver
+          spec:
+            template:
+              metadata:
+                labels:
+                  athanor.io/scrape-target: "pod"
+        target:
+          kind: Deployment
+          name: webhook-receiver
   storage:
     class: "local-path"
     size: "5Gi" # 5 Gigabytes is more than enough for a homelab cache envelope

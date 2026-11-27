@@ -1,0 +1,35 @@
+# Scenario B — CONTROL: the same `toFQDNs` selector and the same DNS egress
+# rule, but WITHOUT `rules.dns`. DNS stays plain L3/L4 (allowed, not proxied), so
+# the FQDN proxy never sees a response for the names the selector needs.
+#
+# Control for T3: proving the guard G1 does not silently turn a denial into an
+# allow, and that the hand-off only exists when `rules.dns` is present.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: dns-handoff-without-dns-rules
+  namespace: dns-handoff-guard
+spec:
+  endpointSelector:
+    matchLabels:
+      app: dns-handoff-probe
+  egress:
+    # DNS lane WITHOUT L7: no `rules.dns` ⇒ no redirect to the FQDN proxy.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Identical FQDN lane.
+    - toFQDNs:
+        - matchName: "example.com"
+        - matchName: "example.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

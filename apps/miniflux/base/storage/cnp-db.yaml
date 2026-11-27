@@ -1,0 +1,21 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: miniflux-db-cnp
+  namespace: miniflux
+spec:
+  description: "App-to-CNPG ingress for Miniflux :5432. The global CNPG baseline opens only db-engine self-traffic and operator status; per-app DB lanes are owned by each app (see ccnp-cloudnative-pg-operator-infrastructure.yaml:9 and apps/forgejo/base/networking/cnp.yaml:215-243)."
+  endpointSelector:
+    matchLabels:
+      athanor.io/db-engine: "postgresql"
+  ingress:
+    # Gate A: exact value -> matchLabels. Gate C: single namespace -> short
+    # k8s: lane. Tier 0: app name + namespace identifies the Miniflux pods.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "miniflux"
+            k8s:io.kubernetes.pod.namespace: "miniflux"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP

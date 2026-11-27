@@ -3,3 +3,4 @@ kind: Kustomization
 
 resources:
   - file-daily.yaml
+  - media-canonical-daily.yaml

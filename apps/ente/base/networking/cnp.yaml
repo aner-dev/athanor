@@ -1,0 +1,62 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ente-museum-cnp
+  namespace: ente
+spec:
+  description: "Museum: gateway-originated ingress on :8080, one CNPG egress lane on :5432, and the S3 endpoint lane to the internal-gateway VIP on :443. The direct pod->rustfs:9000 S3 path is a different lane owned by ADR-052."
+  # Gate B: app.kubernetes.io/name is pinned on the museum controller via
+  # extraSelectorLabels in ../helm-release.yaml; k8s:io.kubernetes.pod.namespace
+  # is a Cilium auto-added default. Gate A: exact values, matchLabels only.
+  # Gate C: short namespace pin ANDed with the workload identity (Tier 0).
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: "ente"
+      app.kubernetes.io/name: "ente-museum"
+  ingress:
+    # Gateway Envoy carries the reserved ingress identity; tailnet/LAN only.
+    # Kept as an entity rule, separate from endpoint peers (cilium#19956).
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  # DNS is inherited from ccnp-global-dns-egress; no per-workload :53 lane.
+  # Gate B: k8s:io.kubernetes.pod.namespace is auto-added and athanor.io/
+  # db-engine is whitelisted by the Cilium helm release (`k8s:athanor.io`,
+  # infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:76).
+  # Gate A/C: exact category label ANDed with the CNPG namespace; cnp-db.yaml
+  # carries the matching DB-side ingress rule (T2 label whitelist unchanged).
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "ente"
+            athanor.io/db-engine: "postgresql"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # S3 ENDPOINT lane (ADR-052 does not cover this hop). ccnp-rustfs-s3-egress-
+    # contract grants s3-client pods the direct pod->rustfs:9000 path; Museum
+    # instead dials the endpoint it is CONFIGURED with,
+    # ENTE_S3_B2_EU_CEN_ENDPOINT=https://s3.athanor.local, because Ente embeds
+    # that same string into the presigned URLs it hands to phones: it must be a
+    # client-reachable name, so it resolves to the internal-gateway VIP and the
+    # traffic is pod -> Gateway -> rustfs, not pod -> rustfs.
+    #
+    # `toCIDRSet` by the VIP address, not `toFQDNs` and not `toEntities: ingress`.
+    # Measured live 2026-11-25: with the name/identity pair the pod resolved the
+    # name correctly (`wget` printed 192.168.100.241) and then got
+    # "Host is unreachable" — a LoadBalancer VIP has no selector-able backend and
+    # carries no Envoy identity BEFORE DNAT, which is where egress policy is
+    # evaluated. The VIP is a documented static address
+    # (docs/conventions/dns-subdomains.md), so the address lane is the honest
+    # peer. Same shape as apps/forgejo/base/networking/cnp.yaml, which pins the
+    # gateway ClusterIP for the identical reason.
+    - toCIDRSet:
+        - cidr: 192.168.100.241/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

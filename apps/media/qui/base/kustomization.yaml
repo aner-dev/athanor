@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# qui lives in the `media` family namespace (L0.5 / ADR-114: PVC locality),
+# alongside qBit. The old hard reason for the `qbittorrent` namespace — qui's
+# Local Filesystem Access features (folder cleanup, leftover deletion,
+# cross-seed file ops) require qBit's paths at IDENTICAL paths, and a PVC
+# cannot mount cross-namespace — is now SATISFIED here: qBit's data claim
+# (`qbittorrent-data`) lives in `media`, so the deferred
+# `existingClaim: qbittorrent-data` mount (helm-release.yaml) is a one-line
+# change away instead of permanently impossible.
+#
+# No namespace.yaml here on purpose: the `media` Namespace object is owned
+# by apps/media/base/namespace.yaml (one Namespace per family, ADR-117).
+# This kustomization only pins the namespace of its own namespaced resources.
+namespace: media
+
+resources:
+  - helm-release.yaml
+  - networking
+  - security
+  # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
+  # that must keep their source namespace `longhorn-system`. It is wired
+  # pin-free from production/kustomization.yaml instead (pin-escape rule).
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "qui"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

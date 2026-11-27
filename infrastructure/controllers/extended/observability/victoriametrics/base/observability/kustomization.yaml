@@ -14,8 +14,19 @@ resources:
   # PROBES
   - probes/blackbox-discovery-probe.yaml
   - probes/victoriametrics-self-probe.yaml
+  # feat/authelia: the retirement condition of the identity-plane TLS bridge
+  # (`authelia-in-cluster-issuer` + hostAliases) as a measurement - a static
+  # target on the internal Gateway VIP with Host/SNI auth.athanor.local.
+  - probes/auth-vip-probe.yaml
+
+  # CANARY
+  # FQDN egress canary: `getent` + `curl` to a name allowed only by its own
+  # `toFQDNs` CNP (networking/cnp-fqdn-egress-canary.yaml). A red Job is the
+  # signal `CiliumFqdnCanaryStale` (rules/, task T2) alerts on.
+  - canary/cronjob.yaml
 
   # RULES
+  - rules/jev-shadow-rules.yaml
   - rules/llm-usage-rules.yaml
   - rules/victoriametrics-self-rule.yaml
   # B5/T4.2: the substrate, synthetic-probe and plane-coverage rule files
@@ -25,11 +36,21 @@ resources:
   - rules/platform-substrate-rule.yaml
   - rules/synthetic-probe-rule.yaml
   - rules/plane-coverage-rule.yaml
+  # ODD datapath-alerting T2: the datapath/storage container-health plane
+  # (Cilium and Longhorn agents in kube-system|longhorn-system). Rule test:
+  # tests/observability/rules/datapath-container-health.test.yaml.
+  - rules/datapath-container-health-rule.yaml
   # ODD slo-portfolio-availability T2/T3: Sloth-generated SLO VMRule (see slos/README.md).
   # S4: vmalert discovers this file via the athanor.io/rule label the generator stamps.
   - rules/slo-portfolio-site.yaml
+  # Capacity pressure (live complement of the git inventory, resource-management ODD).
+  - rules/capacity-pressure-rules.yaml
   # ADR-092 §4: the always-firing watchdog. Its ABSENCE is the signal.
   - rules/heartbeat-watchdog-rule.yaml
+  # feat/authelia: the POSITIVE rule - it fires when the Gateway VIP path for
+  # the identity plane starts completing, which is when the TLS bridge becomes
+  # retirable. Its down rule keeps the watcher itself honest.
+  - rules/auth-vip-retirement-rule.yaml
 
   # SCRAPES
   # B3/T3.4: the kubelet (x4) and control-plane (apiserver, coredns,

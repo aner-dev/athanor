@@ -49,3 +49,12 @@ Scale vertically first: raise `capacity` on the existing slot before adding a
 slot. A second slot doubles credential ceremonies and host contention on this
 single-node cluster. See `docs/conventions/hardware-limits.md` (runner sizing
 example) for the numbers.
+
+## Expected State
+
+One slot = one live registration. The steady state is one `idle` row per slot
+across the user and admin runner lists, and zero `offline` rows: offline rows
+are orphan registrations (usually POST-probes that never connected a daemon)
+and get deleted after verifying no daemon uses their pair. Scope default is
+Global (see Scope above); a user-scoped row is only correct while a daemon is
+actively declaring with it during a migration window.

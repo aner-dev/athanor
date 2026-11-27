@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# One namespace for the whole arr family (L0.5 decision, recorded in
+# docs/guides/arr-stack-standards.md L0). Prowlarr is hosted here as the
+# family's first workload; the torrent plane (gluetun + qBit) MIGRATED in on
+# 2026-11-11 and lives in the sibling base `apps/media/qbittorrent` — separate
+# base because this one pins `app.kubernetes.io/name: prowlarr` on every object
+# it owns, and each app's CNP endpointSelector reads its own name. Both bases
+# are wired from `apps/media/production/kustomization.yaml`.
+#
+# PSS for this namespace is `privileged` + `warn: restricted` (ADR-117,
+# capability-class privileged): gluetun needs NET_ADMIN and PSS is
+# namespace-wide.
+#
+# storage/ is deliberately NOT in this resources list: the RecurringJobs live
+# in longhorn-system, and the namespace pin below would rewrite them into
+# `media` (pin-escape rule, docs/conventions/longhorn-recurring-jobs.md). They
+# are wired from production/kustomization.yaml instead.
+namespace: media
+resources:
+  - namespace.yaml
+  - helm-release.yaml
+  - networking
+  - security
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "prowlarr"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

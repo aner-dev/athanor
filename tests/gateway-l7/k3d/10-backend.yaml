@@ -1,0 +1,51 @@
+# A backend that answers 200 on any path and any Host header, so an L7 verdict
+# only depends on whether the reply survived the datapath - not on app routing.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: l7-echo
+  namespace: l7-pipeline
+  labels:
+    app: l7-echo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: l7-echo
+  template:
+    metadata:
+      labels:
+        app: l7-echo
+    spec:
+      containers:
+        - name: echo
+          image: nginx:1.27-alpine
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 1
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: l7-echo
+  namespace: l7-pipeline
+  labels:
+    app: l7-echo
+spec:
+  selector:
+    app: l7-echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

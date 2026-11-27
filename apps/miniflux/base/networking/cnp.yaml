@@ -1,0 +1,60 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: miniflux-cnp
+  namespace: miniflux
+spec:
+  description: "Miniflux fetcher: Gateway ingress on :8080; egress to the local CNPG database, the in-namespace HTTP CONNECT proxy, and the in-cluster OIDC issuer on :443. No DNS lane (inherited from the cluster baseline) and no direct world egress."
+  # Gate B trace: app.kubernetes.io/name comes from global.nameOverride plus
+  # extraSelectorLabels on the controller; k8s:io.kubernetes.pod.namespace is
+  # a Cilium auto-added default. Gate A: exact values use matchLabels only.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "miniflux"
+  ingress:
+    # Gateway-originated traffic carries the reserved ingress identity.
+    # Same shape as apps/media/radarr/base/networking/cnp.yaml (cilium#19956:
+    # keep entity rules separate from endpoint rules). Kubelet probes bypass
+    # CNP evaluation and need no lane.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    # 1. Database: CNPG instance pods inherit app.kubernetes.io/name=miniflux-db
+    #    from storage/cluster-postgresql.yaml. Gate C: short lane because this
+    #    is one named singleton peer, ANDed with the app label (Tier 0).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "miniflux"
+            app.kubernetes.io/name: "miniflux-db"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # 2. Feed GETs: HTTP_PROXY and HTTPS_PROXY point at the miniflux-gost Service. The proxy
+    #    pod carries app.kubernetes.io/name=miniflux-gost from its release
+    #    values; port is the container listener, not a Service-port alias.
+    #    No external-name peer lanes: the proxy owns the only world path.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "miniflux"
+            app.kubernetes.io/name: "miniflux-gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+    # 3. Native OIDC (S2/S5): server-side discovery, JWKS and token exchange
+    #    use auth.athanor.local, aliased in the pod to the pinned issuer IP.
+    #    The Service exposes 443 but its targetPort is 8443; Cilium evaluates
+    #    the post-DNAT port, so this lane must name 8443 (same as the ABS lane).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "authelia"
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP

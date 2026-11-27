@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# production == base today; no environment-specific patches in this slice.
+resources:
+  - ../base

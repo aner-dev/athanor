@@ -10,6 +10,60 @@ spec:
     kind: OCIRepository
     name: forgejo-oci-chart
     namespace: flux-system
+
+  # Safety net earned by the 2026-11-13 incident (PR #430): the chart runs
+  # `gitea admin auth add-oauth` from the configure-gitea init container, that CLI
+  # rejected the flags, and because this workload is `Recreate` the forge went
+  # down until a human ran `helm rollback`. `remediation.strategy: rollback` makes
+  # Flux perform that rollback itself: a failed upgrade returns to the previous
+  # known-good revision with no intervention.
+  #
+  # `retries: 3` absorbs a transient failure (image pull, cold PVC) before the
+  # rollback fires, and 10m covers a cold start on this node — the same reasoning
+  # recorded on the grafana HR, which is this repo's reference shape.
+  #
+  # `Recreate` is deliberately NOT part of this change: single writer over the git
+  # datadir plus level queues on a RWO volume. See
+  # docs/til/2026-11-13-recreate-es-la-estrategia-honesta.md.
+  # Time-to-rollback budget, not "a generous timeout". Helm waits the FULL
+  # timeout before it declares a failed upgrade, so the arithmetic that matters is
+  # `timeout x (retries + 1)`: the 10m x 4 this repo shipped meant up to ~40
+  # minutes of a down forge before Flux rolled back, which on a `Recreate`
+  # workload is indistinguishable from no safety net (measured 2026-11-13, twice).
+  # 5m covers the observed cold start (~2m: image pull + PVC attach + init
+  # containers) with margin, and 0 retries makes the rollback immediate instead of
+  # retrying a release that is already known broken. A transient failure is
+  # recovered by reconciling again, not by burning the outage budget.
+  upgrade:
+    timeout: 5m
+    remediation:
+      strategy: rollback
+      retries: 0
+  # Pod-only labels. Chart 17.3.2 has no pod-only knob: `deployment.labels`
+  # feeds Deployment metadata + `spec.selector.matchLabels` + the pod template,
+  # so it cannot carry a pod-only label (matchLabels is immutable). The
+  # monitoring-contract enrollment label is therefore injected AFTER rendering,
+  # on `spec.template.metadata.labels` only — selector and metadata untouched.
+  # Same mold as postRenderers in
+  # infrastructure/controllers/core/storage/longhorn/base/helm-release.yaml
+  # (ADR-022).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: forgejo-forgejo
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: forgejo-forgejo
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      athanor.io/scrape-target: "pod"
+
   values:
     installCRDs: false
     createNamespace: false
@@ -17,7 +71,15 @@ spec:
     priorityClassName: "app-stateful"
     global:
       storageClass: "longhorn-strict-local"
-      hostAliases: []
+      # In-cluster OIDC issuer endpoint (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+      # resolves the issuer name to the local TLS terminator, so the server-side OIDC
+      # legs never touch the Gateway VIP. Paired with the ClusterIP pinned in
+      # apps/authelia/base/networking/in-cluster-issuer/service.yaml - changing one
+      # without the other breaks the login, and the comment there says the same.
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"
       imageRegistry: ""
       imagePullSecrets: []
 
@@ -36,9 +98,43 @@ spec:
 
     clusterDomain: cluster.local
 
+    # -- Internal CA trust for the native OIDC login --
+    # Injected through chart values on purpose — NO postRenderer list patch. A
+    # strategic-merge patch hoists any patched list item to the front of its list
+    # (measured with kustomize against this chart's 17.3.2 render: patching
+    # `configure-gitea` alone reorders initContainers to [configure-gitea,
+    # init-directories, init-app-ini]), and that order is load-bearing because
+    # configure_gitea.sh opens with `gitea migrate`, which reads the app.ini that
+    # init-app-ini writes. With these keys the chart renders the mounts in place, so
+    # a chart bump that adds an init container needs NO roster update here.
+    #
+    # Who gets what: `deployment.env` below lands on every init container plus the
+    # main one; `extraInitVolumeMounts` lands on the init containers that use the
+    # chart's additional-mounts helper (here init-directories, init-app-ini,
+    # configure-gitea). Only `configure-gitea` — where `gitea admin auth add-oauth
+    # --auto-discover-url` fetches https://auth.athanor.local server-side — and
+    # `forgejo` do TLS, so the extra read-only mount on the other two is inert, not
+    # a grant.
+    extraVolumes:
+      - name: trust-manager-root-ca
+        secret:
+          secretName: athanor-homelab-root-ca-bundle
+    extraInitVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
+    extraContainerVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
+
     # -- Deployment Configuration --
     deployment:
-      labels: # `spec.template.spec.labels` pod level labeling (map: chart 17.x schema wants object, not list)
+      # Kept byte-identical to the live selector (S3): chart 17.3.2 also renders
+      # this map into `spec.selector.matchLabels`, which is IMMUTABLE, so a new
+      # key here fails the upgrade with `spec.selector: Invalid value: ... field
+      # is immutable` (the #410 stall). Pod-only labels go to `postRenderers`.
+      labels: # map: chart 17.x schema wants object, not list
         app.kubernetes.io.component: "server"
       annotations:
         reloader.stakater.com/auto: "true"
@@ -69,6 +165,13 @@ spec:
             secretKeyRef:
               name: forgejo-metrics
               key: token
+        # Internal CA trust for the pod-side OIDC legs (mounts above).
+        # SSL_CERT_FILE is Go's crypto/x509 trust (the `gitea admin auth` CLI), and
+        # REQUESTS_CA_BUNDLE the Python tooling in the same lane.
+        - name: SSL_CERT_FILE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+        - name: REQUESTS_CA_BUNDLE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
 
     # deployment strategy
     strategy:
@@ -90,6 +193,17 @@ spec:
       http:
         type: ClusterIP
         port: 3000
+        # WORKAROUND (gateway-envoy-repair LANE-C, cilium upstream
+        # cilium/cilium#49784): pin the ClusterIP so the LANE-C knobs
+        # (server DEFAULT_ACTIONS_URL + runner --url, both set to the
+        # http://<this-IP>:3000 literal because the runner only sends its
+        # token on string equality) survive Service recreations. Without
+        # the pin, a recreate assigns a new ClusterIP and CI silently
+        # breaks the same way (daemon fetch timeout). REVERT (remove this
+        # line) when the Envoy leg is fixed and both knobs return to
+        # https://forgejo.athanor.local/ (see odd/tasks/gateway-envoy-repair.md
+        # L43 + docs/til/2026-11-07-ci-fetch-via-clusterip-lane-c.md).
+        clusterIP: 10.43.122.247
         labels:
           # chart 17.3.2 sets app.kubernetes.io/component natively (http);
           # duplicating the key here breaks Flux strict decode at post-render.
@@ -106,13 +220,22 @@ spec:
         # (e.g. 2222) to this internal container port 22 to avoid host-level port conflicts.
 
     # -- Resource Management --
+    # Pequeno tier (docs/conventions/hardware-limits.md). Caso INVERSO al resto
+    # del barrido p99: p99 226.7m over 48h (measured 2026-11-26) EXCEDE el
+    # request viejo de 200m, asi que el pod estaba sub-reservado. Por eso el
+    # request SUBE 200m→250m (p99 + margen minimo) en vez de bajar al floor.
+    # 250m/256Mi = 3.1%/0.9% del budget. Limits-CPU se quedan en 1000m: el
+    # throttling medido 65% del wall time (rate cfs_throttled 0.65, pod
+    # post-resize 2026-11-25) era contra el ceiling viejo de 500m con promedio
+    # 267m; 1000m = 12.5% del budget absorve los picos sin afectar al nodo, y
+    # request nunca iguala al limit. Memoria intacta 512Mi (416Mi live).
     resources:
       limits:
-        cpu: "500m"
+        cpu: "1000m"
         memory: "512Mi"
       requests:
-        cpu: "50m"
-        memory: "128Mi"
+        cpu: "250m"  # p99 226.7m over 48h (measured 2026-11-26) — request SUBE
+        memory: "256Mi"
 
     #NOTE: check the `extra<config>` options for future `vector/fluentd` deployment & logs logic.
     dnsPolicy: "ClusterFirst"
@@ -192,6 +315,32 @@ spec:
           CONTAINER_ENABLE_SEARCH: true # Enables /v2/_catalog for OCI queries
         storage:
           STORAGE_TYPE: "local"
+        # S9 (odd/tasks/identity-plane-coverage.md): resolves a login through
+        # Authelia to the operator's OWN Forgejo account instead of minting a new
+        # one named after the IdP.
+        #
+        # Keys/casing are the `[oauth2_client]` option set of the image tag above
+        # (Forgejo 17.0.1 — `ACCOUNT_LINKING`, `USERNAME`, `ENABLE_AUTO_REGISTRATION`,
+        # `REGISTER_EMAIL_CONFIRM`, `UPDATE_AVATAR`, `OPENID_CONNECT_SCOPES`
+        # uppercase; values `auto`/`preferred_username` lowercase). The chart does
+        # not rename them: a nested map under `gitea.config` is rendered verbatim
+        # as one app.ini section (chart 17.3.2 templates/_helpers.tpl,
+        # `gitea.inline_configuration`), so this block becomes `[oauth2_client]`.
+        #
+        # `ACCOUNT_LINKING = auto` is what fixes the symptom (the login landed as
+        # a fresh user named `authelia`): AUTO links an incoming OIDC login to the
+        # EXISTING local account whose email matches the `email` claim from
+        # Authelia's userinfo, so the operator lands back in his own account. The
+        # precondition is therefore the email, not the username: the local
+        # account's address must equal the Authelia user's, otherwise AUTO has no
+        # candidate and the login falls through to a new account (the IdP's
+        # `preferred_username`, hence `authelia`).
+        #
+        # One Authelia identity maps to at most one Forgejo account (the email
+        # link is 1:1). "Any of the three users" therefore needs three distinct
+        # Authelia users whose emails match the three Forgejo accounts, or manual
+        # linking per account: `ACCOUNT_LINKING = login` matches on the username
+        # instead of the email.
         oauth2_client:
           ENABLE_AUTO_REGISTRATION: true
           ACCOUNT_LINKING: "auto"
@@ -325,12 +474,25 @@ spec:
           # docs/guides/ci-runner-images.md. Changing this pointer cannot break
           # anything that works today: every short-form `uses:` on this instance
           # is already dead.
-          # The URL is the internal-zone name, NOT the ClusterIP Service FQDN:
-          # job containers run on the host podman outside cluster DNS and cannot
-          # resolve `*.svc.cluster.local` (measured 2026-10-21, NXDOMAIN), while
-          # the internal zone answers. Same reasoning as the runner `--url`
-          # (odd/tasks/ci-checkout-declarative.md, T6/L12).
-          DEFAULT_ACTIONS_URL: "https://forgejo.athanor.local"
+          # The URL is the ClusterIP IP literal, NOT the internal-zone name
+          # and NOT the Service FQDN (LANE-C, gateway-envoy-repair): the
+          # daemon fetches `uses:` from here out of a POD (cluster DNS OK,
+          # pod->ClusterIP:3000 = 200/9ms measured 2026-11-07), but the SAME
+          # string is compared verbatim against the runner's `--url` for the
+          # same-instance token gate (`actionHostedOnSameInstanceAsWorkflow`,
+          # forgejo/runner v13.2.0: token is sent ONLY on string equality, and
+          # the auth header is scoped to this URL, so a mismatch silently
+          # de-auths the fetch -> 401). Job containers run on host podman
+          # outside cluster DNS (Blocky NXDOMAIN for *.svc.cluster.local,
+          # re-measured 2026-11-07; host->10.43.122.247:3000 = 200/1ms, no
+          # DNS needed). The IP literal is the only form that satisfies the
+          # pod leg, the host leg, and the string-equality gate at once.
+          # COUPLING: re-pin if forgejo-forgejo-http is ever recreated with a
+          # new ClusterIP (same class as the Blocky DNS pin in the runner
+          # values; follow-up: freeze via spec.clusterIP). REVERT to
+          # "https://forgejo.athanor.local" when the Envoy leg in
+          # odd/tasks/gateway-envoy-repair.md is fixed.
+          DEFAULT_ACTIONS_URL: "http://10.43.122.247:3000"
           ARTIFACT_RETENTION_DAYS: "30"
           LOG_RETENTION_DAYS: "90"
           LOG_COMPRESSION: "zstd"
@@ -348,12 +510,31 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      #NOTE: future `authelia` deployment configuration
-      # oauth:
-      #   - name: "Authelia"
-      #     provider: "openidConnect" # This tells Forgejo to speak OIDC to Authelia
-      #     existingSecret: "forgejo-oauth-secret" # Stored in OpenBao, synced by ESO
-      #     autoDiscoverUrl: "https://auth.local.domain/.well-known/openid-configuration"
+      # -- Native OIDC login: re-landed 2026-11-16 over the in-cluster issuer endpoint --
+      # The name `auth.athanor.local` resolves, inside this pod, to the in-cluster
+      # TLS endpoint `authelia-in-cluster-issuer` (10.43.250.10) via `hostAliases`
+      # below, so no server-side leg ever crosses the Gateway VIP. The endpoint
+      # terminates TLS with the internal certificate and forwards to Authelia with
+      # `Host` + `X-Forwarded-Proto: https`, which is what makes the issuer come out
+      # as https://auth.athanor.local.
+      #
+      # Measured before re-landing (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+      # discovery 200 WITH the right issuer and the token endpoint answering 401,
+      # both from a pod carrying this namespace's `forgejo` identity. The CA trust
+      # below is the same root that signs the endpoint (fingerprint C4:A1:22:41...).
+      #
+      # Guard: with `strategy: Recreate` a failing init takes the forge DOWN, not
+      # degraded (three times: #430, #442, 2026-11-15). Revert is the block below,
+      # commented, and it has been exercised.
+      oauth:
+        - name: "Authelia"
+          provider: "openidConnect"
+          key: "forgejo"
+          existingSecret: "forgejo-cookie"
+          autoDiscoverUrl: "https://auth.athanor.local/.well-known/openid-configuration"
+
+      # Revert this slice by restoring the comment block above and removing
+      # `hostAliases`; the forge then serves without OIDC as it did from #518.
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

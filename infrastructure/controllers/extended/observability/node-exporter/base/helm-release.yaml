@@ -41,6 +41,7 @@ spec:
     podLabels: {}
     daemonsetAnnotations: {}
     # --- Performance & Safety ---
+    # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
     resources:
       limits:
         cpu: 100m
@@ -91,3 +92,20 @@ spec:
       - --no-collector.zfs
       - "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+|var/lib/longhorn/.+)($|/)"
       - "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|securityfs|selinuxfs|shm|sysfs|tmpfs|tracefs)$"
+      # Textfile collector, pointed at the state dir of the host-plane
+      # cilium-pre-mangle-guard. That guard keeps the transparent-socket mark
+      # rule first in CILIUM_PRE_mangle and has repaired 226 times in nine days;
+      # it now writes metrics.prom next to its own state, and this reads it.
+      #
+      # WHY THIS PATH AND NOT A MOUNT: hostRootFsMount already puts the host root
+      # at /host/root for --path.rootfs, so this needs no extra volume, no extra
+      # capability and no second process on the node - the guard's own dir is
+      # 0755 and its artefact 0644, both readable by the uid 65534 we run as
+      # (odd/tasks/host-plane-guard-observability.md S3).
+      #
+      # The trailing /textfile is deliberate: a textfile directory is a shared
+      # namespace, and one foreign .prom with a conflicting # HELP makes
+      # client_golang reject the whole gather (2026-11-16). Pointing at a
+      # subdirectory only the guard writes keeps that blast radius away from the
+      # guard's own health.
+      - "--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard/textfile"

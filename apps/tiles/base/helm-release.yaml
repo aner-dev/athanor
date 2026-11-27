@@ -1,0 +1,126 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tiles
+  namespace: tiles
+spec:
+  targetNamespace: tiles
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    global:
+      nameOverride: tiles
+      fullnameOverride: tiles
+    controllers:
+      tiles:
+        type: deployment
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          tiles:
+            image:
+              # Repo-pinned static server mold (authelia in-cluster-issuer).
+              repository: docker.io/nginxinc/nginx-unprivileged
+              tag: 1.31.7-alpine
+              digest: sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+            ports:
+              - name: http
+                containerPort: 8080
+                protocol: TCP
+            probes:
+              # tcpSocket, no httpGet: con /data vacío nginx responde 403 en /
+              # (directory index forbidden) y kubelet mata el pod sano.
+              # El contenido lo valida el primer extract país, no la probe.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8080
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8080
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            # Tier Nano per docs/conventions/hardware-limits.md: 50m = 0.625%
+            # de 8000m de CPU disponible, 64Mi = 0.22% de 28Gi de RAM.
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 250m
+                memory: 256Mi
+            securityContext:
+              # false como atuin: nginx necesita /tmp (pid + temp). PSS restricted no exige RORFS.
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
+              capabilities:
+                drop:
+                  - ALL
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      tiles:
+        controller: tiles
+        ports:
+          http:
+            port: 8080
+    # app-template 5.3.0: persistence lives at values top level (atuin/headplane
+    # mold), never under controllers (helm install fails: false schema).
+    persistence:
+      # .pmtiles archives + tiles; re-generable → longhorn-distributed, no backup.
+      # Follow-up: CronJob planetiler que deja el extract país en /data.
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-distributed
+        accessMode: ReadWriteOnce
+        # Measured 2026-11-18: sources 1.3 Gi + planetiler tmp (5-10× the
+        # 436 MB pbf) + output. 5 Gi is the tightest link in the chain.
+        size: 15Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        # subPath `tiles`: the document root is ONLY the published artefacts.
+        # The claim root also holds the pbf, planetiler's tmp and the unpacked
+        # sources — before this, a directory listing served all of them.
+        globalMounts:
+          - path: /usr/share/nginx/html
+            subPath: tiles
+      # PMTiles serving config: MIME + CORS + preflight (networking/nginx-config.yaml).
+      nginx-config:
+        enabled: true
+        type: configMap
+        name: tiles-nginx
+        globalMounts:
+          - path: /etc/nginx/conf.d/default.conf
+            subPath: default.conf
+            readOnly: true
+      # Self-hosted map UI (networking/viewer-config.yaml).
+      viewer:
+        enabled: true
+        type: configMap
+        name: tiles-viewer
+        globalMounts:
+          - path: /usr/share/nginx/html/index.html
+            subPath: index.html
+            readOnly: true
+          - path: /usr/share/nginx/html/app.js
+            subPath: app.js
+            readOnly: true

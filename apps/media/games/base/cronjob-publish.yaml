@@ -1,0 +1,120 @@
+# Publicador de juegos — writer ÚNICO de /data/media/games (T5, S1/S3/S6).
+#
+# vehicle: raw (ADR-113 + docs/conventions/chart-vehicle.md): un CronJob con un
+# ConfigMap no necesita chart ni PVC nuevo; el estado es el propio corpus, que
+# ya vive en `qbittorrent-data`. No hay HelmRelease, Service ni CNP: el proceso
+# no escucha ni habla con nadie (sin DNS, sin HTTP, sin API de Kubernetes).
+#
+# Frontera host -> cluster: la raíz `~/roms` del host se monta COMO hostPath RO.
+# Este cluster tiene un solo nodo, así que esa raíz es la misma que escribe el
+# engine SDRL; el publisher nunca escribe en ella (ni siquiera un `.tmp`).
+# `type: Directory` es load-bearing: si el host todavía no creó `~/roms`, el pod
+# no arranca. Fail-closed, igual que un manifiesto sin entrada VERIFIED.
+#
+# `suspend: true` + schedule de 31 de febrero, como en beets: la publicación es
+# una acción del operador sobre bytes ya verificados, nunca un cron que corre
+# solo. Para publicar, clonar un Job y borrarlo cuando termine:
+#   kubectl -n media create job games-publish-<lote> --from=cronjob/games-publish
+# El nombre del lote es del operador; el slug de plataforma se puede fijar con
+# el argumento `--platform <slug>` añadido al contenedor del Job clonado.
+#
+# MOUNT CONTRACT (docs/guides/arr-stack-topology.md §Mount contract): el writer
+# monta `/data` ENTERO, sin subPath. Un subPath devuelve EXDEV en link(2) y
+# degrada cualquier import a copia 2x. RomM sigue siendo consumer RO con
+# `subPath: media/games` y `readOnly: true` en apps/media/romm: este slice no lo
+# toca y sus flags de export (gamelist/Pegasus) siguen apagados.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: games-publish
+  namespace: media
+spec:
+  schedule: "0 0 31 2 *"  # 31 de febrero: nunca dispara
+  suspend: true  # publicar es decisión del operador, no del scheduler
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Un retry automático no arregla un manifiesto sin VERIFIED ni un hash
+      # divergente: el operador lee el log, corrige staging y vuelve a lanzar.
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            # Etiqueta de identidad del pod (ADR-045: las etiquetas de
+            # Kustomization son includeSelectors: false y no la duplican).
+            app.kubernetes.io/name: "games-publish"
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 568
+            runAsGroup: 568
+            # Sin fsGroup: el hostPath es RO y el kubelet no debe chown `~/roms`.
+            # 568 ya es dueño de /data/media por el init de qBittorrent.
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: games-publish
+              # Misma imagen python pinada en transcribe/base/cronjob.yaml,
+              # reutilizada para no inventar un digest: stdlib puro, sin pip,
+              # sin red. El script entra por ConfigMapGenerator (ver kustomization).
+              image: docker.io/library/python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+              imagePullPolicy: IfNotPresent
+              command:
+                - python3
+                - /opt/games-publish/publish.py
+              env:
+                - name: GAMES_PUBLISH_STAGING
+                  value: /staging
+                - name: GAMES_PUBLISH_DATA
+                  value: /data
+                - name: HOME
+                  value: /tmp
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  cpu: 1000m
+                  memory: 512Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /data  # SIN subPath: es el writer de la biblioteca
+                - name: staging
+                  mountPath: /staging
+                  readOnly: true  # el engine SDRL es el dueño de `~/roms`
+                - name: script
+                  mountPath: /opt/games-publish
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: qbittorrent-data
+            - name: staging
+              hostPath:
+                path: /home/aner/roms
+                type: Directory
+            - name: script
+              configMap:
+                name: games-publish-script
+                items:
+                  - key: publish.py
+                    path: publish.py
+            - name: tmp
+              emptyDir: {}

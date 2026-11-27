@@ -50,12 +50,13 @@ spec:
                 - name: RENOVATE_PLATFORM
                   value: "forgejo"
                 - name: RENOVATE_ENDPOINT
-                  # Runner-proven instance URL shape
-                  # (apps/forgejo-runner/base/helm-release.yaml:106); the
-                  # forgejo docs do not state whether /api/v1 is appended by
-                  # the client — confirm on the first dry run (T7 arms, human
-                  # verifies) before adoption.
-                  value: "https://forgejo.athanor.local"
+                  # In-cluster ClusterIP over plain HTTP: the gateway :443 leg
+                  # is dead for pods (Envoy epic, separate lane). Runner-proven
+                  # shape (helm-release.yaml:106); the DNS name is equivalent
+                  # in-pod and survives ClusterIP churn. Proven 2026-11-09:
+                  # debugcurl gets HTTP 403-app on this URL vs timeout on the
+                  # gateway FQDN, so the path is open and auth decides.
+                  value: "http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000"
                 - name: RENOVATE_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -68,6 +69,12 @@ spec:
                   value: "false"
                 - name: RENOVATE_BASE_DIR
                   value: "/tmp/renovate"
+                # Internal PKI (Gateway :443 usa CA interna): Node no lee el
+                # bundle del sistema; GIT_SSL_CAINFO cubre los clones de git.
+                - name: NODE_EXTRA_CA_CERTS
+                  value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
+                - name: GIT_SSL_CAINFO
+                  value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
               securityContext:
                 readOnlyRootFilesystem: true
                 allowPrivilegeEscalation: false
@@ -87,7 +94,15 @@ spec:
                 - name: tmp
                   mountPath: /tmp
                   readOnly: false
+                # CA interna (trust-manager la escribe por el label del ns).
+                - name: ca-bundle
+                  mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+                  readOnly: true
           volumes:
             # Writable scratch for the renovate cache under a read-only rootfs.
             - name: tmp
               emptyDir: {}
+            # Bundle de CA interna (ver label trust.athanor.io/root-ca en namespace.yaml).
+            - name: ca-bundle
+              secret:
+                secretName: athanor-homelab-root-ca-bundle

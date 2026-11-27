@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#MISE description="Load the dedicated phone key into ssh-agent for agent-side phone exec (eval the output)"
+#MISE alias="phone:agent"
+#
+# Human terminal only: this task must run where a TTY exists. The human evals
+# the output once per session; agent shells use the fixed socket directly.
+# Key material never enters any transcript. mobile_honor has no passphrase,
+# so eval never prompts.
+#
+#   eval "$(mise run phone:agent)"   # loads mobile_honor, prints exports
+#
+# Fixed socket convention (/tmp/phone-agent.sock): no path handoff needed.
+# Agent-side: SSH_AUTH_SOCK=/tmp/phone-agent.sock ssh -p 8022 u0_a268@<ip>
+# Closeout: pkill -f "ssh-agent -a /tmp/phone-agent.sock".
+# Normative: .agents/skills/phone-node/SKILL.md (access model + closeout).
+
+set -euo pipefail
+
+KEY="${PHONE_KEY:-$HOME/.ssh/mobile_honor}"
+SOCK="${PHONE_AGENT_SOCK:-/tmp/phone-agent.sock}"
+
+if [ ! -f "$KEY" ]; then
+  echo "phone:agent: key not found: $KEY (override with PHONE_KEY=...)" >&2
+  exit 1
+fi
+
+if [ -S "$SOCK" ] && SSH_AUTH_SOCK="$SOCK" ssh-add -l >/dev/null 2>&1; then
+  echo "export SSH_AUTH_SOCK='$SOCK';"
+  echo "# phone:agent: reusing live agent on $SOCK" >&2
+  exit 0
+fi
+rm -f "$SOCK"
+AGENT_OUT="$(ssh-agent -a "$SOCK" -s)"
+# shellcheck disable=SC1090
+SSH_AUTH_SOCK="$SOCK" eval "$AGENT_OUT" >/dev/null
+SSH_AUTH_SOCK="$SOCK" ssh-add "$KEY"
+printf '%s\n' "$AGENT_OUT" | grep -E '^SSH_AUTH_(SOCK|PID)'

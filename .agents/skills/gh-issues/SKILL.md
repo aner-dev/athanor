@@ -19,6 +19,16 @@ gets fixed.
 An issue is a **write against a third party's repository**. Treat it like a
 pull request: it is not yours to publish without a human saying so.
 
+Every agent-side invocation in this skill goes through the harness
+(`mise run gh:agent -- …`, `mise run gh:issue:new -- …`, or
+`scripts/gh-harness.sh --credential c1a …`): that is what materialises the
+credential from OpenBao, so nothing here reads the OS keyring. The one
+`--profile human` form below is the opposite case by design — it is the
+human's own credential, and it is named as human-only wherever it appears.
+Agents never run it: every `--profile human` invocation reads the OS keyring
+and costs one KeePassXC Allow per command (per-connection D-Bus auth).
+A bare `gh …` is never the right shape: it is the keyring path.
+
 ## The flow (non-negotiable)
 
 ```
@@ -40,7 +50,7 @@ Before composing the body, run a duplicate search and paste the top-5 hits
 into the draft so the human sees possible duplicates before confirming:
 
 ```sh
-gh search issues --repo OWNER/NAME <keywords>
+mise run gh:agent -- search issues --repo OWNER/NAME <keywords>
 ```
 
 Show the top 5 (number + title + URL). If a hit looks like the same issue,
@@ -53,7 +63,7 @@ Before composing the body, check whether the target repo uses a YAML issue
 form:
 
 ```sh
-gh api repos/OWNER/NAME/contents/.github/ISSUE_TEMPLATE
+mise run gh:agent -- api repos/OWNER/NAME/contents/.github/ISSUE_TEMPLATE
 ```
 
 - When the listing shows a YAML form (`.yml`/`.yaml` with `template_choices`
@@ -70,14 +80,22 @@ or form frontmatter), honor its `template_choices` / required fields when
 Write the body to a file, then run the harness in draft mode:
 
 ```sh
-mise run gh:issue:new -- --profile human --repo OWNER/NAME --title "bug: short symptom" --body-file /tmp/issue.md
+mise run gh:issue:new -- --repo OWNER/NAME --title "bug: short symptom" --body-file /tmp/issue.md
 ```
 
-It prints the draft — repo, title, body, profile and the **acting account**
-— and publishes nothing. Equivalent direct call:
+`gh:issue:new` pins the **agent** class (C1a, materialised from OpenBao), so
+the draft's acting-account lookup never reads the keyring. It prints the draft
+— repo, title, body, profile and the **acting account** — and publishes
+nothing.
+
+**Human-only**, when the human files under their own identity: the keyring
+path is asked for by name and goes to the wrapper directly, because the mise
+task has already pinned an agent class and the harness refuses that pair
+(exit 2, `--profile human conflicts with --credential c1a`):
 
 ```sh
-scripts/gh-harness.sh issue-new --profile human --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+# human-only: explicit keyring path (C1), never an agent's credential
+scripts/gh-harness.sh --profile human issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md   # human-only: never-agent; one KeePassXC Allow per run
 ```
 
 `gh issue create --body-file` (not `--body`) is mandatory: it keeps the
@@ -88,8 +106,9 @@ markdown intact and keeps the body out of argv.
 - **The human, interactively**: `--profile human` → C1 (the OAuth login in
   the keyring). The maintainer on the other side answers the identity they
   recognise.
-- **An agent, unattended**: `--credential c1a` → the agent's own narrow
-  credential, materialised from OpenBao, agent profile, no keyring read:
+- **An agent, unattended**: C1a (the `gh:issue:new` default) → the agent's own
+  narrow credential, materialised from OpenBao, agent profile, no keyring
+  read:
 
   ```sh
   mise run gh:issue:new -- --credential c1a --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
@@ -106,8 +125,16 @@ any of them, re-draft and re-confirm.
 
 ## 3. Publish
 
+Agent-side (the task default: C1a from OpenBao):
+
 ```sh
-mise run gh:issue:new -- --profile human --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
+mise run gh:issue:new -- --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
+```
+
+Human-only (their own C1 from the keyring, asked for explicitly — never an agent; each run costs one KeePassXC Allow):
+
+```sh
+scripts/gh-harness.sh --profile human issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish   # human-only: never-agent; one KeePassXC Allow per run
 ```
 
 The wrapper prints the **acting account** first (`publishing as <login>`) —
@@ -116,7 +143,7 @@ written under it — then creates the issue, then verifies the owner, then
 runs the post-publish readback as verifiable proof:
 
 ```sh
-gh issue view <n> --repo OWNER/NAME --json number,state,author,title,url
+mise run gh:agent -- issue view <n> --repo OWNER/NAME --json number,state,author,title,url
 ```
 
 Keep that readback output with the draft record: it proves the issue number,
@@ -129,16 +156,19 @@ a retry.
 If the acting account cannot be resolved, the publish is refused (exit 2):
 never file an issue under an unknown identity.
 
-An agent publishes the same way, with its own credential:
+An agent publishes the same way, with its own credential (the `--credential`
+flag is explicit here for readability; the task already pins C1a):
 
 ```sh
 mise run gh:issue:new -- --credential c1a --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
 ```
 
-Direct `gh` call, if you need it:
+Through the harness, if you need the raw subcommand rather than the
+`gh:issue:new` wrapper (same credential, no draft gate — the gates above
+still apply to you):
 
 ```sh
-gh issue create --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+mise run gh:agent -- issue create --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
 ```
 
 ## Body format
@@ -192,10 +222,10 @@ The `gh-harness` wrapper does this check and exits `3` on a mismatch.
 ## Lifecycle commands
 
 ```sh
-gh issue list --repo OWNER/NAME --state open
-gh issue comment 123 --repo OWNER/NAME --body-file /tmp/comment.md
-gh issue edit 123 --repo OWNER/NAME --add-label bug
-gh issue close 123 --repo OWNER/NAME --reason completed
+mise run gh:agent -- issue list --repo OWNER/NAME --state open
+mise run gh:agent -- issue comment 123 --repo OWNER/NAME --body-file /tmp/comment.md
+mise run gh:agent -- issue edit 123 --repo OWNER/NAME --add-label bug
+mise run gh:agent -- issue close 123 --repo OWNER/NAME --reason completed
 ```
 
 Comments and edits are writes too: draft the text, confirm it, then send it.

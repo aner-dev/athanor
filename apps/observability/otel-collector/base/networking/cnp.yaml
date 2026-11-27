@@ -58,9 +58,16 @@ spec:
         - ports:
             - port: "9428"
               protocol: TCP
-    # 4. Metrics export to vmsingle :8428 (victoriametrics-side ingress
-    # half already exists: cnp-victoriametrics-pipeline allows
-    # observability-zone clients on :8428 — same shape as the grafana lane).
+    # 4. Metrics export to vmsingle. BOTH ports per docs/guides/new-workload-
+    # observability-standard.md Rule 1 (post-NAT: the lane names the CONTAINER
+    # port) and ADR-106 (the pair is the norm every new lane copies): the
+    # collector POSTs to the Service on :8428, the Service aliases it to the
+    # container's :8429, and Cilium evaluates toPorts POST-NAT — so this side
+    # needs the pair too, mirroring cnp-victoriametrics-pipeline. With :8428
+    # alone every export is dropped and the exporter reports an `i/o timeout`
+    # that reads like a slow backend (2026-11-09; the doubled path from #346
+    # masked it). Peer selector untouched: Gate B keys (app.kubernetes.io
+    # auto-default, k8s:io.kubernetes.pod.namespace) unchanged.
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/instance: "athanor-metrics-db"
@@ -68,6 +75,8 @@ spec:
       toPorts:
         - ports:
             - port: "8428"
+              protocol: TCP
+            - port: "8429"
               protocol: TCP
     # 5. T3 (traces leg): traces export to VictoriaTraces :10428
     # (victoriatraces-side ingress half is the OTLP lane in

@@ -15,8 +15,8 @@
 
 - `models.json` — provider definitions, model specs, routing config
 - `settings.json` → `enabledModels`, `defaultProvider`, `defaultModel`, `defaultThinkingLevel`
-- `gentle-ai/models.json` — agent model profiles (subagent assignments)
-- `gentle-ai/settings.json` — agent settings
+- `upstream:gentle-ai/models.json` — agent model profiles (subagent assignments)
+- `upstream:gentle-ai/settings.json` — agent settings
 - API keys (read from file references at startup)
 
 ## Why

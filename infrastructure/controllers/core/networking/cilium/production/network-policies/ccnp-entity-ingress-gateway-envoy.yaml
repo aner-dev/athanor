@@ -42,7 +42,21 @@ spec:
               protocol: TCP
             - port: "8200"
               protocol: TCP
+            # 9000: RustFS S3 API, needed by the s3.athanor.local route. It is a
+            # different upstream listener from 9001 (console) and the incumbent
+            # rustfs route only ever exercised 9001, so its absence went
+            # unnoticed until an S3 client had to reach the API through the
+            # Gateway.
+            - port: "9000"
+              protocol: TCP
             - port: "9001"
               protocol: TCP
             - port: "9080"
+              protocol: TCP
+            # 9091: Authelia's ext-authz endpoint. The Gateway Envoy dials it for
+            # every protected route's ExternalAuth filter and for the
+            # auth.athanor.local portal route (ADR-119 §9). Same world-lane
+            # argument as every other number here (cilium#49297): the backend
+            # ClusterIP evaluates as world on the upstream hop.
+            - port: "9091"
               protocol: TCP

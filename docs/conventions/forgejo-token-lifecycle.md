@@ -6,6 +6,13 @@ token, and without the agent ever granting itself scopes.
 
 Normative. The fail-fast gate is `mise run gt:check-scopes`.
 
+The other half of this document's subject — **obtaining** a token instead of
+spending one — is governed by ADR-111
+(`docs/adr/111-host-credential-provisioning-under-one-unlock.md`). The commands
+are `mise run host:mint` (request/mint/status) and `mise run host:revoke`; the
+top of `scripts/host-mint.sh` is the flag SSOT. This file states the scope
+model and the lifecycle, never the flag reference.
+
 ## Why this exists
 
 Fresh cases 2026-10-24 (PRs #133/#134): the agent ran
@@ -40,14 +47,15 @@ The machine-readable copy of this table is
 `scripts/gt-check-scopes.manifest` (granted = listed; missing = fail
 closed). Update both in the same commit when a scope is proven.
 
+That file records what an account **holds**. What an agent may **mint** is a
+different question, answered by `scripts/host-mint.manifest` (the ceiling,
+ADR-111 D3). `scripts/host-mint.sh status` asserts granted ⊆ ceiling, so the
+two files cannot drift silently.
+
 Historical (`tea`, retired 2026-10-30): `athanor` carried
 `read:user read:repository read:issue write:repository`; `local`
 (read-scoped, retired 2026-10-29) carried `read:user read:repository
 read:issue write:issue`. See the pre-migration revision of this file.
-
-The machine-readable copy of this table is
-`scripts/gt-check-scopes.manifest` (granted = listed; missing = fail closed).
-Update both in the same commit when a scope is proven.
 
 ## Ephemeral lifecycle (mint-use-DELETE)
 
@@ -73,14 +81,84 @@ expiry:
 3. **DELETE after use.** The mint is not done until the delete is confirmed.
    A token without a recorded delete is an incident, not tech debt.
 
-## Mint paths (exactly two)
+## Mint paths (two, and only one of them is unattended)
 
-### (a) Human password via API (default for new scopes)
+### (a) Agent mint through the admin token API (default)
+
+Forgejo **17.0.1** — the version this cluster runs — exposes the admin token
+routes:
+
+```
+POST   /api/v1/admin/users/{username}/tokens      create, returns the value once
+GET    /api/v1/admin/users/{username}/tokens      list, metadata only
+DELETE /api/v1/admin/users/{username}/tokens/{id} revoke by id
+```
+
+Admin-token-authenticated and explicitly **not** requiring Basic auth
+(`upstream:routers/api/v1/admin/user_token.go` and its route registration in
+`upstream:routers/api/v1/api.go`, verified at tag `v17.0.1`). No password, no UI, no
+cluster write. The whole `/admin` group additionally requires the **Admin
+scope category** on the calling token (`tokenRequiresScopes(Admin)` in the
+same file) at Write level for POST/DELETE (`requiredScopeLevel`).
+Consequence, measured live 2026-11-06: the stored bootstrap credential must
+carry `write:admin` — a site-admin account alone answers 403. That scope is
+human-issued only (UI, once): it is never minteable — the structural refusal
+of the admin group covers every `--scope` the wrapper accepts — and the
+seven-scope bootstrap set is `read:user read:repository read:issue
+read:package write:repository write:issue write:admin` (§6 of the host
+credential standard). The older claim in this file — "with a token alone, the agent
+**cannot** mint" — was true of `POST /users/:name/tokens` (which does require
+the user's password, `codeberg.org/forgejo/forgejo/pulls/9070`) and false of
+the admin route; it is corrected here because a stale prohibition sends agents
+to path (b)-style workarounds.
+
+The wrapper is `scripts/host-mint.sh` (`mise run host:mint`):
+
+```sh
+mise run host:mint -- request --account forgejo_admin \
+  --scope write:issue --purpose "odd/foo T3"        # prints the request + nonce
+mise run host:mint -- mint --account forgejo_admin \
+  --scope write:issue --purpose "odd/foo T3" --ack <nonce>
+```
+
+What is enforced, in order, before any network call: the ceiling manifest present
+(`scripts/host-mint.manifest`); the scope syntax (`all`, the `admin` group and
+wildcards refused structurally); the target account present in the manifest and
+every requested scope inside that account's ceiling; `BAO_TOKEN` present (one
+authorized unlock); the `--ack` nonce matching the request recomputed from these
+arguments; the admin credential present in OpenBao (`secret/data/host/agent/gt`,
+`forgejo_admin_token`). Steps 1-3 are argument validation over a public file and
+leak nothing, so an impossible request is refused without costing a human pop-up;
+the gate still precedes any network call and any vault read. Each refusal is
+exit 2 with a names-only message.
+
+**An ack is a decision, not a control** (ADR-111 D2). It records that a human
+saw the exact request — account, scopes, purpose, delete plan — in the driving
+plan's Log. It cannot stop a determined caller, and the script does not pretend
+to: the *controls* are the manifest ceiling, the vault gate and the audit line.
+A request whose arguments change does not inherit an earlier yes, because the
+nonce is derived from the arguments; a request whose arguments do not change is
+the same request, and re-acking it is the point.
+
+Audit line per mint, on stderr, metadata only — account, scopes, purpose, token
+id, fingerprint of the value, never the value:
+
+```
+host-mint: audit account=<account> scopes=<a,b> purpose=<text> token_id=<id> fingerprint=<12 hex>
+```
+
+The token id in that line is what `mise run host:revoke -- <id>` deletes. The
+minted value itself goes to stdout exactly once, for the calling process to
+capture; it is never written to a file, a log, or a plan.
+
+### (b) Human password via API (the exception)
 
 `POST /users/:name/tokens` requires Basic auth **with the user's password** —
 a token (or OAuth2 token) as the password is rejected by design
-(`codeberg.org/forgejo/forgejo/pulls/9070`; privilege-escalation block).
-Consequence: with a token alone, the agent **cannot** mint. The human runs:
+(`codeberg.org/forgejo/forgejo/pulls/9070`; privilege-escalation block). Use
+this path when the need is outside every ceiling in
+`scripts/host-mint.manifest`, or for an account the agent's admin credential
+does not cover. The human runs:
 
 ```sh
 curl -s -u <user> -H "Content-Type: application/json" \
@@ -95,60 +173,53 @@ session env var, or the human exports it directly. Register it env-only
 — or persist it to the keyring (refreshing an existing login requires `--yes`):
 `gt auth login --host <instance> --with-token < token.txt`.
 
-### (b) Bounded server-side mint (discovery phase only)
+### Retired 2026-11-05: in-pod `kubectl exec` mint
 
-`forgejo admin user generate-access-token` runs inside the Forgejo pod
-(verified flags on 15.0.5: `-u`, `-t`, `--scopes`, `--raw`). No password
-needed — which is exactly why it is bounded:
-
-```sh
-kubectl exec -n forgejo deploy/forgejo-forgejo -- \
-  forgejo admin user generate-access-token \
-  -u <user> -t <session-purpose-YYYY-MM-DD> \
-  --scopes "<allowlisted-scopes>" --raw
-```
-
-Bounds (all mandatory, no exceptions without a new human order):
-
-- Fixed pod (`deploy/forgejo-forgejo`, ns `forgejo`), fixed subcommand, fixed
-  flags. No `--scopes "all"`, ever.
-- Scopes restricted to the pre-approved matrix below.
-- Token value goes to a session env var only; DELETE is part of the same
-  procedure (mint without a recorded delete = incident).
-- Audit line per mint (metadata only: date, user, token name, scopes,
-  session, delete confirmation). Values never.
+`kubectl exec -n forgejo deploy/forgejo-forgejo -- forgejo admin user
+generate-access-token -u <user> -t <name> --scopes "<scopes>" --raw` is **no
+longer a sanctioned path**. ADR-111 replaced it with the admin API route above:
+the same capability without a cluster write, without a pinned pod, and with a
+token id that a `DELETE` can use. Its bounds were prose; the replacement makes
+them a manifest the script parses. Nothing in this repo should call it again —
+if a session needs a scope the admin route cannot give, the answer is path (b)
+with a human at the password prompt, not a shell in the Forgejo pod.
 
 ### Pre-approved scope matrix (seed, 2026-10-24)
 
-The human authorizes this matrix once; the agent mints only inside it.
-Anything outside needs a new explicit human order (path (a)).
+The ceilings in `scripts/host-mint.manifest` are what the agent may mint; this
+table maps a *track need* onto a scope so the request is written correctly the
+first time. Anything outside both needs a new explicit human order (path (b)).
 
 | track needs | scopes | path |
 |---|---|---|
 | read repo/PR/labels state | `read:repository`, `read:issue` | covered by existing account, no mint |
 | list registry packages | `read:package` | covered (fail-fast explicit, S5) |
-| set labels, comment, milestones | `write:issue` | (b) until sunset, then re-evaluate |
-| push branches, open/edit PRs | `write:repository` | (a) — never pre-approved for (b): push power + admin user is too wide for unattended mint |
-| anything else (`write:package`, `read:organization`, admin, `all`) | — | (a) only, per case |
+| set labels, comment, milestones | `write:issue` | (a) — inside every ceiling |
+| push branches, open/edit PRs | `write:repository` | (a) — only where the account's ceiling line lists it (today `forgejo_admin`); never widen a ceiling without a human order |
+| anything else (`write:package`, `read:organization`, admin, `all`) | — | refused by `host-mint.sh` structurally; (b) per case |
 
 Rationale for the split: `write:issue` cannot push code or change repo
-settings; `write:repository` on the admin identity can. Unattended mint is
-proportional to blast radius.
+settings; `write:repository` on the admin identity can. Mint power is
+proportional to blast radius, and the ceiling file is where that proportionality
+is written down.
 
-## Sunset clause (server-side path is temporary)
+## Sunset (the in-pod path retired 2026-11-05)
 
-Path (b) exists because scope needs are front-loaded: discovery now, ~zero
-later. It retires by measurement, not by inertia: when
-`mise run gt:check-scopes` passes **10 consecutive agent sessions** with no
-new scope required, the next session re-evaluates — keep (b) with evidence,
-or retire it to path (a) only. The count lives in the broker plan's Log.
+The old sunset clause priced the in-pod mint with a measurement: when
+`mise run gt:check-scopes` passed **10 consecutive agent sessions** with no new
+scope required, re-evaluate. The measurement is still the answer to "is this
+rare?" — it is what makes an ack per mint affordable (ADR-111 Context table) —
+but the path it guarded is gone: the admin API route replaced it outright, so
+there is nothing left to sunset. New scopes now change one line in
+`scripts/host-mint.manifest`, with the human order recorded in the driving
+plan's Log.
 
 ## Persistent exception: renovate-bot (ODD renovate-bot-integration T1)
 
 Long-lived service credential for self-hosted Renovate (CronJob `renovate`,
 `platform=forgejo`). This is the only persistent exception to mint-use-DELETE:
 a service acts hourly, so per-session DELETE does not apply. Everything else
-in this document still holds (human ceremony, narrowest scopes, names-only,
+in this document still holds (narrowest scopes, names-only,
 verify-by-effect, `gt auth token` forbidden).
 
 - Account: `renovate-bot` (non-admin, human-created). No admin identity.
@@ -171,11 +242,13 @@ verify-by-effect, `gt auth token` forbidden).
   T0-T3, `48d1a5b3`, merged to main as `f15b9d77`; matrix re-measured reads
   OK, writes unprobed) — so the pending verification runs directly against
   17. Gate 2026-11-01: `mise run gt:check-scopes -- --user renovate-bot`
-  exits 1 (account not registered in the manifest) → path (b) human
-  ceremony per skill `forgejo-token-ceremony` (on main): human creates the
-  account, mints, converges; agent plumbs, never mints. Then record
-  date+server here plus a row in the measured matrix above.
-- Rotation: 90d human ceremony (path (a)), `mise run bao:audit --live` green.
+  exits 1 (account not registered in the manifest) → human creates the
+  account (a provider-UI act, unchanged), then the mint is path (a) with an
+  acked `mise run host:mint` against the `renovate-bot` ceiling line, and the
+  agent plumbs the converge. Then record date+server here plus a row in the
+  measured matrix above.
+- Rotation: 90d human-triggered (the human says when; the mint itself is path
+  (a) with an ack), `mise run bao:audit --live` green.
   Payload lives at OpenBao `secret/k8s/renovate/renovate` via contract + ESO
   (`refreshInterval: 1h`); see the `renovate/renovate` contract proposal
   (human-applied, `mise run bao:converge`).
@@ -184,8 +257,11 @@ verify-by-effect, `gt auth token` forbidden).
 
 - A permanent god-mode token for agents.
 - Credentials in chat, in commits, in Engram, or on disk.
-- The agent minting itself scopes under any path (both paths need a prior
-  human act: the password run, or the pre-approved matrix + audit).
+- The agent minting a scope outside `scripts/host-mint.manifest`, or minting
+  with no ack recorded in the plan. The ceiling is the control; the ack is the
+  decision trail (ADR-111 D2). Both are required, neither is optional.
+- A widening of a ceiling line inside the same commit that needs it: a new
+  scope is a human order recorded in the plan's Log first, the manifest second.
 - `git push --force-with-lease` anywhere near this flow (harness policy:
   the string "force" is blocked). Plain push on shared ahead-only branches.
 - Reading secret values to "verify": verify by effect (an API call works),

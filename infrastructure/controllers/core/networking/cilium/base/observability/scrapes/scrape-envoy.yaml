@@ -1,0 +1,48 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: cilium-envoy-scrape
+  namespace: kube-system
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    matchLabels:
+      # svc/cilium-envoy carries exactly this label (live-verified
+      # 2026-11-11: `kubectl -n kube-system get svc cilium-envoy -o
+      # jsonpath='{.spec.selector}'` -> {"k8s-app":"cilium-envoy"}). It is
+      # NOT `io.cilium/app`, which is the operator's key and would match
+      # nothing here — the same selector mistake that left scrape-hubble
+      # with zero targets.
+      k8s-app: cilium-envoy
+  endpoints:
+    # The DaemonSet publishes the container port as `envoy-metrics` (9964)
+    # and `envoy-admin` (9901). Scrape the metrics port only: the admin
+    # socket is a debugging surface, not a metrics endpoint.
+    - port: envoy-metrics
+      path: /metrics
+      interval: 30s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: cilium-envoy
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        # Envoy emits ~700 series per cluster and listener. Keep the
+        # upstream health/rq families the rules actually read, plus the
+        # server/heatbeat series that prove the target is alive; drop the
+        # rest so this does not become the largest tenant in VMSingle.
+        # 2026-11-12: + cx_connect_timeout (the counter that names a
+        # `connection timeout` refusal) and the rq_time histogram family
+        # (bucket/count/sum) so a 10s upstream stall is visible as latency
+        # even when it ends in 200. ~21 series x cluster, bounded: the
+        # `> 0` / threshold filters live in the rules and panels, not here.
+        - sourceLabels: [__name__]
+          regex: "^(envoy_cluster_upstream_(cx_none_healthy|cx_connect_fail|cx_connect_timeout|cx_total|rq_5xx|rq_timeout|rq_total)|envoy_cluster_upstream_rq_time.*|envoy_server_(uptime|memory_allocated)|envoy_http_downstream_rq_xx)$"
+          action: keep

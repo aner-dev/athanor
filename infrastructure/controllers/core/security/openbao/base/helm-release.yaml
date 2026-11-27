@@ -46,12 +46,22 @@ spec:
         athanor.io/role: "vault"
         athanor.io/log-format: "json"
         athanor.io/gateway: "internal" # Attached directly to the Pod template metadata (required for the openbao UI)
+        # T3 synthetic-probe-blindness: blackbox-cnp's egress lane matches this pod
+        # label only; without it blackbox-openbao :8200 answers 0 in a 5 s timeout
+        # against a healthy active pod.
+        athanor.io/scrape-target: "pod"
 
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
+      # BAO_TOKEN feeds the transit seal (openbao.org/docs/configuration/seal/transit:
+      # token may be BAO_TOKEN env; file literals strongly discouraged). Single origin:
+      # Secret openbao-transit-token (tofu-managed), read here and by transit bootstrap.
       extraSecretEnvironmentVars:
         - envName: BAO_UNSEAL_KEY
           secretName: openbao-auto-unseal
           secretKey: unseal-key
+        - envName: BAO_TOKEN
+          secretName: openbao-transit-token
+          secretKey: token
 
       # --- STORAGE BACKEND (Aligned Mount Path) ---
       dataStorage:
@@ -79,6 +89,17 @@ spec:
       logFormat: "json"
 
       # -- Resource Management --
+      # Pequeño tier (docs/conventions/hardware-limits.md: 200m = 2.5% of 8000m, 256Mi = 0.89% of 28Gi).
+      # Request-CPU queda DELIBERADAMENTE en 200m: openbao es el path de
+      # auth/SSO, su p99 28.9m over 48h (measured 2026-11-26) dice que 100m
+      # alcanzaria, pero el request NO es donde esta el problema.
+      # Limit de vuelta a 500m: el 2026-11-26 se subio a 1000m para bajar el
+      # throttling CFS y NO lo bajo (5.65% -> 6.35% con el quota duplicado), asi
+      # que la hipotesis quedo falsificada por su propia medicion. El impacto
+      # medido de ese throttling es 9.9ms perdidos por periodo throttleado, o
+      # ~0.06% del tiempo de pared: no paga un techo de 1 core. Un cambio
+      # plausible-pero-falso en el arbol envenena al que lo lea despues.
+      # Contexto completo: docs/til/2026-11-26-cfs-quota-throttling-is-a-burst-artifact.md
       resources:
         requests:
           memory: "256Mi"
@@ -186,7 +207,6 @@ spec:
               mount_path      = "transit/"
               key_name        = "autounseal-key"
               tls_skip_verify = "true"
-              token           = "transit-root-token"
             }
 
             service_registration "kubernetes" {}

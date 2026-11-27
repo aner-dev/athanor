@@ -1,0 +1,399 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: qbittorrent
+  # Namespace `media` (L0.5 / ADR-114): the torrent plane shares the family
+  # namespace with Prowlarr so /data and the *arr imports stay on one
+  # filesystem. PSS for that namespace is `privileged` + `warn: restricted`
+  # per ADR-117 (capability-class privileged, gluetun NET_ADMIN).
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  values:
+    global:
+      fullnameOverride: qbittorrent
+      # ADR-085 mechanism B (works on 3.7.3 AND 5.3.0, needs no rework):
+      # pins app.kubernetes.io/name to the semantic app name, which the
+      # CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: qbittorrent
+
+    controllers:
+      qbittorrent:
+        type: deployment
+        # DOWN BY DECISION until the paid VPN exists (2026-11-13). The
+        # placeholder is not a runnable state: gluetun cannot start without a
+        # provider, and with `VPN_TYPE=wireguard` and no provider it falls back
+        # to upstream's default (PIA) and exits — measured as a CrashLoop with
+        # 6+ restarts, i.e. a pod that reports Running while never transferring
+        # and restarts forever. The kill-switch is the point of this workload,
+        # so "no VPN" really does mean "cannot transfer"; the honest state is
+        # 0 replicas, not a restart loop. Flip this to 1 in the purchase slice,
+        # in the same diff that lands the provider credentials. Pre-purchase
+        # proofs and the ordered cutover live in
+        # docs/guides/airvpn-activation-runbook.md.
+        replicas: 0
+        # Single RWO PVC + WireGuard stale-rule trap (torrent-plane skill):
+        # Recreate, never RollingUpdate (surge would deadlock on attach and
+        # resurrect the table-51820 ghost rule).
+        strategy: Recreate
+        # ADR-085 mechanism A (target mechanism on >=5.3.0, present per
+        # values.schema.json): same closed set as B, explicit on the primary
+        # controller. Both carry the same value, so selectors agree.
+        extraSelectorLabels:
+          app.kubernetes.io/name: qbittorrent
+
+        initContainers:
+          # D2: kubelet does not create subdirs under a single mount —
+          # without this qBit aborts on missing save path. Reuses the pinned
+          # python image (no new pin, ADR-015). Runs as root to chown to
+          # 568:568; fsGroup 568 keeps ownership on restart.
+          init-data-dirs:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                mkdir -p /data/torrents/incomplete /data/torrents/complete /data/media
+                chown -R 568:568 /data/torrents /data/media
+                chmod -R 775 /data/torrents /data/media
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+        containers:
+          # -- gluetun: VPN kill-switch (blocking firewall, never disabled) --
+          gluetun:
+            image:
+              # Stable release tag (not :latest, which tracks master/edge).
+              # Digest re-read from the tag manifest (crane, 2026-11-09).
+              repository: docker.io/qmcgaw/gluetun
+              tag: v3.41.3
+              digest: sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+            env:
+              # Placeholder until the purchase slice: no paid VPN yet (S5).
+              # The provider + WIREGUARD_* / OPENVPN_* keys land via the T4
+              # ExternalSecret; until then gluetun has no tunnel and the
+              # firewall leaves the pod with no egress (blocking mode = the
+              # kill-switch proven by effect, never disabled). Re-verify the
+              # exact key set against the provider docs immediately before
+              # buying (S5); do NOT buy annual upfront.
+              - name: VPN_TYPE
+                value: wireguard
+              # Provider PF toggle (torrent-plane skill): native PF is a
+              # provider feature. AirVPN has none — gluetun logs that and
+              # ignores the toggle — so this stays "on" only as the shape any
+              # native-PF provider would need; it forwards nothing here and
+              # the pf-update sidecar no longer reads any gluetun handoff (see
+              # the pf-update comment below). Never set
+              # VPN_PORT_FORWARDING_LISTENING_PORTS with torrent clients
+              # (kills PF, skill invariant).
+              - name: VPN_PORT_FORWARDING
+                value: "on"
+              # k8s sidecars need their ports in the firewall (skill
+              # invariant): qBit WebUI 8080 (Service + probes below).
+              - name: FIREWALL_INPUT_PORTS
+                value: "8080"
+              # Cluster bypass (skill invariant: must NOT overlap the VPN
+              # tunnel, else PF NAT-PMP 10.x.x.1:5351 dies — gluetun#3013).
+              # Pod CIDR 10.42.0.0/16 (cilium helm-release:105) + service
+              # CIDR 10.43.0.0/16 (k3s default, blocky config:64) stay local
+              # (DNS, probes); everything else goes through the tunnel once
+              # T4 credentials exist. Re-check against the chosen provider's
+              # tunnel range at purchase time.
+              - name: FIREWALL_OUTBOUND_SUBNETS
+                value: "10.42.0.0/16,10.43.0.0/16"
+            # Stale-rule trap (torrent-plane skill): a brutal restart leaves
+            # an IPv6 rule pinning table 51820; delete it on every start so
+            # WireGuard can re-establish. containers.lifecycle.postStart is
+            # schema-valid on 5.3.0 (values.schema.json).
+            lifecycle:
+              postStart:
+                exec:
+                  command:
+                    - sh
+                    - -c
+                    - "ip rule del table 51820 2>/dev/null || true"
+            # PROBE EXEMPTION (documented, deliberate): the VPN netns has no
+            # HTTP listener by default (control server off); an httpGet probe
+            # would be theater. Liveness is the qBit readiness below + the
+            # firewall itself (no VPN = no egress, proven by effect in T5).
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Root uid REQUIRED (live-proven 2026-11-10, pod logs post-#373):
+              # the gluetun entrypoint runs `iptables ...` and dies with
+              # "Permission denied (you must be root)" because the pod-level
+              # runAsUser 568 still applied to this container. Container-scoped
+              # override only; the blocking firewall remains the containment.
+              runAsNonRoot: false
+              runAsUser: 0
+              # Writable rootfs REQUIRED (live-proven 2026-11-10): gluetun
+              # manages iptables via /run/xtables.lock and exits otherwise
+              # ("no iptables supported found ... Read-only file system").
+              # NET_ADMIN + drop ALL + no-new-privs still hold; the firewall
+              # itself is the containment (blocking mode, S5).
+              readOnlyRootFilesystem: false
+              # Restored 2026-11-10: NET_ADMIN is what lets the root uid
+              # actually program iptables/nft (round-2 probe showed the
+              # stanza missing — root without the cap still dies with
+              # "you must be root"). Drop everything else.
+              capabilities:
+                add: ["NET_ADMIN"]
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+
+          # -- qBit: the client (LSIO image, stock WebUI this slice) --
+          qbittorrent:
+            image:
+              # LSIO 5.3.0 (stable 2026-11-08, matches VueTorrent compat bar
+              # 4.4+ per qbittorrent-ui research). Digest re-read from the
+              # tag manifest (crane, 2026-11-09).
+              repository: lscr.io/linuxserver/qbittorrent
+              tag: 5.3.0
+              digest: sha256:3d4c4545d51a690a0df15a2ff99038823a88a9822df8e794526447b9afbd7384
+            env:
+              - name: PUID
+                value: "568"
+              - name: PGID
+                value: "568"
+              - name: UMASK
+                value: "002"
+              - name: WEBUI_PORT
+                value: "8080"
+              # qBit auth (admin user + password) arrives in T4 via
+              # ExternalSecret qbittorrent-auth (secretKeyRef, names only —
+              # S8: values never carry secret MATERIAL). Until T4 the stock
+              # WebUI runs idle behind the blocking firewall.
+            # Real WebUI endpoint (LSIO serves / on WEBUI_PORT; no dedicated
+            # /healthz). custom:true passes the raw spec through.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 8080
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 8080
+                  initialDelaySeconds: 15
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false # LSIO writes /config on first boot
+              # LSIO s6 preinit must start as root (live-proven 2026-11-10:
+              # "preinit: fatal: /run belongs to uid 0 instead of 568").
+              # Overrides the pod-level 568: s6 drops to PUID/PGID 568 itself;
+              # fsGroup 568 keeps /data ownership. Container-scoped only.
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                # drop ALL strips root of the uid/gid-switch caps, so s6
+                # cannot hand off to PUID/PGID 568 (live-proven 2026-11-10:
+                # "s6-overlay-suexec: fatal: unable to setgid to root").
+                # Add back exactly the caps s6 needs to chown /config and
+                # switch identity, then drop everything else.
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+                drop: ["ALL"]
+            resources:
+              # Small tier (hardware-limits.md): idle client + WebUI.
+              requests:
+                cpu: 200m
+                memory: 256Mi
+              limits:
+                cpu: 1000m
+                memory: 1024Mi
+
+          # -- pf-update: keep qBit's listen_port on AirVPN's static port --
+          pf-update:
+            image:
+              # Reuses the exact python digest apps/forgejo-runner already
+              # runs (stdlib-only loop, no package index, no new egress).
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            # The script is a real file embedded by the kustomize
+            # configMapGenerator (base/kustomization.yaml ->
+            # qbittorrent-pf-update) and mounted read-only at /opt/pf-update by
+            # the `pf-update-script` persistence below.
+            command:
+              - python3
+              - -u
+              - /opt/pf-update/pf-update.py
+            env:
+              # T2 rewrite (odd/tasks/airvpn-prep.md). The previous sidecar was
+              # a STUB: it cat'd /tmp/gluetun/forwarded_port, a file that never
+              # exists here. AirVPN exposes NO port-forwarding API, and gluetun
+              # implements native PF only for PIA / Perfect Privacy /
+              # PrivateVPN / ProtonVPN — those providers hand gluetun a port,
+              # it writes /tmp/gluetun/forwarded_port and honours
+              # VPN_PORT_FORWARDING_UP_COMMAND. For AirVPN neither mechanism
+              # exists: no handoff file, no hook. The port is a VALUE — the
+              # operator reserves 5 static ports in the Client Area and one of
+              # them is the listen port for the plan's life — so this sidecar's
+              # whole job is keeping qBit in agreement with it.
+              # Shared netns with gluetun/qBit: loopback IS the WebUI.
+              - name: QBIT_BASE_URL
+                value: http://127.0.0.1:8080
+              # The WireGuard device qBit should bind (gluetun's tunnel iface).
+              - name: QBIT_LISTEN_INTERFACE
+                value: wg0
+              - name: POLL_INTERVAL_SECONDS
+                value: "30"
+              # Re-assert cadence: a qBit restart must not silently drop the
+              # port, so agreement is re-established, never assumed.
+              - name: REASSERT_INTERVAL_SECONDS
+                value: "300"
+              # ABSENT on purpose until the purchase slice (S4, hard):
+              # VPN_PORT, QBIT_USERNAME and QBIT_PASSWORD arrive with the
+              # ESO-provided Secrets once the credentials exist. A
+              # secretKeyRef to a not-yet-synced Secret would leave the pod in
+              # CreateContainerConfigError and stop the kill-switch slice from
+              # proving anything. With VPN_PORT unset the script logs its idle
+              # state once and posts nothing, so this container is harmless
+              # now and needs no wiring until then.
+            # PROBE EXEMPTION (documented, deliberate): a polling loop with no
+            # listener — same exemption class as the forgejo-runner sampler
+            # (observability via logs, not a listener).
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+    # Stable in-cluster endpoint (Tailnet/port-forward consumers only — NO
+    # ingress/route keys anywhere in this slice; Gateway API owns exposure).
+    service:
+      main:
+        controller: qbittorrent
+        type: ClusterIP
+        # NO `athanor.io/probe: blackbox` here (retired 2026-11-26). This
+        # workload is `replicas: 0` — frozen pre-VPN, so the Service has no
+        # endpoints — and the label made the cluster-wide discovery probes
+        # (`blackbox-discovery-probe` / `blackbox-global-http-2xx`) publish two
+        # `probe_success = 0` series for a target that does not exist. Those
+        # zeros were truthful and useless: the lie was the label claiming a
+        # probe lane. Re-add it only together with a serving pod, and record the
+        # measurement that justifies it (scrape-contract §7).
+        ports:
+          http:
+            port: 8080
+            protocol: TCP
+
+    persistence:
+      # qBit state (/config: resume DB, categories). sqlite-apart per S3:
+      # chart-managed PVC on longhorn-strict-local (headscale precedent,
+      # 5Gi), shielded from helm uninstall by ADR-098 keep + enrolled in
+      # the qbittorrent RecurringJob group (never default).
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 5Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        # NOTE: app-template 5.3.0 schema has no `extraPvcLabels` (that key
+        # belongs to native charts, e.g. grafana) — the schema-correct knob
+        # is `labels`, applied to the provisioned PVC (CI Helm install
+        # failed on extraPvcLabels, run 656+). Group enrollment preserved.
+        labels:
+          recurring-job-group.longhorn.io/qbittorrent: enabled
+        globalMounts:
+          - path: /config
+      # /data: L0 single-filesystem PVC, single vfsmount (D2 Option A DECIDED
+      # 2026-11-11). One mount at /data with plain subdirs — NOT three
+      # subPath mounts (that shape returns EXDEV on link(2), live-proven
+      # post-#374, defeats Q2e hardlinks for *arr imports). Dir layout:
+      # torrents/incomplete/ (no backup) + torrents/complete/ (snapshots)
+      # + media/ (Retain library). Created by init-data-dirs below (kubelet
+      # only auto-creates dirs for subPath mounts, not for single mount).
+      data:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /data
+      # pf-update script: the kustomize configMapGenerator (base/
+      # kustomization.yaml) builds `qbittorrent-pf-update` from pf-update.py.
+      # Mounted into the sidecar ONLY (advancedMounts): neither gluetun nor
+      # qBit has any use for it. The path is a coupling with the container's
+      # `command:` above. The old /tmp/gluetun emptyDir is GONE with it — it
+      # existed only as the gluetun -> pf-update handoff, and AirVPN never
+      # writes a forwarded port there (no native PF), so the mount was a
+      # dependency on a file that could not appear.
+      pf-update-script:
+        type: configMap
+        name: qbittorrent-pf-update
+        advancedMounts:
+          qbittorrent:
+            pf-update:
+              - path: /opt/pf-update
+                readOnly: true
+
+    defaultPodOptions:
+      # Blackbox probe egress selects the destination POD by this label
+      # (ADR-042). The Service probe label was retired 2026-11-26 (replicas: 0,
+      # no endpoints — see the service block); this pod label stays because it
+      # is the destination half of the shared probe path and costs nothing
+      # while the deployment is scaled to zero.
+      labels:
+        athanor.io/scrape-target: "pod"
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      # Pod-level identity (S3): shared group 568 + fsGroup so /data (xfs)
+      # dirs land 775/files 664 with umask 002.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: Always
+        seccompProfile:
+          type: RuntimeDefault

@@ -220,7 +220,7 @@ Split by authority:
   `ENVIRONMENT`, `CLUSTER_NAME`. Reconciled by Flux from a `ConfigMap` in
   `clusters/<name>/flux-system/runtime-info.yaml`.
 
-The Git-managed `ConfigMap` (the canonical manifest is in `references/flux-operator.md`)
+The Git-managed `ConfigMap` (the canonical manifest is in `flux-operator.md`)
 must set `kustomize.toolkit.fluxcd.io/ssa: "Merge"` so kustomize-controller merges its
 fields instead of replacing the whole `ConfigMap`, preserving the fields Terraform owns:
 

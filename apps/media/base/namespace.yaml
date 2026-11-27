@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: media
+  labels:
+    # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
+    athanor.io/network-zone: "apps"
+    # metrics-scrape: CARRIED BY THE FAMILY, not by an individual workload.
+    # The gate is ccnp-metrics-target-ingress (ingress to these pods from
+    # vmagent + blackbox-exporter) and the symmetric egress lane in
+    # ccnp-infra-observability-baseline. Prowlarr exposes no /metrics and has
+    # no target, but qbittorrent DOES carry a real blackbox target (Service
+    # `athanor.io/probe: blackbox` + pod `athanor.io/scrape-target: pod`,
+    # selected cluster-wide by blackbox-discovery-probe). Dropping the label
+    # on the qBit migration would leave that probe network-dead with the
+    # probe object still shipping — the fake-absence case the family rule
+    # forbids. Widening named: vmagent may reach any port in this namespace
+    # (ccnp-metrics-target-ingress rule 1 pins no port); the target set is
+    # still gated by per-workload scrape objects, of which Prowlarr has none.
+    athanor.io/metrics-scrape: "true"
+    # No athanor.io/gateway label: the only Gateway workloads in this
+    # namespace are internal-only HTTPRoutes (prowlarr, qui — never external).
+    # No athanor.io/s3-client: no S3 lane here.
+    # Internal CA trust (ADR-070, label-gated): trust-manager's Bundle
+    # `athanor-homelab-root-ca-bundle` selects namespaces by this label
+    # (infrastructure/controllers/extended/security/trust-manager/base/
+    # bundle-athanor-root-ca.yaml, namespaceSelector), so the Secret (key
+    # `ca.crt`) materializes in `media` and the Audiobookshelf pod mounts it
+    # for NODE_EXTRA_CA_CERTS — its OIDC legs are made BY THE POD against
+    # `auth.athanor.local` over HTTPS.
+    trust.athanor.io/root-ca: "true"
+    # --- 2. Pod Security Standards Admission (PSS) ---
+    # enforce MUST be privileged (ADR-117, capability-class privileged):
+    # PSS levels are namespace-wide and one container sets the level for
+    # every pod in it. The torrent plane lives here now (single shared
+    # namespace, L0.5 / ADR-114: a claim cannot mount cross-namespace), and
+    # gluetun needs NET_ADMIN for the WireGuard kill-switch firewall plus a
+    # root uid and writable rootfs. baseline ALSO forbids non-default
+    # capability adds, so `baseline` cannot host gluetun (live-proven
+    # 2026-11-10 in the old qbittorrent namespace: ReplicaSet FailedCreate,
+    # `container "gluetun" must not include "NET_ADMIN"`).
+    # This is the SECOND justified privileged class in the repo: node-access
+    # (hostPath/hostNetwork: forgejo-runner, longhorn, node-exporter) and now
+    # capability-class (one cap add, NO node access). gluetun stays scoped:
+    # drop ALL + only NET_ADMIN, no privileged: true, no hostPath, no
+    # hostNetwork, no hostPort. CNP cannot substitute this decision — policy
+    # sees packets, never admission. Mitigation is pre-merge: ADR-117's CI
+    # gate over apps/media/ (hostPath/hostNetwork/hostPID/hostIPC/
+    # privileged/hostPort) plus the per-workload CNPs.
+    # warn stays restricted so violations of the stricter level keep
+    # surfacing as warnings.
+    pod-security.kubernetes.io/enforce: "privileged"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    # --- 3. Governance Metadata (Non-workload) ---
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "odd/tasks/prowlarr.md"
+    # Family occupants: prowlarr (prowlarr.md), qbittorrent torrent plane
+    # (odd/tasks/qbittorrent-post-vpn.md — namespace migration slice) and
+    # qui, the human WebUI for qBit (internal HTTPRoute only).

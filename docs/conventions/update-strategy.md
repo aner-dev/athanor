@@ -11,6 +11,17 @@ Every version bump in this repo moves a **tested pair**, never a lone component.
 5. **Rollback = previous commit + Flux reconcile.** No separate rollback procedure exists because git history plus declarative reconcile already is one. PVCs use `Retain` so data survives workload deletion during rollback windows.
 6. **Never bump alone.** Operator without workload, workload without operator, chart without CRDs (`CreateReplace` policy keeps them in lockstep) — each of these is a known-bad state. If a bump cannot move its pair (e.g. upstream hasn't released the match), the bump waits.
 
+### Agent-side reality: the force-push half of rule 4 is not executable
+
+The runtime safety guard blocks `git push --force*` even when the human explicitly
+authorized the rewrite in the session, so a feature branch that must be rewritten
+cannot be — and the sanctioned answer is not another spelling or another tool, which is
+forbidden. The path that works: push the same history to a **new** branch name and open
+the PR from it; the superseded ref stays behind and deleting it stays human (deleting
+refs is human-owned). Precedent: `odd/tasks/ccnp-dns-clusterip-lane.md` L16 — a
+`--force-with-lease` rewrite was authorized, the guard blocked it, the same history went
+to a new branch, and the old ref was left for the human.
+
 ## What this does NOT cover
 
 - Local tool versions (`mise.toml`) follow `tooling-mise.md` (exact pin default, `latest`/partial only with justification).

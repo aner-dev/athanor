@@ -35,3 +35,71 @@ spec:
           annotations:
             summary: "node-exporter collector on {{ $labels.instance }} is down"
             description: "Host metrics collection for node {{ $labels.instance }} has stopped."
+
+        # --- cilium-pre-mangle-guard ------------------------------------------
+        # The guard is HOST-PLANE state (ADR-110): a 1-minute cron that keeps the
+        # transparent-socket mark rule first in CILIUM_PRE_mangle, because the
+        # Cilium agent rebuilds that chain and loses it. It has repaired 226
+        # times in nine days - about once an hour - and nothing watched it: if
+        # the cron dies, the Gateway degrades and no gate in this repo notices
+        # (odd/tasks/host-plane-guard-observability.md S1/S2).
+        #
+        # The producer is scripts/cilium-pre-mangle-guard.sh writing metrics.prom
+        # into its own state dir; node-exporter collects it through the
+        # --collector.textfile.directory above.
+        #
+        # THRESHOLDS ARE DECISIONS, and they are stated here rather than tuned
+        # silently. The cron runs every minute, so 300s = five consecutive
+        # missed runs: long enough not to fire on one slow tick, short enough
+        # that a lost guard is a five-minute outage and not an all-night one.
+        - alert: CiliumPreMangleGuardStopped
+          expr: |
+            time() - cilium_pre_mangle_guard_last_run_timestamp_seconds > 300
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "cilium-pre-mangle-guard has not run in over 5 minutes"
+            description: "The 1-minute converge cron last completed {{ $value | humanizeDuration }} ago. While it does not run, a rebuilt CILIUM_PRE_mangle chain silently leaves the Gateway without the transparent-socket mark guard."
+
+        # The guard RAN and said it could not protect: the chain is absent, or
+        # unreadable (an EPERM is not an absence - that distinction is the whole
+        # point of the script's exit codes 20/21).
+        - alert: CiliumPreMangleChainUnprotected
+          expr: |
+            cilium_pre_mangle_guard_in_place == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "cilium-pre-mangle-guard reports the chain is unprotected"
+            description: "The last converge run reported the chain as missing or unreadable. Nothing returns the 0xf00 marked traffic, so Gateway upstreams will 503. Check: /home/aner/.local/state/cilium-pre-mangle-guard.log, then doas /usr/local/sbin/cilium-pre-mangle-guard status"
+
+        # Churn, not outage: the guard repairing IS normal (about once an hour),
+        # so the alert has to sit well above the measured baseline or it cries
+        # every hour. 10+/hour means the chain is being rebuilt far more often
+        # than the observed steady state, which points at agent restarts rather
+        # than at the guard itself. Warning, never critical: the guard is
+        # keeping up, and that is exactly what makes it worth knowing.
+        - alert: CiliumPreMangleGuardChurn
+          expr: |
+            increase(cilium_pre_mangle_guard_repaired_total[1h]) > 10
+          labels:
+            severity: warning
+          annotations:
+            summary: "cilium-pre-mangle-guard is repairing {{ $value | printf \"%.0f\" }} times per hour"
+            description: "Measured baseline is about 1 repair/hour (226 in nine days). A sustained 10+/hour means the chain is being rebuilt repeatedly - look at Cilium agent restarts, not at the guard."
+
+        # Absence is not health. If the export path breaks (state dir gone, the
+        # script reverted, the textfile flag lost) the staleness rule above
+        # cannot fire, because there is no series to be stale. 15m leaves room
+        # for one bad scrape cycle while still beating a human noticing.
+        - alert: CiliumPreMangleGuardSeriesMissing
+          expr: |
+            absent(cilium_pre_mangle_guard_last_run_timestamp_seconds)
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "cilium-pre-mangle-guard metrics are not being exported"
+            description: "No cilium_pre_mangle_guard_* series at all. Either the guard stopped writing metrics.prom, the textfile collector lost its directory, or the guard script was reverted. Staleness cannot be detected while this is true - the guard's health is unobservable, not healthy."

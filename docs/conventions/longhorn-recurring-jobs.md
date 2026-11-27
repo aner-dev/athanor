@@ -1,6 +1,7 @@
 # Longhorn RecurringJobs Standard
 
-Normative procedure for automated volume protection. Authority: ADR-079 §4
+Normative procedure for automated volume protection. Authority: ADR-131
+(lifecycle classes decide membership and retention per class), ADR-079 §4
 (Retain + recurring snapshots govern disaster recovery; a snapshot alone does
 not replace a tested restore), ADR-047 (bucket taxonomy), the Longhorn README
 (`VolumeSnapshot` vs `Backup` vs `RecurringJob` model). First implementation:
@@ -17,15 +18,28 @@ headscale T2 (`apps/headscale/storage/`, `odd/tasks/headscale-access.md` L7).
 
 ## Naming, groups, schedule norms
 
-- Jobs are named `<app>-daily-snapshot` and `<app>-weekly-backup`.
-- Every app gets its **own group** `<app>` (`spec.groups: [<app>]`).
+- **Membership is by lifecycle class, not by app (ADR-131).** The current
+  taxonomy is three classes — `irreplaceable`, `renewable`,
+  `queue-or-ephemeral` — each with one retention profile, and the class table
+  (ADR-131 §6) is the assignment SSOT for every volume. New work authors
+  `irreplaceable-daily-snapshot` / `irreplaceable-weekly-backup` /
+  `renewable-daily-snapshot` shaped jobs; it does not add a per-app pair.
+- Jobs are named `<class>-daily-snapshot` and `<class>-weekly-backup`.
+  Per-app groups (`spec.groups: [<app>]`, `<app>-daily-snapshot`,
+  `<app>-weekly-backup`) are **legacy**: 19 of them exist while 40 volumes
+  carry no group at all (census 2026-11-18), and they retire per app once the
+  class job covers the volume; do not add a new one.
   **Never put jobs in the `default` group**: every live volume already carries
   `recurring-job-group.longhorn.io/default=enabled`, so a `default`-group job
-  snapshots the whole fleet (dozens of volumes × retain on NVMe). Verified
-  2026-10-28: zero RecurringJobs exist, the `default` stamp is inert — keep it
-  that way.
-- Norms (deviate with a reason in the ODD log): daily snapshot `0 3 * * *`
-  retain 7; weekly S3 backup `0 4 * * 0` retain 4; `concurrency: 1`.
+  snapshots the whole fleet at one retention — measured 2026-11-18, that is 46
+  volumes including 22 `Released` orphans (345 GiB provisioned). Keep the stamp
+  inert.
+- Norms per class (ADR-131 §1): daily snapshot `0 3 * * *` retain 7 for
+  `irreplaceable` **and** `renewable`; weekly S3 backup `0 4 * * 0` retain 4
+  for `irreplaceable` only, and not for the volumes the `irreplaceable-local`
+  group carries (their offsite copy belongs to Barman / the OpenBao raft cron —
+  ADR-131 §2); `queue-or-ephemeral` gets neither; `concurrency: 1`. Deviate with
+  a reason in the ODD log, never with a new group.
 - `task: backup` snapshots first, then ships incremental blocks to the
   cluster `defaultBackupStore` (`s3://athanor-backups/longhorn`, no per-job
   S3 wiring). `task: snapshot` stays local.
@@ -47,22 +61,44 @@ headscale T2 (`apps/headscale/storage/`, `odd/tasks/headscale-access.md` L7).
 
 ## Wiring: how a volume joins a group (in order)
 
-1. **PVC annotation, when you author the PVC.** Preferred, fully declarative.
-2. **Operator-created PVC (no annotation surface — verify with
-   `kubectl explain <cr>.spec.<pvc-block>`): exactly ONE imperative label on
-   the live Volume CR**, same key pattern the provisioner stamps:
+1. **Census first, and it is class-shaped: ADR-131 §6 is the assignment SSOT.**
+   Every volume has exactly one lifecycle class (`irreplaceable` / `renewable` /
+   `queue-or-ephemeral`), decided by losing-the-volume-is-reconstruction vs
+   the-app-re-derives-it vs no-owner. Orphans (detached, no bound claim) are
+   DO-NOT-LABEL. A PVC label or annotation does **NOT** enroll the volume —
+   measured, 2026-11-13: this step used to say "PVC annotation, when you author
+   the PVC. Preferred, fully declarative", and the whole fleet was built on it.
+   It is false on this cluster: a 1 GiB probe PVC carrying
+   `recurring-job-group.longhorn.io/slskd: enabled` as an **annotation**
+   provisioned a volume whose only group label was `default` — identical to the
+   **label** form every app in this repo writes. Every volume in
+   `longhorn-system` therefore sits in `default`, and **no RecurringJob targets
+   `default`**, so the per-app jobs have no members and the declaration protects
+   nothing. Keep the PVC entry as documentation of intent if you like, but never
+   read it as coverage; the membership that fires is step 2, applied to the
+   volume. Fleet census, class assignment and orphan list: ADR-131 §6
+   (`docs/adr/131-longhorn-lifecycle-classes.md`); repair history:
+   `odd/tasks/longhorn-recurring-job-membership.md`.
+2. **One imperative label on the live Volume CR** (never mass relabel; one
+   volume per authorized step — ADR-131 §3), same key pattern the provisioner
+   stamps:
    ```bash
    kubectl label volumes.longhorn.io <volume> -n longhorn-system \
-     recurring-job-group.longhorn.io/<app>=enabled
+     recurring-job-group.longhorn.io/<class>=enabled
    ```
    Rules: resolve `<volume>` live (`kubectl get pvc <claim> -n <ns>` →
    `.spec.volumeName`; volume names are `pvc-<uuid>` and change on
-   reprovision — **re-resolve, never hardcode across rebuilds**); record the
-   command + volume + date in the ODD task log and the app README runbook;
+   reprovision — **re-resolve, never hardcode across rebuilds**); the class job
+   must already exist, or the label is inert (ADR-131 §3 ordering); a volume
+   that already carries a working app group does not take a class label in the
+   same step (overlapping memberships double snapshots and S3 blocks — the label
+   swap lands with the app-pair retirement); record
+   the command + volume + date in the ODD task log and the app README runbook;
    verify a firing afterwards (Longhorn UI or
-   `kubectl get recurringjobs -n longhorn-system`), never assume the label
-   took. This label is Longhorn-native membership state (etcd-persisted, not
-   reconciled away) — the sanctioned path when (1) is unavailable, not drift.
+   `kubectl get snapshots.longhorn.io -n longhorn-system`), never assume the
+   label took. This label is Longhorn-native membership state (etcd-persisted,
+   not reconciled away) — the sanctioned path when (1) is unavailable, not
+   drift.
 3. **Never class-wide `recurringJobSelector` on a shared class.**
    `longhorn-strict-local` is shared by linkding, forgejo-runner, atuin,
    victorialogs, headscale and more — a class selector would enroll the fleet
@@ -78,10 +114,11 @@ above. Do not add syncing code; do not set `athanor.io/backup-policy` and
 call the volume protected. If a future controller ever owns the mapping, that
 is a separate ADR, not a quiet sidecar.
 
-## Verification (per app, pasted into the ODD log)
+## Verification (per volume, and per class, pasted into the ODD log)
 
-- [ ] Jobs exist in `longhorn-system` with the group's cron/retain.
-- [ ] Volume carries `recurring-job-group.longhorn.io/<app>=enabled`.
+- [ ] Jobs exist in `longhorn-system` with the class's cron/retain (ADR-131 §1).
+- [ ] Volume carries `recurring-job-group.longhorn.io/<class>=enabled` and its
+      class matches ADR-131 §6.
 - [ ] At least one firing observed per job (snapshot listed; S3 objects exist
       under `s3://athanor-backups/longhorn` for the backup task).
 - [ ] Restore drill run from the backup (scale-to-0 mold, Flux-reconcile

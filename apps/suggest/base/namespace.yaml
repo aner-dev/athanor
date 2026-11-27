@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: suggest
+  labels:
+    athanor.io/network-zone: "apps"
+    # No Prometheus/VMAgent scrape: Photon exposes no metrics endpoint and the
+    # autosuggest latency that matters is measured from the viewer, not here.
+    athanor.io/metrics-scrape: "false"
+    athanor.io/gateway: internal
+    reloader.stakater.com/auto: "true"
+    # PSS baseline, NOT restricted: the JVM writes its own Lucene index under
+    # /data and the entrypoint writes the pgpass file, so the pod needs a
+    # writable filesystem and does not fit `restricted`'s runAsNonRoot +
+    # read-only assumptions. Photon itself is a plain JVM process: no host
+    # namespaces, no privileged ports, no capabilities — baseline, not
+    # privileged. `warn: restricted` keeps the gap visible without blocking.
+    pod-security.kubernetes.io/enforce: "baseline"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "odd/tasks/photon-suggest.md — prefix autosuggest engine"

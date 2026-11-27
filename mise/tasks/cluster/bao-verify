@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+#MISE description="Verify OpenBao root-token health without printing values (exit 0 healthy, 1 stale/dump/unreachable)"
+#MISE alias="bao-verify"
+
+set -euo pipefail
+
+# Shape-only health check for the agent auth plane. Never prints secret values:
+# only exit codes, failure classes, and non-secret token metadata (accessor,
+# policies, ttl). Usage (one auth per shell, then verify as often as needed):
+#   eval "$(mise run bao:auth)" && mise run bao:verify
+#
+# Reachability first move is the declarative route: BAO_ADDR=https://bao.athanor.local
+# (no port-forward needed). The repo default http://127.0.0.1:8200 needs a manual
+# forward, so it is the break-glass path when the route itself is down.
+# Default is the declarative route (`mise.toml [env]`, ADR-118): no export or
+# forward needed. Break-glass (route down): forward up + call the underlying
+# script directly with BAO_ADDR=http://127.0.0.1:8200 (`mise run` always
+# applies [env] over exports, so only direct scripts honor the override).
+#
+# Gate A (shape): BAO_TOKEN must be a single-line value with no entry-dump
+# markers. A multiline dump means the extraction regressed (see the -a Password
+# selector in mise/tasks/cluster/bao-auth); empty means no credential at all.
+# Gate B (live): the value must authenticate right now. A 403 is a stale or
+# revoked token (reprovision the machine-DB entry); anything else is reported
+# verbatim from bao (first lines only, never a value).
+
+token="${BAO_TOKEN:-}"
+
+if [[ -z "${token}" ]]; then
+  echo "BAO_VERIFY=BAD EMPTY: BAO_TOKEN is unset — run eval \"\$(mise run bao:auth)\" first." >&2
+  exit 1
+fi
+
+if [[ "${token}" == *"Title:"* || "${token}" == *$'\n'* ]]; then
+  echo "BAO_VERIFY=BAD DUMP: extraction returned an entry dump, not a token — the machine-DB lookup must select only the Password attribute (keepassxc-cli show -a Password -s; see the keepassxc-cli skill)." >&2
+  exit 1
+fi
+
+lookup_err="$(mktemp)"
+if ! accessor="$(bao token lookup -field=accessor 2>"${lookup_err}")"; then
+  echo "BAO_VERIFY=BAD STALE: live lookup failed — stale/revoked token or unreachable server. Order the checks: BAO_ADDR first (route https://bao.athanor.local, no port-forward; loopback only with a forward up), then the token. Bao said:" >&2
+  head -n 4 "${lookup_err}" >&2 || true
+  rm -f "${lookup_err}"
+  exit 1
+fi
+rm -f "${lookup_err}"
+
+policies="$(bao token lookup -field=policies 2>/dev/null || echo unknown)"
+ttl="$(bao token lookup -field=ttl 2>/dev/null || echo unknown)"
+echo "BAO_VERIFY=OK accessor=${accessor} policies=${policies} ttl=${ttl}"

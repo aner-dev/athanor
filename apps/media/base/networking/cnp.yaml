@@ -1,0 +1,199 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: prowlarr-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for Prowlarr (the tracker/indexer SSOT). Egress only to
+    the hosts Prowlarr itself owns — indexer-definition sync, cloud/update API
+    and release artifacts — plus the enumerated tracker set (18 FQDNs across
+    Nyaa.si, YTS, LimeTorrents and AnimeTosho, one explicit matchName per
+    definition link or API host) over HTTPS. Ingress only from the arr family
+    itself and from the internal Gateway (Tailnet, T7) — never an external
+    route. DNS is inherited from ccnp-global-dns-egress and is never opened
+    per workload; every other direction stays under
+    ccnp-global-zero-trust-baseline.
+  # Identity: app-template pins app.kubernetes.io/name to the semantic app name
+  # via extraSelectorLabels (ADR-085 mechanism A on the 5.3.0 pin), which is
+  # what this endpointSelector, the Service and any future scrape read. Gate B:
+  # key traced to the Cilium auto-added namespace default
+  # (k8s:io.kubernetes.pod.namespace) + the app label set in the base
+  # Kustomization (ADR-045).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "prowlarr"
+  ingress:
+    # Allow the internal Gateway (user traffic over the Tailnet). Mold:
+    # portfolio-site (forgejo precedent, measured 2026-10-27): fromEndpoints
+    # cilium-envoy is DEAD on the Gateway datapath — with L7 proxying Cilium
+    # preserves the ORIGINAL client identity end-to-end (Envoy logs "Pod
+    # policy DENY ..." while the backend is healthy), and the gateway Envoy
+    # here runs hostNetwork:true anyway (no pod-label identity). fromEntities
+    # ingress covers only remapped gateway traffic. Separate list item on
+    # purpose: same-rule fromEndpoints+fromEntities AND/OR semantics are
+    # ambiguous upstream (cilium#19922); distinct items are ORed. No external
+    # Gateway lane exists (S1).
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    # Allow-arr-family-internal. The family shares ONE namespace (L0.5), so the
+    # namespace sub-prefix below IS the family selector — and it is the
+    # ADR-040 form for a peer (k8s: prefix mandatory on cross-endpoint
+    # matchLabels). Scoped to the API port, never to the whole pod.
+    # Why not app.kubernetes.io/name lists or app.kubernetes.io/part-of: the
+    # `part-of` label is set by the base Kustomization with
+    # includeSelectors: false, which in kustomize v5 lands on object metadata
+    # only (no includeTemplates in this repo), so no pod template carries it;
+    # and an explicit app-name list would silently stop admitting the next
+    # *arr app the day it is added. If a future slice splits the family across
+    # namespaces, this rule gains an explicit per-namespace entry rather than a
+    # wildcard.
+    # 2026-11-20 (Mylar3 comics slice, S2/S3): this family lane already admits
+    # mylar3 on :9696. No enumerated app rule is duplicated; the matching
+    # egress half lives in apps/media/mylar3/base/networking/cnp.yaml.
+    # No CCNP for the arr family: a cluster-wide family policy has zero
+    # precedent here (the nine CCNPs are platform: coredns, flux, controllers,
+    # observability, s3) and ccnp-infra-controllers itself warns against broad
+    # heterogeneous rules. Network policy also cannot govern mounts — volume
+    # isolation is K8s/RBAC and intra-namespace by construction.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    # Kubelet probes bypass CNP evaluation and need no lane (qbittorrent
+    # precedent); the Gateway/Envoy lane is internal-only (HTTPRoute
+    # prowlarr.athanor.local on internal-gateway, T7), and no metrics lane
+    # because it exposes no /metrics.
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule).
+    # 1. Hosts Prowlarr contacts on its own, evidenced upstream:
+    #    indexers.prowlarr.com  -> indexer definition list/single/package zip
+    #                              (falls back to definitions on disk)
+    #    prowlarr.servarr.com   -> cloud API (update check / services ping)
+    #    releases.servarr.com   -> release artifacts
+    #    Blocking these costs fresh definitions and update checks; the app
+    #    still serves. Nothing here is a tracker.
+    - toFQDNs:
+        - matchName: "indexers.prowlarr.com"
+        - matchName: "prowlarr.servarr.com"
+        - matchName: "releases.servarr.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. Tracker/indexer egress — the written set (S1, operator decision
+    #    2026-11-12: "ok, confirmao la toFQDNs de 17, ejecuta", amended L16
+    #    with the YTS API host): 18 FQDNs over four public indexers. Every
+    #    entry below is a verbatim value of the Prowlarr indexer definition
+    #    named above its group (`links:`, or the definition's own API-host
+    #    default for YTS) — no domain is inferred, and the four definitions
+    #    are the only source. Public only:
+    #    there are zero private tracker accounts (S2, 2026-11-12), so no private
+    #    tracker domain appears here until one is ticked.
+    #    ENUMERATE, never `toEntities: [world]` (operator decision 2026-11-10):
+    #    qBittorrent holds the world lane because it talks to arbitrary peers,
+    #    trackers and DHT — that argument does not transfer. Prowlarr's peer set
+    #    is finite and known in config, it concentrates every indexer API key
+    #    (maximum value ⇒ minimum privilege), and the perceived toil is phantom:
+    #    changing indexers is already a config commit, and this policy lives
+    #    next to it. The only documented exception is a single indexer whose
+    #    domains rotate non-enumerably — recorded per indexer with its reason,
+    #    never a blanket world rule.
+    #
+    #    OUT of this rule, each for a recorded reason — an omission here is a
+    #    wiring decision, never an unreachable host masked as policy:
+    #    - 1337x -> FlareSolverr-deferred (T12, S4). Its own status host reports
+    #      sustained IP blocking and an unauthenticated fetch got HTTP 403; a
+    #      solver is an unenumerable egress by construction, so it lands as its
+    #      own workload or not at all. Adding the domains here would grant no
+    #      reachability.
+    #    - The Pirate Bay -> 18-link surface (primary + 17 mirrors, many of them
+    #      proxies). Phase 2 on measured misses, never preemptively (S1).
+    #    - Kickass .to / .ws clones -> two separate definitions and 13 links in
+    #      total, and the canonical `kickasstorrents.to` moved to `legacylinks`.
+    #      Phase 2 with TPB.
+    #    - Tokyo Toshokan / ShanaProject -> index/metadata oriented and outside
+    #      the S1 set; ticked later = a new entry here, not a broad rule.
+    #    - EZTV -> TV only (`categories: 1: TV`), outside a movies-first scope.
+    #    - TorrentGalaxy / RARBG / BitSearch / SolidTorrents / SubsPlease /
+    #      Nyaa Pantsu / AniDex -> no definition in Prowlarr today (BitSearch's
+    #      file was deleted 2026-04-02), so there is no host to enumerate: they
+    #      cannot be added in the UI at all.
+    #    Phase 2 (1337x/TPB) opens only on measured misses. See
+    #    odd/tasks/prowlarr.md F6, S8, T3, T12.
+    - toFQDNs:
+        # Nyaa.si — definitions/v11/nyaasi.yml (2026-08-20). Anime, mapped as
+        # TV/Anime and Movies/Other; the anime profile's primary source.
+        - matchName: "nyaa.si"
+        - matchName: "nyaa.iss.ink"
+        - matchName: "nyaa.land"
+        - matchName: "nyaa.mom"
+        - matchName: "nyaa.media"
+        # YTS — definitions/v11/yts.yml (2026-10-01). Movies only; the
+        # cheapest per-movie footprint (small 720/1080/2160 encodes).
+        # NOTE (L16): YTS searches https://{{ .Config.apiurl }}/api/v2/…, whose
+        # default is verbatim `movies-api.accel.li` — NOT one of the site
+        # `links:`. Without this entry every YTS query dies on egress while
+        # the site links stay green.
+        - matchName: "yts.gg"
+        - matchName: "yts.ninjaproxy1.com"
+        - matchName: "yts.proxyninja.org"
+        - matchName: "yts.torrentbay.st"
+        - matchName: "yts.torrentsbay.org"
+        - matchName: "movies-api.accel.li"
+        # LimeTorrents — definitions/v11/limetorrents.yml, links re-verified
+        # 2026-11-12. Maps Movies and TV/Anime. The `www.` prefix on the first
+        # host is verbatim (the definition lists it that way), not a typo.
+        - matchName: "www.limetorrents.fun"
+        - matchName: "limetorrents.ninjaproxy1.com"
+        - matchName: "limetorrents.proxyninja.org"
+        - matchName: "limetorrents.torrentbay.st"
+        - matchName: "limetorrents.torrentsbay.org"
+        # AnimeTosho — definitions/v11/animetosho-xyz.yml (2026-09-30). The API
+        # host is `feed.animetosho.net`, which is NOT in the definition's
+        # `links:` (that lists `animetosho.net`, legacy `animetosho.xyz`), so it
+        # needs its own entry or the torznab query dies on egress.
+        - matchName: "animetosho.net"
+        - matchName: "feed.animetosho.net"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 3. lidarr (L3b, S16): Prowlarr PUSHES the indexer sync into the library
+    #    manager over its API (`Add and Remove Only`, S2) — the arr apps never
+    #    scrape Prowlarr for it. Cluster-internal peer on the API port, no
+    #    world egress added: Lidarr searches the Torznab proxies Prowlarr hands
+    #    it, so the tracker FQDNs above stay Prowlarr's alone.
+    #    Reciprocal ingress half: apps/media/lidarr/base/networking/cnp.yaml.
+    #    Both ends must allow — Cilium admits a connection only when both do.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "lidarr"
+      toPorts:
+        - ports:
+            - port: "8686"
+              protocol: TCP
+    # 4. radarr (S11, additive): same push, same level — Prowlarr PUSHES the
+    #    indexer sync into the library manager over its API (`Add and Remove
+    #    Only`, S2). Cluster-internal peer on the API port; the tracker FQDNs
+    #    above stay Prowlarr's alone, because Radarr searches the Torznab
+    #    proxies Prowlarr hands it and never talks to a tracker directly.
+    #    Reciprocal ingress half: apps/media/radarr/base/networking/cnp.yaml.
+    #    Both ends must allow — Cilium admits a connection only when both do.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "radarr"
+      toPorts:
+        - ports:
+            - port: "7878"
+              protocol: TCP

@@ -8,9 +8,9 @@ Documentar las especificaciones físicas del nodo único y proporcionar directri
 |------------|---------|
 | **Motherboard** | MSI B550M PRO-VDH (sin WiFi) |
 | **CPU** | AMD Ryzen 5 5600GT (6 núcleos / 12 hilos, frecuencia base 3.6 GHz, boost hasta 4.4 GHz) |
-| **RAM** | 32 GB DDR4 dual-channel (2x16 GB) @ 3200 MHz |
+| **RAM** | 32 GB DDR4 dual-channel (2x16 GB) @ 3200 MHz — **27 GiB usables**: el carve-out UMA de la iGPU retiene 2–4 GB |
 | **Almacenamiento Primario** | SSD NVMe Verbatim 1 TB |
-| **GPU** | Ninguna (procesamiento exclusivamente CPU) |
+| **GPU** | **AMD Radeon Vega 7 integrada** (Cezanne, 7 CU, ~1,7 TFLOPS FP32, ~51,2 GB/s de ancho de banda compartido). GPU dedicada: ninguna |
 | **Sistema Operativo del Nodo** | Optimizado para K3s (detección automática de rancher/k3s) |
 
 ## Reservas del Sistema (No Negociables)
@@ -20,6 +20,8 @@ Para garantizar la estabilidad del nodo y los componentes críticos de Kubernete
 |---------|----------|---------------|
 | **CPU** | 2 núcleos (4 hilos) | - kubelet y contenedores de sistema (coredns, local-path-provisioner, metrics-server)<br>- Sobrecarga de hipervisor/Kernel en cargas mixtas<br>- Headroom para picos inesperados de agentes de nodo |
 | **Memoria** | 4 GB | - kubelet, cniserver, y pauseforCNI<br>- Caché de sistema y buffers<br>- Espacio para logs de sistema y journalctl<br>- Reserva para operaciones de almacenamiento (CSI snapshots, etc.) |
+
+> **Nota sobre la GPU**: la iGPU es real y consume RAM del sistema vía carve-out UMA (BIOS, 2–4 GB). No hay passthrough ni GPU dedicada, así que **ningún workload del cluster puede pedir `nvidia.com/gpu` ni equivalente**: la iGPU es del host, no del clúster. Pero sí cuenta contra el presupuesto de memoria del nodo, y hasta 2026-11 esta tabla la declaraba inexistente. Análisis de su capacidad real: `docs/research/games-hardware-viability.md` §1.
 
 > **Nota**: Estas reservas son conservadoras y basadas en observación de un nodo K3s idle en este hardware específico. Se revisarán si se añaden componentes de sistema adicionales (ej.: Istio, Falco, o operadores pesados).
 
@@ -45,6 +47,30 @@ Estas son reglas de arranque seguras. Ajuste basado en métricas reales de uso (
 | **Mediano** | 500m | 512Mi | 1000m | 1024Mi | Bases de datos pequeñas, caches, workers de cola moderada |
 | **Grande** | 1000m | 1024Mi | 2000m | 2048Mi | Workers de CI pesados, análisis de datos, transcoding (usar con extrema precaución) |
 | **Máximo Seguro** | 4000m | 14GB | 6000m | 16GB | Solo para workloads que se sabe que consumen muchos recursos y se ejecutan en horarios de baja carga (ej.: backups nocturnos) |
+
+### Agentes de nodo (DaemonSet) — dimensión distinta
+
+Los agentes que corren **uno por nodo** (`cilium`, `cilium-envoy`, un futuro
+agente de runtime security) no entran en la tabla de arriba: la tabla está
+dimensionada "por aplicación" y estos se dimensionan **por nodo**. Dos reglas
+propias:
+
+- El request debe cubrir el **uso sostenido en reposo**, no un pico de
+  compilación/flush de políticas; el limit absorbe el pico. Si el limit es
+  demasiado ajustado, el agente se reinicia justo cuando más se lo necesita —
+  durante un incidente.
+- Los mapas eBPF (per-CPU) escalan con la cantidad de **hilos** del nodo. En un
+  nodo de 12 hilos el footprint es chico; el problema de memoria por mapas se
+  documenta a partir de nodos de 32–128 CPUs (ver `cilium/tetragon#4394`), no acá.
+
+Referencia medida para un agente eBPF de observabilidad tipo Tetragon (nodo de
+12 hilos, pocas políticas activas): **~5–10m CPU en reposo, hasta ~180m con
+políticas de tracing activas, y ~95–280MiB de RSS** según la fuente y la carga.
+Encaja en la categoría **Pequeño** cuando se declara explícitamente (el chart de
+Tetragon trae `resources: {}` — sin requests ni limits — así que declararlos es
+obligatorio, no opcional). Fuentes: `safeguard.sh` (EKS, 24 TracingPolicies,
+180m/280MiB), benchmark Dedico (120 pods, 3 policies, 45m/95MiB),
+`tetragon#4394` (escalado por CPU), valores del chart oficial.
 
 ### Cálculo de Ejemplo (Forgejo Runner, capacity=2)
 - Disponible para workloads: 8 hilos CPU, 28 GB RAM

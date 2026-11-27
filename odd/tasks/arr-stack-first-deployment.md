@@ -1,6 +1,6 @@
 # ODD Foundation: arr-stack first deployment — 7 blocking constraints
 
-**Status:** DRAFT checklist — must be reviewed SI O SI in the `arr-stack first deployment` worktree before any arr app manifest is written.
+**Status:** Active — worktree feat/arr-stack creado 2026-11-09, base forgejo/main@ba00ca0c. Decisiones 1-4/6 DECIDED por usuario 2026-11-09; VPN provider pending; 5/7 parciales.
 **Authorized by:** user 2026-10-12 (save foundation questions now, rationalize + execute later; VPN discussion continues separately).
 **Scope:** decision checklist only. No app manifests, no chart installs, no secrets values in this file.
 **Normative refs:** ADR-047 (4-bucket taxonomy, `athanor-media` = re-downloadable, no offsite backup), ADR-012 (bind-mount `/home/.system/longhorn` → `/var/lib/longhorn`), ADR-040/041 (Cilium namespace-prefixed matchLabels + intra-ns baseline), ADR-045 (label SSOT in Kustomization), ADR-072 + `docs/conventions/kustomize-overlays.md` (base = shape, overlays = instance-only), ADR-015 (version pinning), `docs/conventions/path-registry.md`, `docs/conventions/dns-subdomains.md` (`*.athanor.local` → `.241` internal-gateway).
@@ -9,24 +9,28 @@
 
 The coordinator of the `arr-stack first deployment` ODD MUST read this file first and resolve all 7 items to DECIDED before writing `apps/<arr-app>/base/*`. An UNDECIDED item blocks its dependent app.
 
-## The 7 foundational constraints (all UNDECIDED)
+## The 7 foundational constraints (4 DECIDED 2026-11-09, 3 parciales/pending)
 
-### 1. Single shared volume + hardlink topology — [UNDECIDED]
+### 1. Single shared volume + hardlink topology — [DECIDED 2026-11-09]
+- Verdict: single PVC longhorn-media-retain (replica 1, xfs, Retain, allowVolumeExpansion) con subPath incomplete/complete/media. Q2e exige mismo filesystem; partir PVCs duplica espacio y rompe seeding; Retain protege library de borrado en upgrade helm.
 - Question: one shared filesystem for qBittorrent + all *arr (`/data` with subpaths) so hardlinks + atomic moves work, or separate PVCs?
 - Why blocking: separate volumes = 2x space per import + slow copies; changes touch every arr app at once.
 - Decide: volume backing (Longhorn 1-replica vs local-path/hostPath), mount root, subpath map.
 
-### 2. Path taxonomy + library layout — [UNDECIDED]
+### 2. Path taxonomy + library layout — [DECIDED 2026-11-09 movies-first]
+- Verdict: /data/torrents/{complete,incomplete} + /data/media/{movies,tv,music} (music reservado fase 2). Consumers RO, managers RW. Jellyfin primero con 5 pelis ROI.
 - Question: canonical `/data/torrents/{complete,incomplete}` + `/data/media/{movies,tv,music,audiobooks}`? Read-only mounts for Jellyfin/Navidrome, read-write for *arr?
 - Why blocking: path changes force re-mapping of Sonarr + Radarr + Lidarr + qBit + consumers simultaneously.
 - Decide: exact category list (start with music-only for Navidrome classical-FLAC vertical?), consumer mount modes.
 
-### 3. UID/GID + umask identity — [UNDECIDED]
+### 3. UID/GID + umask identity — [DECIDED 2026-11-09]
+- Verdict: UID:GID 568:568 + fsGroup 568 + umask 002 (dirs 775/files 664), per-app user + grupo compartido (convención bjw-s/TRaSH).
 - Question: single media identity (e.g. 568) + `fsGroup` + `umask 002` across qBit + *arr + consumers?
 - Why blocking: mismatched writers cause chronic "permission denied" on import; post-hoc chown on FLAC libraries is destructive-adjacent.
 - Decide: UID:GID, `runAsUser/runAsGroup/fsGroup`, umask, chart `securityContext` pattern.
 
-### 4. StorageClass, capacity, lifecycle — [UNDECIDED]
+### 4. StorageClass, capacity, lifecycle — [DECIDED parcial 2026-11-09]
+- Verdict: SC media-retain para /data, sqlite de cada app en longhorn-strict-local aparte; incomplete/ sin backup + limpieza qBit/cron, complete/ snapshots only, media/ Retain + snapshots. Disco /home 810GB (ADR-012), CPU/RAM hardware-limits ≤8000m/28Gi. VPN provider pending.
 - Question: which StorageClass for `/data`, initial sizes, growth headroom on 810GB home partition, retention for `incomplete/`?
 - Why blocking: Longhorn replica-3 triples every FLAC byte; `athanor-media` is re-downloadable with no offsite backup per ADR-047 — must be explicit.
 - Decide: StorageClass + replica count (never 3 for media), quotas, what goes to S3 vs stays on PVC, what is never backed up.
@@ -36,7 +40,8 @@ The coordinator of the `arr-stack first deployment` ODD MUST read this file firs
 - Why blocking: qBit without kill-switch leaks home IP to public swarms; secret values must never land in manifests (names only).
 - Decide: provider, WireGuard vs OpenVPN, port-forward port handling, secret names + paths (values excluded).
 
-### 6. Network exposure + policy + DNS — [UNDECIDED]
+### 6. Network exposure + policy + DNS — [DECIDED 2026-11-09]
+- Verdict: Tailnet + LAN para consumers (Jellyfin/Navidrome con *.athanor.local + Tailnet), *arr/qBit sin HTTPRoute (Tailnet-only o port-forward). Roku sin cliente Tailnet y sin CA privada necesita http LAN; website-exposure permite interna alongside.
 - Question: *arr + qBit internal-only (no Gateway route), only Jellyfin/Navidrome get `*.athanor.local` routes? Cilium CNP per namespace per ADR-040/041, zone labels, Blocky entries?
 - Why blocking: exposing Sonarr/Radarr/qBit publicly widens attack surface for zero benefit; policy retrofit after deploy means rewriting every CNP.
 - Decide: which services get HTTPRoute, namespace list + zones, CNP mold (follow ntfy pattern), DNS names.
@@ -45,6 +50,11 @@ The coordinator of the `arr-stack first deployment` ODD MUST read this file firs
 - Question: `base/` shape vs `production/` instance-only values per overlay contract, chart version pins per ADR-015, label SSOT per ADR-045, CPU/RAM requests/limits per `hardware-limits.md` on single node?
 - Why blocking: env values leaking into `base/` break the laptop test and force multi-app rework; unpinned charts drift under Flux.
 - Decide: per-app chart + pin, overlay file list, resource limits, layer aggregator entries, scrape/label compliance.
+
+
+## Headscale off-LAN access — [DECIDED 2026-11-09, gap DNS documentado]
+- server_url https://vpn.athanor.fyi (LE pública, Android confía), MagicDNS ts.athanor.fyi, ruta 192.168.100.0/24 vía tag:router aprobada, ACL tag:server 4533/8096 anticipa media (Navidrome/Jellyfin).
+- Gap: dns.override_local_dns=false → off-LAN no resuelve *.athanor.local (solo Blocky .242 lo sabe). Se necesita split-DNS tailnet → Blocky para .athanor.local. Follow-up en headscale-access, no bloquea deploy LAN (Roku por http://jellyfin.athanor.local vía .242→.241 verificado con dig).
 
 ## Operating model: burst torrenting (DECIDED 2026-10-12)
 
@@ -88,7 +98,7 @@ Research snapshot 2026-10-12 — re-verify official monthly-ticket price + PF do
 
 ### Candidate snapshot (research, not purchase order)
 
-- AirVPN: PASS all unskippables. P2P everywhere, free PF up to 20 static ports, WireGuard, ~EUR 7 single month / ~EUR 2.75/mo longest term. Cons: Italy (14-eyes), no published no-logs audit, small network. Best cheap+functional fit; static port survives idle months.
+- AirVPN: PASS all unskippables. P2P everywhere, free PF: 5 static ports for accounts created after 2023-06-24 (managed ONLY via Client Area /ports/, no API), WireGuard, ~EUR 7 single month / ~EUR 2.75/mo longest term. Cons: Italy (14-eyes), no published no-logs audit, small network. Best cheap+functional fit; port reservation is lost when the plan lapses (re-reserve each ticket; no idle-month survival).
 - ProtonVPN Plus: PASS with friction. Native gluetun NAT-PMP PF, audited Swiss, but p2p-subset servers only + dynamic port + pricier (guide cites ~USD 4.49/mo easy path). Pick if audit matters over price.
 - PIA: PASS technical, FAIL ethical filter for this operator. Native PF, P2P everywhere, cheapest long-term (~USD 1.99/mo), but Kape-owned (Express/CyberGhost family) — discarded under Hated One ownership lens unless budget overrides.
 - Windscribe Pro: CONDITIONAL PASS. Ephemeral PF 7 days on Pro monthly/yearly only (Build-A-Plan excluded); permanent PF needs paid Static IP extra. P2P on most paid locations (in-app icon authoritative). Extra cost + renewal friction kills USD 2 goal — verify math before considering.
@@ -100,3 +110,5 @@ Research snapshot 2026-10-12 — re-verify official monthly-ticket price + PF do
 ## Next step (not this file)
 
 Second flow `arr-stack baseline deploy` installs only `gluetun + qbittorrent + prowlarr + one *arr` (music-first: Lidarr) + one consumer (Navidrome) against the 7 decisions above. Full *arr sprawl (Sonarr/Radarr/Overseerr) is phase 2.
+
+- L-2026-11-09 — Usuario autorizó DECIDED: storage single PVC Retain + subPath, Tailnet+LAN para consumers, movies-first Jellyfin 5 pelis ROI, VPN provider pending (re-verificar antes de comprar), acceso off-LAN vía headscale clave (server_url vpn.athanor.fyi, MagicDNS, gap split-DNS documentado).

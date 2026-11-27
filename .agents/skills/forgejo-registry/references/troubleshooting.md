@@ -20,7 +20,7 @@ write membership, and is passed correctly (`--creds user:token`, env-sourced).
 **Cause:** Forgejo's registry challenge advertises the token URL from its
 `ROOT_URL`, so the client leaves the healthy direct path for the broken
 gateway hostname (verified 2026-10-12). **Fix:** the hosts-override + 443
-tunnel ceremony (`references/push-pull.md` §gateway-down) so the advertised
+tunnel ceremony (`push-pull.md` §gateway-down) so the advertised
 URL resolves locally — or park until the gateway heals.
 
 ## `no such host` / NXDOMAIN on `forgejo.homelab.internal` or `forgejo.home.ar`

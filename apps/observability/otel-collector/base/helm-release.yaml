@@ -65,19 +65,27 @@ spec:
         - apiGroups: ["apps"]
           resources: ["replicasets"]
           verbs: ["get", "list", "watch"]
-    # PSS restricted (namespaces enforce): chart 0.177.0 renders
-    # .Values.podSecurityContext / .Values.securityContext verbatim into
-    # the DaemonSet pod template (templates/_pod.tpl else-branch: the
-    # profiling and storeCheckpoints overrides are both off, so custom
-    # values pass through untouched). runAsNonRoot is mandatory for
-    # restricted; non-root is viable here because storeCheckpoints is off
-    # (the chart ties the root user to checkpoint writes) and filelog
-    # only needs world-read bits on /var/log/pods.
+    # PSS posture: this namespace enforces `privileged`, not `restricted` (the
+    # earlier comment here claimed restricted and was wrong - `kubectl get ns
+    # otel-collector` is the measurement). The chart renders
+    # .Values.podSecurityContext / .Values.securityContext verbatim into the
+    # DaemonSet pod template (templates/_pod.tpl else-branch: profiling and
+    # storeCheckpoints are both off, so custom values pass through untouched).
+    #
+    # Non-root is kept anyway, as defence in depth - but it is NOT sufficient by
+    # itself: /var/log/pods on the node is `drwxr-x--- root root` (0750), so a
+    # uid-65532 process cannot traverse it and the file_log receiver produces
+    # nothing at all. `supplementalGroups: [0]` supplies the group read bit the
+    # filesystem actually grants. Measured 2026-11-26 with two throwaway pods on
+    # the same hostPath: without the group -> `TRAVERSE: denied`; with it -> a
+    # real container log line. Rationale and rejected alternatives: ADR-096,
+    # Amendment 2026-11-26.
     podSecurityContext:
       runAsNonRoot: true
       runAsUser: 65532
       runAsGroup: 65532
       fsGroup: 65532
+      supplementalGroups: [0]
       seccompProfile:
         type: RuntimeDefault
     securityContext:
@@ -88,9 +96,11 @@ spec:
       seccompProfile:
         type: RuntimeDefault
     # Tier Pequeño (docs/conventions/hardware-limits.md: agent per nodo).
+    # CPU request 200m → 100m: p99 3.5m over 48h (measured 2026-11-26); 100m is
+    # the floor, the 500m limit is unchanged so a telemetry burst stays bounded.
     resources:
       requests:
-        cpu: 200m
+        cpu: 100m  # p99 3.5m over 48h (measured 2026-11-26); 100m floor
         memory: 256Mi
       limits:
         cpu: 500m
@@ -152,6 +162,15 @@ spec:
                 - set(attributes["app"], attributes["k8s.statefulset.name"]) where attributes["app"] == nil and attributes["k8s.statefulset.name"] != nil
                 - set(attributes["app"], attributes["k8s.daemonset.name"]) where attributes["app"] == nil and attributes["k8s.daemonset.name"] != nil
                 - set(attributes["app"], attributes["k8s.pod.name"]) where attributes["app"] == nil
+            - context: log
+              # Some daemons emit ANSI colour escapes into their container log and
+              # ignore NO_COLOR / TERM=dumb: measured 2026-11-26 on the simplex SMP
+              # relay, where a pod born AFTER those env vars landed still wrote
+              # `\u001b[0;0m\u001b[1;32m` as its first bytes. The strip therefore
+              # belongs here, once, for every workload, instead of asking each one
+              # to behave. Regex: ESC followed by a CSI sequence.
+              statements:
+                - replace_pattern(body, "\\x1b\\[[0-9;]*[a-zA-Z]", "")
         batch: {}
         # T3 (traces leg, S2): aggressive head-based sampling from day one —
         # 10% keeps every backend affordable (the Jaeger-Badger >5GiB lesson
@@ -161,11 +180,53 @@ spec:
           sampling_percentage: 10
       exporters:
         otlphttp/victorialogs:
-          endpoint: http://victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry/v1/logs
+          # Service host, not the chart's rendered default name: the chart runs
+          # with fullnameOverride `vlogs`, so the live headless Service is
+          # `vlogs-server`. The previous value
+          # (`victorialogs-victoria-logs-single-server`) resolved to nothing, and
+          # the effect was total and silent: `query=*` over 7d answered 200 with
+          # an empty body and `vl_storage_rows` was 0 for every tier. Two
+          # defects were stacked here - `odd/tasks/otel-collector-exporter-paths.md`
+          # had already recorded that the repo host did not exist (2026-11-09,
+          # parked as a storage-volume decision), and the VictoriaLogs Service
+          # was then renamed to `vlogs-server` (22h old at the time of writing),
+          # which invalidated the correction that note proposed.
+          # `odd/tasks/simplex-observability.md` S1 takes the parked decision.
+          # The otlphttp exporter APPENDS the signal path (`/v1/logs`) to
+          # `endpoint`, exactly as it does for vmsingle below. Writing the full
+          # ingest path here made the real URL
+          # `/insert/opentelemetry/v1/logs/v1/logs`, and the measured effect was
+          # unambiguous: VictoriaLogs received ZERO insert requests of any kind
+          # (`vl_http_requests_total{path=~"/insert/.*"}` all zero, only
+          # /select/logsql/query non-zero from the diagnosis itself).
+          # The prefix below resolves to `/insert/opentelemetry/v1/logs`, the
+          # documented route; probed live, it answers 400 "json encoding isn't
+          # supported for opentelemetry format. Use protobuf encoding", which
+          # means the path is valid and only the encoding was rejected (the
+          # collector sends protobuf).
+          #
+          # KNOWN REMAINING BLOCKER, measured 2026-11-26: the collector runs as
+          # uid/gid 65532 while `/var/log/pods` on the node is `drwxr-x---
+          # root root`, so the file_log receiver cannot even traverse the
+          # directory and produces no records. This endpoint fix alone does not
+          # make logs flow; the read permission is a security-posture decision
+          # tracked in odd/tasks/simplex-observability.md.
+          endpoint: http://vlogs-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry
           retry_on_failure:
             enabled: true
         otlphttp/vmsingle:
-          endpoint: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428/opentelemetry/api/v1/push
+          # The otlphttp exporter APPENDS the signal path (`/v1/metrics`) to
+          # `endpoint`. Writing the full ingest path here concatenated the two
+          # into `/opentelemetry/api/v1/push/v1/metrics`, which VMSingle answers
+          # with "unsupported path requested" -- and because the exporter
+          # retries, the failure looked like a timeout, not a wrong URL.
+          # Measured 2026-11-09 (odd/tasks/otel-collector-exporter-paths.md):
+          # receiver accepted 580,050 metric points, exporter sent 0, failed
+          # 564,364 -- every OTLP metric in the cluster was being dropped.
+          # The prefix below resolves to `/opentelemetry/v1/metrics`, a path
+          # probed live (HTTP 400 "json encoding isn't supported" = path valid,
+          # encoding rejected; the collector sends protobuf).
+          endpoint: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428/opentelemetry
           retry_on_failure:
             enabled: true
         # T3 (traces leg, S2): agent-direct export to VictoriaTraces

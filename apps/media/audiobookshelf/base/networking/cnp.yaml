@@ -1,0 +1,56 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: audiobookshelf-cnp
+  namespace: media
+spec:
+  description: "Audiobookshelf (spoken-pkm-pipeline T7): ingress on 3333 from the internal gateway and from the media family (future transcription Job reads the API); one egress lane to the in-cluster OIDC issuer proxy for the server-side JWKS + token legs, with DNS from the cluster-wide baseline and no world egress, because v1 enables no external metadata provider and no podcast RSS download."
+  # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
+  # app.kubernetes.io/name=audiobookshelf is carried by the pods and by
+  # nothing else in this namespace, so this selector cannot widen.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "audiobookshelf"
+  ingress:
+    # 1. The internal gateway is the only HTTP caller from outside the family.
+    #    Gateway-originated traffic arrives with the reserved `ingress`
+    #    identity (Hubble-proven on navidrome/qui/grafana) — NOT with the
+    #    Envoy pod labels: cilium-envoy runs hostNetwork (no endpoint
+    #    identity), so `fromEndpoints: {cilium-envoy}` never matches.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "3333"
+              protocol: TCP
+    # 2. Family lane: any endpoint in `media` may reach the API directly. v1
+    #    has no such consumer yet — this lane exists so the transcription Job
+    #    (T8) and the progress poller can poll without a second policy slice,
+    #    and it is namespace-scoped, so it cannot reach outside the family
+    #    perimeter. Kubelet probes bypass CNP evaluation entirely.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "3333"
+              protocol: TCP
+  # EGRESS: exactly ONE lane, the in-cluster OIDC issuer proxy. ABS makes two
+  # server-side legs at login (the JWKS fetch and the token exchange against
+  # `auth.athanor.local`, which this pod resolves to the pinned ClusterIP
+  # 10.43.250.10 via `hostAliases`); without this lane the login hangs until
+  # ABS's own timeout and reports a provider error that reads like an Authelia
+  # bug. DNS is still NOT here: the cluster-wide baseline applies default-deny
+  # egress (ccnp-global-zero-trust-baseline) and grants DNS for every namespace
+  # through ccnp-coredns (ADR-081 corollary 5: never duplicated per app).
+  # Enabling an external metadata provider or RSS auto-download is still a
+  # separate, deliberate authorization that adds its own world/CIDR lanes.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP

@@ -1,4 +1,4 @@
-# aliases present in `homelab/mise.toml`
+# aliases present in `mise.toml`
 
 |**Task Alias**|**Underlying Command**|**Practical Purpose & Context**|
 |---|---|---|

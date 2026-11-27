@@ -71,10 +71,17 @@ spec:
               capabilities:
                 drop:
                   - ALL
+            # PID 1 reaper: the v13 image ships dumb-init, but overriding the
+            # image entrypoint with `sh -ec ... exec forgejo-runner` made the
+            # daemon itself PID 1, so reparented git children were never
+            # reaped (446+ defunct git, NSpid 1). Keep dumb-init as PID 1 and
+            # let `exec` below replace sh with the runner as its child.
             command:
+              - /usr/bin/dumb-init
+              - --
+            args:
               - sh
               - -ec
-            args:
               - |
                 # Daemon + job labels use the Gateway :443 lane (Envoy deny
                 # fixed 2026-10-27 by dropping the ingress `toPorts` pin).
@@ -92,18 +99,31 @@ spec:
                 # the action is vendored INSIDE this repository (the one repo the
                 # job token can read) instead of living in a separate mirror.
                 export GIT_SSL_CAINFO=/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
-                # --url is not only the daemon's endpoint: act also advertises it
-                # to job containers as the server/clone URL. Job containers run on
-                # the host podman, outside cluster DNS, and resolve only the
-                # internal zone: measured 2026-10-21, `forgejo.athanor.local`
-                # answers and the ClusterIP Service FQDN is NXDOMAIN, so the
-                # checkout died on "Could not resolve host" with every gate job
-                # unfinished. The URL is the Gateway `:443` lane (Envoy deny
-                # fixed 2026-10-27 by dropping the ingress `toPorts` pin).
+                # --url serves three roles in two netns, and must satisfy all
+                # three with ONE string (LANE-C, gateway-envoy-repair): (1) the
+                # daemon's API/poll endpoint (POD netns: pod->ClusterIP:3000 =
+                # 200/9ms; the Gateway :443 leg is dead for pods); (2) the
+                # server/clone URL advertised to job containers (HOST podman
+                # netns: no cluster DNS, Blocky NXDOMAIN for
+                # *.svc.cluster.local re-measured 2026-11-07, but
+                # host->10.43.122.247:3000 = 200/1ms, no DNS needed); (3)
+                # GitHubInstance for the runner's same-instance token gate
+                # (forgejo/runner v13.2.0 `actionHostedOnSameInstanceAsWorkflow`:
+                # for short-form `uses:` the JOB token is sent ONLY if this
+                # string equals the server's DEFAULT_ACTIONS_URL, and the auth
+                # header is scoped to it — a mismatch silently de-auths the
+                # daemon's action fetch -> 401). The ClusterIP IP literal is
+                # the only form that satisfies (1)+(2)+(3); the FQDN fails (2),
+                # the gateway name fails (1). (Prior art: R1 moved (1) to the
+                # FQDN and left (2) broken.)
+                # COUPLING: re-pin if forgejo-forgejo-http is recreated (same
+                # class as the Blocky pin below). REVERT both knobs to
+                # https://forgejo.athanor.local/ when the Envoy leg in
+                # odd/tasks/gateway-envoy-repair.md is fixed.
                 # See odd/tasks/ci-checkout-declarative.md (T6, L11, L12).
                 exec forgejo-runner daemon \
                   --config=/prefix/etc/runner/config.yaml \
-                  --url=https://forgejo.athanor.local/ \
+                  --url=http://10.43.122.247:3000/ \
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
               # PROBE EXEMPTION (documented, deliberate): this is a headless
@@ -113,11 +133,74 @@ spec:
               # liveness is the daemon process itself exiting non-zero.
             resources:
               requests:
-                cpu: 300m # See docs/conventions/hardware-limits.md: capacity 2, lightweight daemon
+                # 300m -> 150m: p95 130.7m over 7d (measured 2026-11-26) is the
+                # busiest of the 11 replicas that served this window, rounded up
+                # to the next 50m (T3 of odd/tasks/cpu-request-rightsizing.md).
+                cpu: 150m
                 memory: 384Mi # Jobs run outside the pod via podman socket
               limits:
                 cpu: 1000m
                 memory: 768Mi
+
+          # Per-job CI metrics sampler (odd/tasks/ci-job-metrics.md T4.1).
+          # Secret-free by construction: it reads the podman socket this pod
+          # ALREADY mounts (same uid 1000) and speaks OTLP to the in-cluster
+          # collector. No Forgejo API token, no new Service, no host-side
+          # actor -- the three cheapest properties land on one vehicle (L4).
+          #
+          # It is a SIBLING container, so its own cgroup is irrelevant: the
+          # containers it samples are jobs the daemon spawned on the host
+          # through that socket, named FORGEJO-ACTIONS-TASK-<task id>-*.
+          #
+          # No probes: the process is a 15s loop with no listener, so an
+          # httpGet probe is theater and an exec shim only re-checks what
+          # kubelet knows. Silence is detected out-of-band by the
+          # ForgejoCiSamplerSilent rule on the heartbeat series (same
+          # exemption class as the daemon above, observability/rule.yaml).
+          sampler:
+            image:
+              # python:3.13-alpine pinned to the digest apps/ddns-updater
+              # already runs in this cluster; the sampler is stdlib-only, so
+              # no package install (and no egress to a package index) exists.
+              repository: docker.io/library/python
+              tag: 3.13-alpine@sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - python3
+              - -u
+              - /opt/forgejo-ci-sampler/sampler.py
+            env:
+              # Explicit, because the path is a coupling with the
+              # podman-socket hostPath below (as DOCKER_HOST already is).
+              - name: PODMAN_SOCKET
+                value: /run/user/1000/podman/podman.sock
+              # FQDN of the headless collector Service. The collector's CNP
+              # admits fromEntities: cluster; this side admits toEndpoints on
+              # the otel-collector namespace (networking/cnp.yaml).
+              - name: OTLP_ENDPOINT
+                value: http://otel-collector-agents.otel-collector.svc.cluster.local:4318
+              - name: SAMPLE_INTERVAL_SECONDS
+                value: "15"
+              - name: PYTHONDONTWRITEBYTECODE
+                value: "1"
+              - name: PYTHONUNBUFFERED
+                value: "1"
+            securityContext:
+              allowPrivilegeEscalation: false
+              # The loop writes nothing; a writable rootfs would only be
+              # blame surface (PYTHONDONTWRITEBYTECODE above keeps it true).
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              # A 15s loop over one socket and one HTTP POST: the floor, not
+              # a tuned value (docs/conventions/hardware-limits.md).
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
     # Generate the ConfigMap via app-template
     configMaps:
       config:
@@ -132,13 +215,14 @@ spec:
             runner:
               file: .runner
               timeout: 3h
-              # ci-perf-cache: 2 -> 3 concurrent jobs. Jobs run on the host via
-              # podman socket (outside this pod's cgroup), so pod resources
-              # below bound only the daemon; host math per
-              # docs/conventions/hardware-limits.md (8 threads / 28 GB for
-              # workloads): 3 bursty kustomize/kubeconform jobs fit with
-              # headroom. 4+ waits for 48h metrics (hardware-limits §Ajuste).
-              capacity: 3
+              # ci-cache: 3 -> 2 concurrent jobs (2026-11-14, load 24/12, swap llena).
+              # Jobs run on the host via podman socket (outside this pod's
+              # cgroup), so pod resources below bound only the daemon; host math
+              # per docs/conventions/hardware-limits.md (8 threads / 28 GB for
+              # workloads, ejemplo capacity=2, revisar 48h antes de 3): 222
+              # kustomizations x2-3 renders ya no caben x3 con headroom.
+              # 3+ espera a métricas 48h estables (hardware-limits §Ajuste).
+              capacity: 2
               labels:
                 - "ubuntu-latest:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070"
                 - "ubuntu-noble:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070"
@@ -164,7 +248,15 @@ spec:
               # attempts. ClusterIP is stable for the Service lifetime; if the
               # blocky Service is ever recreated with a new ClusterIP, re-pin
               # here (same coupling class as the runner image digests below).
-              options: "--dns=10.43.174.174"
+              # Log driver (measured 2026-11-27, runner outage runs 1700-1704):
+              # host conmon 2.2.1 is built WITHOUT journald support, so the
+              # podman default (journald) fails every job-container start with
+              # `conmon failed: exit status 1`. Pin k8s-file (podman logs keep
+              # working, files under the user runroot). Revisit only if conmon
+              # gains journald or the daemon default changes (suspected: podman
+              # 6.2.1 flipped the default vs 6.2.0, which is why Nov-26 CI was
+              # green with the same conmon binary).
+              options: "--dns=10.43.174.174 --log-driver=k8s-file"
 
 
             cache:
@@ -187,6 +279,19 @@ spec:
           - path: /prefix/etc/runner/config.yaml
             subPath: config.yaml
             readOnly: true
+      # Sampler script: kustomize configMapGenerator (base/kustomization.yaml)
+      # builds `forgejo-runner-sampler` from observability/sampler.py. Mounted
+      # into the sidecar ONLY (advancedMounts): the runner daemon has no use
+      # for it, and the podman-socket mount above already covers both
+      # containers through globalMounts.
+      sampler:
+        type: configMap
+        name: forgejo-runner-sampler
+        advancedMounts:
+          main:
+            sampler:
+              - path: /opt/forgejo-ci-sampler
+                readOnly: true
       data:
         enabled: true
         type: persistentVolumeClaim

@@ -1,0 +1,331 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: chaptarr
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # Chaptarr ships Docker only — upstream README: "Docker is currently the only
+  # supported way to run Chaptarr", releases carry no native packages, and the
+  # only Helm material is an unmerged third-party branch pinned to a stale
+  # appVersion (odd/tasks/literature-realm.md L3). So the chartless vehicle
+  # applies: shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  #
+  # S1/S8 (odd/tasks/literature-realm.md): PHASE A IS IMPORT-ONLY. There is no
+  # book indexer in Prowlarr and indexer admission is gated by
+  # docs/guides/torrent-provider-criteria.md, so this pilot acquires nothing:
+  # no download client, no indexer, no Prowlarr sync, no qBittorrent change.
+  # It exists to test a self-declared beta (Chaptarr #119 SQLite
+  # write-transaction leak on large author imports, #376 EPUB bundle
+  # mis-match) against files already on the shared claim.
+  values:
+    global:
+      fullnameOverride: chaptarr
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: chaptarr
+
+    controllers:
+      chaptarr:
+        type: deployment
+        replicas: 1
+        # Recreate, never RollingUpdate. Two reasons, both load-bearing:
+        # /config is a RWO Longhorn claim holding `chaptarr.db` (single-writer
+        # sqlite, WAL) and `qbittorrent-data` is RWO as well — a surge pod
+        # cannot attach either while the old pod holds it, and a second writer
+        # against the same sqlite file is corruption.
+        strategy: Recreate
+        # ADR-085 mechanism A: same closed set as B, explicit on the primary
+        # controller so selectors agree (mold: apps/media/komga/base).
+        extraSelectorLabels:
+          app.kubernetes.io/name: chaptarr
+
+        initContainers:
+          # The library root folder. kubelet does NOT create subdirs under a
+          # single mount (it does so only for subPath mounts), and qBit's
+          # init-data-dirs creates `torrents/*` + `media` only — so nothing in
+          # the fleet creates `media/books` today. The WRITER creates its own
+          # root folder (lidarr's `init-media-music` is the precedent); a
+          # reader must not, and literature has no reader yet.
+          #
+          # Only the KIND root is created here, never a root folder: which
+          # root folders exist (`media/books/ebooks`, ...) is an operator
+          # decision declared in the Chaptarr UI, and Chaptarr (uid 568, the
+          # owner of this dir) creates them itself. `audiobooks` stays
+          # reserved: ADR-121 keeps audiobooks in Audiobookshelf, so this
+          # pilot must not create a subtree it will never write.
+          # Idempotent: mkdir -p + chown on an existing dir is a no-op the next
+          # start repeats harmlessly (same shape and pinned image as
+          # qbittorrent's init-data-dirs, no new pin — ADR-015).
+          init-media-books:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                mkdir -p /data/media/books
+                chown -R 568:568 /data/media/books
+                chmod -R 775 /data/media/books
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
+        containers:
+          chaptarr:
+            image:
+              # docker.io/chaptarr/chaptarr 0.9.1000 — highest stable tag read
+              # from the registry at authoring time (crane ls, 2026-11-17),
+              # never `:latest` and never `:develop` (upstream: "latest is the
+              # stable release, promoted after it has run on develop"; develop
+              # is the moving beta channel and a bake target, not a pin).
+              # Upstream publishes tags only; the digest is OUR pinning rule,
+              # re-read from the tag's manifest (crane):
+              #   crane digest chaptarr/chaptarr:0.9.1000
+              # The tag is a multi-arch OCI index (amd64/arm64/armv7), so this
+              # is the INDEX digest; the amd64 child is
+              # sha256:99590d4a412be1aae283318257ac0d0a1e64acdcb2ce8a797a964344fb117493.
+              repository: chaptarr/chaptarr
+              tag: 0.9.1000
+              digest: sha256:7bc5774c79bd6e2deb633dd8555116a672b56be03e2b756b29fb86bedd44944c
+            env:
+              # Identity contract. The image ships NO `User:` (verified with
+              # `crane config --platform linux/amd64`: config.User is null) and
+              # its entrypoint settles PUID/PGID itself, so the pod-level
+              # 568:568 below IS the identity. Upstream's own defaults are
+              # 99:100 (Unraid convention); they are overridden here because
+              # every file on `qbittorrent-data` is owned 568:568.
+              #
+              # The entrypoint has two branches (`docker-entrypoint.sh`,
+              # verified 2026-11-17): as root it chowns /config and execs
+              # gosu; as NON-root it skips all user management, requires
+              # /config to be writable by that identity, and execs the app
+              # directly. This pod takes the non-root branch on purpose — the
+              # /config claim is group-owned 568 through `fsGroup` below — so
+              # no root, no CAP_CHOWN and no gosu are needed at runtime.
+              - name: PUID
+                value: "568"
+              - name: PGID
+                value: "568"
+              # dirs 775 / files 664, the fleet's shared-group contract
+              # (arr-stack-standards L0), so a future reader or a manual
+              # `kubectl cp` as another uid 568 member is not locked out.
+              - name: UMASK
+                value: "002"
+              # House timezone (mold: apps/media/base, apps/media/qui).
+              - name: TZ
+                value: "America/Argentina/Buenos_Aires"
+              # readOnlyRootFilesystem below: /tmp is the emptyDir. Pointing
+              # TMPDIR at it makes the contract explicit for the .NET runtime
+              # and for the bundled m4b-tool/ffmpeg path (audio conversion is
+              # idle in Phase A: audiobooks are out of scope, ADR-121).
+              - name: TMPDIR
+                value: /tmp
+              # Metadata egress rides the in-family gost forward proxy, exactly as
+              # the arrs do (apps/media/radarr/base/helm-release.yaml:122-137).
+              # The direct toFQDNs path is dead cluster-wide (ADR-122 decision 1
+              # bans `toFQDNs` alone; its canary is RED; the TIL is blunt:
+              # "`toFQDNs` egress never worked on this cluster"). The CNP grants
+              # this pod ONE egress peer — gost :8888 — and gost makes the
+              # outbound call under its own fifty-line world lane. NO_PROXY keeps
+              # cluster and in-family peers direct; without it the proxy address
+              # would try to proxy itself. Chaptarr is .NET 10 and reads the
+              # uppercase trio on Unix — same reasoning recorded in radarr's and
+              # lidarr's envelopes, so there is deliberately no lowercase mirror.
+              - name: HTTP_PROXY
+                value: "http://gost.media.svc.cluster.local:8888"
+              - name: HTTPS_PROXY
+                value: "http://gost.media.svc.cluster.local:8888"
+              - name: NO_PROXY
+                value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+              # DELIBERATELY ABSENT — recorded, never silent:
+              #   * Chaptarr__Postgres__*: SQLite is the pilot's point. Postgres
+              #     is an optional escape hatch for a realm-scale instance and
+              #     would add three databases, a credential and a restore
+              #     surface before the beta has survived one library.
+              #   * <APP>__AUTH__APIKEY: app-minted on first boot and read from
+              #     /config/config.xml, exactly like Prowlarr's. Adopting one
+              #     into OpenBao is a later slice (a Secret reference here would
+              #     park the pod in CreateContainerConfigError, and Phase A has
+              #     no API client that would consume it).
+              #   * any indexer / download-client / metadata-provider key: there
+              #     is no acquisition surface (S8) and metadata is a hosted
+              #     third party (`api2.chaptarr.com`), not a key.
+            # GET /ping is anonymous ([AllowAnonymous] on PingController, read
+            # 2026-11-17) and it is a REAL state check, not just a listener
+            # check: the handler queries the config repository (5s cache) and
+            # answers 500 with status "Error" if that query throws, 200
+            # otherwise — i.e. it fails when the sqlite/config is unreadable,
+            # which is exactly the failure this pilot is watching for. `/` is
+            # the UI and `/api/v1/health` is role-gated, so neither is a probe:
+            # an unauthenticated httpGet on the latter answers 401 and would
+            # restart the pod forever.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 8789
+                  # First boot creates the sqlite databases and runs the
+                  # migrations; keep the first check late.
+                  initialDelaySeconds: 60
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 8789
+                  initialDelaySeconds: 20
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Guard, not decoration: the image's User is null, so if a future
+              # tag ever baked in a numeric 0 this refuses to start instead of
+              # running the app as root over a shared library.
+              runAsNonRoot: true
+              # /config and /tmp are the only writable paths (both mounted
+              # below). The entrypoint writes nothing outside /config.
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # Mediano tier, exactly as docs/conventions/hardware-limits.md
+              # defines it (500m/512Mi requests, 1000m/1024Mi limits). One
+              # notch above Komga on purpose: this is a .NET runtime that opens
+              # a WAL sqlite, an EF-style migration on first boot and a library
+              # scan over a real corpus, and the defect under test (#119) is a
+              # write-transaction leak that a too-tight cap would convert into
+              # an OOMKilled pod — masking the bug this pilot exists to find.
+              # The 1024Mi limit IS the cap; verify after 48h of real load
+              # before moving a single number.
+              # CPU request re-sized 500m -> 100m from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md): the 500m "Mediano" number
+              # was a tier guess, not a measurement. Memory and both limits keep
+              # the Mediano values above; this edit moves neither.
+              requests:
+                cpu: 100m # p95 20.0m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
+                memory: 512Mi # Ver docs/conventions/hardware-limits.md: <2% de 28GB disponible
+              limits:
+                cpu: 1000m # Ver docs/conventions/hardware-limits.md: 12.5% de 8000m disponible
+                memory: 1024Mi # Ver docs/conventions/hardware-limits.md: <4% de 28GB disponible
+
+    # In-cluster endpoint only. NO ingress/route keys in the values, and no
+    # HTTPRoute in Phase A at all: Gateway API owns exposure and the pilot is
+    # reached by `kubectl -n media port-forward` until it survives the library
+    # (README.md, "Access").
+    service:
+      main:
+        controller: chaptarr
+        type: ClusterIP
+        ports:
+          http:
+            port: 8789
+            protocol: TCP
+
+    persistence:
+      # /config is Chaptarr's ENTIRE state: chaptarr.db (authors, books,
+      # series, quality profiles, root folders, history, blocklist),
+      # config.xml (port, API key, auth), the logs, the MediaCover image cache
+      # and System > Backup archives. The image's own command pins it
+      # (`-data=/config`, verified with `crane config`), so this path is a
+      # contract with the image, not a preference.
+      # NOT regenerable from the files: the EPUBs survive, the library graph
+      # and the decisions do not.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release. Load-bearing for
+          # the kill switch (README.md): retiring the pilot is deleting
+          # manifests, never deleting state first.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned PVC);
+        # `extraPvcLabels` is a native-chart key and fails the schema here.
+        # Enrolls the claim in the `chaptarr` RecurringJob group
+        # (storage/recurring-jobs.yaml), never the `default` group
+        # (docs/conventions/longhorn-recurring-jobs.md). Membership still
+        # needs the imperative Volume label: Longhorn does not copy the PVC
+        # label onto the Volume — see storage/recurring-jobs.yaml.
+        labels:
+          recurring-job-group.longhorn.io/chaptarr: enabled
+        globalMounts:
+          - path: /config
+      # /data: L0 single-filesystem claim, ONE mount, NO subPath (S1/L0). This
+      # is the WRITER shape, not the reader shape:
+      #   download dir  /data/torrents/complete   (qBit writes here)
+      #   library root  /data/media/books         (Chaptarr imports here)
+      # subPath returns EXDEV on link(2) — a different vfsmount of the same
+      # filesystem is still a different mount — so a subPath here would
+      # silently turn every import into a full copy and, in Phase B, orphan
+      # every seeded torrent. Both paths must live on ONE mount so `link(2)`
+      # succeeds (live-proven for lidarr; arr-stack-standards.md L0).
+      # Phase A writes nothing from torrents/, but the mount shape is fixed now
+      # on purpose: re-mounting later is a pod-level change that would mask an
+      # import-path difference between phases.
+      data:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /data
+      # readOnlyRootFilesystem above: .NET always needs a writable scratch
+      # dir. An emptyDir keeps the rootfs immutable without gambling on it.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        # Non-root at the pod level too (not only per-container) so the
+        # kubelet-derived identity — and anything that inspects the pod
+        # securityContext — sees the same contract (568:568), and so the
+        # image's entrypoint takes its NON-root branch (see PUID/PGID above).
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        # Group ownership for the provisioned /config PVC; OnRootMismatch keeps
+        # restarts cheap on a restored volume. `Always` (lidarr's value) is not
+        # needed here: no init container re-chowns a shared tree on this pod,
+        # the only chown is the one-shot one on media/books, which carries its
+        # own owner.
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

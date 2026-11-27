@@ -1,0 +1,228 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: bazarr
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # Bazarr ships Docker images only (no vendor Helm chart, no chart repo to
+  # mirror), so the chartless vehicle applies: shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  #
+  # S3 (odd/tasks/cine-harness-phase1.md): Bazarr is the SUBTITLE sidecar of the
+  # arr-stack. It is a writer, but a deliberately narrow one: it may create the
+  # `*.srt`/`*.ass` file that sits next to a video file, and nothing else in the
+  # library. See README "Writer scope" for the exact guarantee and its limit.
+  values:
+    global:
+      fullnameOverride: bazarr
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: bazarr
+
+    controllers:
+      bazarr:
+        type: deployment
+        replicas: 1
+        # Recreate, never RollingUpdate. The pod holds a RWO claim
+        # (`/config` with a single-writer sqlite DB) plus the shared RWO
+        # `qbittorrent-data` claim; a surge pod cannot attach either while the
+        # old pod holds it, and two Bazarr processes against one db is
+        # corruption (mold: radarr/base, jellyfin/base, lidarr/base).
+        strategy: Recreate
+        # ADR-085 mechanism A: same closed set as B, explicit on the primary
+        # controller so selectors agree (mold: radarr/base, qbittorrent/base).
+        extraSelectorLabels:
+          app.kubernetes.io/name: bazarr
+
+        containers:
+          bazarr:
+            image:
+              # LSIO stable v1.6.2-ls373 — highest STABLE tag read from the
+              # registry at authoring time (crane ls, 2026-11-18), never
+              # `:latest` and never a `development-*`/`*beta*` tag (the
+              # development channel is a one-way DB migration). Upstream
+              # publishes tags only; the digest is OUR pinning rule, re-read
+              # from the tag manifest:
+              #   crane digest lscr.io/linuxserver/bazarr:v1.6.2-ls373
+              repository: lscr.io/linuxserver/bazarr
+              tag: v1.6.2-ls373
+              digest: sha256:e0c5d45965242830c5eeddaafe9ae2b5e8ca3f6c01ecda9ee9364f550921dc50
+            env:
+              # LSIO identity contract (mold: radarr/base, lidarr/base). s6
+              # preinit starts as root and drops to PUID/PGID itself; the
+              # pod-level 568 below is what the *files* are owned by.
+              - name: PUID
+                value: "568"
+              - name: PGID
+                value: "568"
+              - name: UMASK
+                value: "002"
+              # House timezone: Bazarr renders its schedule/backlog timestamps
+              # from it and the operator reads them (mold: jellyfin/base).
+              - name: TZ
+                value: "America/Argentina/Buenos_Aires"
+              # DELIBERATELY ABSENT in this slice — recorded, never silent:
+              #   * Bazarr's own API key: nothing in Fase 1 consumes it. It is
+              #     a contract record (T3-followup with bao), see README
+              #     "Pending wiring".
+              #   * RADARR_API_KEY / SONARR_API_KEY: the managers' keys do not
+              #     exist as contract records yet. Wiring a `secretKeyRef`
+              #     against a Secret that was never converged replaces an
+              #     honest "not configured yet" with
+              #     `CreateContainerConfigError` (soularr precedent). The
+              #     providers/managers are configured in the UI until the
+              #     contract lands.
+              #   * Any provider credential: see README "Providers".
+            # LSIO serves the WebUI at `/` on 6767 (no dedicated /healthz);
+            # the login page answers 200 without auth. httpGet treats any 2xx
+            # AND 3xx as success, so a redirect is a healthy answer and auth is
+            # never a probe dependency (mold: radarr/base).
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 6767
+                  initialDelaySeconds: 45
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 6767
+                  initialDelaySeconds: 20
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false # LSIO s6 writes /run and /config on boot
+              # LSIO s6 preinit must start as root (live-proven 2026-11-10,
+              # qbittorrent/prowlarr lanes: "preinit: fatal: /run belongs to
+              # uid 0 instead of 568" / "unable to setgid to root"). The caps
+              # below are exactly what s6 needs to chown /config and switch
+              # identity; drop ALL still strips everything else.
+              # Container-scoped only: the pod stays 568.
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+                drop: ["ALL"]
+            resources:
+              # Small tier: Bazarr is an idle poller plus short bursty provider
+              # HTTP calls — no library scan of its own (S3: it is triggered by
+              # the managers' wanted lists, never a solo scan). Tune from
+              # VictoriaMetrics (container_cpu_usage_seconds / RSS) once real
+              # subtitle traffic exists.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 1000m
+                memory: 1Gi
+
+    # Stable in-cluster endpoint. NO ingress/route keys in the values: Gateway
+    # API owns exposure (networking/route-http.yaml, internal gateway only).
+    service:
+      main:
+        controller: bazarr
+        type: ClusterIP
+        ports:
+          http:
+            port: 6767
+            protocol: TCP
+
+    persistence:
+      # /config is Bazarr's ENTIRE state: config.yaml (language profiles,
+      # enabled providers, path mappings), db.sqlite3 (which subtitle was
+      # searched/downloaded per item, blacklist, history) and log/. Losing it
+      # loses the subtitle decisions — the media files are untouched.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        # 2Gi is generous: config.yaml + a few sqlite tables and rotated logs.
+        # No MediaCover-style cache exists for subtitles.
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned
+        # PVC); `extraPvcLabels` is a native-chart key and fails the schema.
+        # Enrolls the claim in the `bazarr` RecurringJob group
+        # (storage/recurring-jobs.yaml), never the `default` group.
+        labels:
+          recurring-job-group.longhorn.io/bazarr: enabled
+        globalMounts:
+          - path: /config
+      # S3 mount contract: the subtitle sidecars live NEXT TO the video files,
+      # so Bazarr needs write access to the two library subtrees it serves —
+      # and to nothing else. This is why the mount is NOT `/data`:
+      #
+      #   mounted RW  /data/media/movies  (subPath media/movies)
+      #   mounted RW  /data/media/tv      (subPath media/tv)
+      #   NOT mounted /data/torrents      (qBit's plane, no business here)
+      #   NOT mounted /data/media/{music,comics,manga,youtube}
+      #
+      # Two consequences worth knowing before "simplifying" this:
+      # 1. subPath cannot shell out at the file level: POSIX has no way to
+      #    grant write on `*.srt` and deny write on `*.mkv` inside the same
+      #    directory. The mount scopes the WORKLOAD to the two subtrees; the
+      #    extension-level guarantee is Bazarr's behaviour, documented and
+      #    auditable in README "Writer scope", not a filesystem permission.
+      #    Radarr stays the sole writer of the video files themselves.
+      # 2. subPath returns EXDEV on link(2) — live-proven — which is exactly
+      #    why the WRITER (radarr) mounts `/data` with no subPath. Bazarr never
+      #    calls link(2): it opens a NEW sidecar file and writes it. Its play
+      #    path is unaffected by the subPath mount.
+      # 3. ONE persistence entry with N subPath globalMounts, never two entries
+      #    over the same claim (2026-11-17 incident,
+      #    docs/til/2026-11-17-komga-double-volume-entry.md).
+      #
+      # Path identity is deliberate: the mount point is the SAME absolute path
+      # Radarr uses (/data/media/movies), so Bazarr's path mapping is an
+      # identity mapping and no per-app rewrite can drift.
+      media-sidecars:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /data/media/movies
+            subPath: media/movies
+          - path: /data/media/tv
+            subPath: media/tv
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      # Pod-level identity: shared group 568 so the dirs Radarr created
+      # (775, owner 568:568, umask 002) are writable without any chown of the
+      # library. fsGroupChangePolicy OnRootMismatch, NOT Always: `Always` would
+      # recursively re-chown the whole movie library into group 568 on every
+      # restart, and a library re-chown is expensive and pointless — Radarr's
+      # init container already set the ownership once.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

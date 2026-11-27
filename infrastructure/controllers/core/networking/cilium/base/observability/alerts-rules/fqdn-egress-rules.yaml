@@ -1,0 +1,107 @@
+# cilium/base/observability/alerts-rules/fqdn-egress-rules.yaml
+#
+# The FQDN EGRESS L7 path. `toFQDNs` policies resolve names through the Cilium
+# DNS proxy and program one selector per name; when the datapath redirect to
+# that proxy goes missing, the selectors keep existing while the proxy sees
+# nothing - and no flow metric can show it, because `policyDenyResponse: icmp`
+# means this failure class never produces a hubble DROPPED event. The signals
+# here are agent counters plus kube-state-metrics, never flows
+# (odd/tasks/fqdn-egress-observability.md S1/S2).
+#
+# Labels are MEASURED, not guessed. `cilium-dbg metrics list` on ds/cilium
+# (2026-11-13) shows `cilium_policy_l7_total` carrying `proxy_type` and `rule`
+# - NOT `type` - and the open incident reads exactly as:
+#   cilium_fqdn_selectors                            = 32
+#   cilium_identity_label_sources{source="fqdn"}     = 32
+#   cilium_policy_l7_total{proxy_type="fqdn",rule="received"}       = 0
+#   cilium_policy_l7_total{proxy_type="fqdn",rule="forwarded"}      = 0
+#   cilium_policy_l7_total{proxy_type="fqdn",rule="denied"}         = 0
+# so the broken redirect is "selectors > 0 with received == 0", which is what
+# the first rule below encodes.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: cilium-fqdn-egress-alerts
+  namespace: kube-system
+  labels:
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-1"
+    athanor.io/network-zone: "infra"
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: cilium.fqdn.egress
+      interval: 30s
+      labels:
+        # Group-level alertgroup for readability only: vmalert owns that label
+        # name, so a label declared here (or on a rule) arrives on the alert as
+        # `exported_alertgroup` and does not match route 2 of
+        # alerts-manager-ntfy.yaml (measured 2026-11-11, recorded in
+        # envoy-upstream-rules.yaml). Each rule therefore repeats
+        # `alertgroup: networking` explicitly, and routing is carried by the
+        # per-rule `namespace: victoriametrics` label: the operator wraps the
+        # VMAlertmanagerConfig in a `namespace="victoriametrics"` matcher, and
+        # only matching alerts reach any receiver. Unmatched-by-subroute
+        # alerts then land on the gated root default, ntfy-system
+        # (topic athanor-system) - the intended destination for networking.
+        alertgroup: networking
+      rules:
+        # Signal 1 (S2.1): the redirect is absent. The selectors are
+        # allocated by the DNS proxy (so the policy still "looks" programmed)
+        # while the fqdn proxy counts zero DNS responses. increase() over 15m
+        # with a 5m pending window means a datapath that stops forwarding
+        # pages ~15-20 min after the drain, and not on a single idle window.
+        - alert: CiliumFqdnProxySilent
+          expr: |
+            sum(cilium_fqdn_selectors) > 0
+            and
+            sum(increase(cilium_policy_l7_total{proxy_type="fqdn",rule="received"}[15m])) == 0
+          for: 5m
+          labels:
+            severity: critical
+            alertgroup: networking
+            namespace: victoriametrics
+          annotations:
+            summary: "FQDN proxy saw zero DNS responses while {{ $value }} FQDN selectors are loaded"
+            description: "sum(cilium_fqdn_selectors) = {{ $value }} but sum(increase(cilium_policy_l7_total{proxy_type=\"fqdn\",rule=\"received\"}[15m])) = 0: the toFQDNs policy is programmed while nothing reaches the FQDN proxy. The datapath redirect to the proxy is missing - check `cilium-dbg status --verbose` and the agent's DNS proxy counters before touching any policy."
+
+        # Signal 2 (S2.2): the cache drained. FQDN identities exist only as
+        # long as the DNS proxy keeps allocating them; zero identities with
+        # selectors still present is the drained state that produces a silent
+        # toFQDNs blackhole rather than a deny.
+        - alert: CiliumFqdnCacheDrained
+          expr: |
+            sum(cilium_identity_label_sources{source="fqdn"}) == 0
+            and
+            sum(cilium_fqdn_selectors) > 0
+          for: 10m
+          labels:
+            severity: warning
+            alertgroup: networking
+            namespace: victoriametrics
+          annotations:
+            summary: "FQDN identity cache is empty while FQDN selectors still exist"
+            description: "sum(cilium_identity_label_sources{source=\"fqdn\"}) = {{ $value }} and sum(cilium_fqdn_selectors) > 0: every FQDN identity was released while the selectors stayed allocated, so toFQDNs rules match nothing. Read the ipcache (`cilium-dbg ipcache list | grep fqdn`) and the DNS proxy log lines for the last 10 minutes."
+
+        # Signal 3 (S2.3): end-to-end canary. The CronJob (schedule */5) does
+        # `getent` + `curl` against a name allowed by its own CNP, so a broken
+        # FQDN path fails it. Same shape as MetricsBackupStale
+        # (plane-coverage-rule.yaml): a stale success timestamp AND an absent
+        # arm, because a metric that never existed is not a fresh metric.
+        # On a freshly deployed canary with FQDN egress already broken this
+        # fires immediately - that red is the intended detection signal
+        # (S5), not a deployment error.
+        - alert: CiliumFqdnCanaryStale
+          expr: |
+            (time() - kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="fqdn-egress-canary"} > 900)
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="fqdn-egress-canary"})
+          for: 5m
+          labels:
+            severity: critical
+            alertgroup: networking
+            namespace: victoriametrics
+            job: "fqdn-egress-canary"
+          annotations:
+            summary: "The FQDN egress canary has not succeeded in the last 15 minutes"
+            description: "kube_cronjob_status_last_successful_time for fqdn-egress-canary is {{ $value }}s old (or the series is gone), against a */5 schedule and a 900s threshold: DNS resolution or the allowed-FQDN fetch is failing end to end. Read the Job's own pod log first; a red here on a freshly deployed canary means the FQDN egress path is already broken, which is this alert working as designed."

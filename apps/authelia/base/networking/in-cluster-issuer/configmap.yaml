@@ -1,0 +1,141 @@
+# nginx config for the in-cluster issuer endpoint.
+#
+# What it must reproduce is what the Gateway already does for this name today:
+# terminate TLS and hand Authelia `Host: auth.athanor.local` +
+# `X-Forwarded-Proto: https`. Authelia derives the OIDC issuer from exactly
+# those headers, so without them the discovery document either 400s or
+# advertises a different issuer and the byte-for-byte `iss` match breaks
+# (measured: docs/til/2026-11-13-authelia-discovery-needs-the-issuer.md, S1).
+#
+# T1/S1-S3 of odd/tasks/forgejo-registry-in-cluster-bridge.md extends this SAME
+# bridge (no second Service, no CoreDNS rewrite, no ROOT_URL change) with two
+# extra server_names: forgejo.athanor.local and registry.athanor.local. Both
+# terminate TLS with the certificate above and forward to the Forgejo HTTP
+# backend, keeping the Host the client asked for and X-Forwarded-Proto: https
+# so ROOT_URL and the advertised Bearer realm stay byte-for-byte unchanged.
+# The auth.athanor.local server below is untouched: nginx matches the TLS SNI /
+# Host to a server_name, so the OIDC issuer still gets its own upstream and
+# headers; this is not SNI-level routing that could shadow it.
+#
+# A full nginx.conf is authored here rather than a `conf.d/default.conf`
+# fragment: nothing in this pod should depend on the image's default config
+# surviving an image bump, and every path this file writes to is an emptyDir
+# the pod declares (read-only root filesystem, PSS restricted).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authelia-in-cluster-issuer-config
+data:
+  nginx.conf: |
+    # 101 = the image's own `nginx` user (`crane config` shows User "101").
+    # The pod sets runAsUser: 101 as well, so the worker never needs to chown.
+    worker_processes auto;
+
+    # Logs go straight to the container streams: /var/log/nginx is left alone
+    # and shares the read-only root filesystem.
+    error_log /dev/stderr notice;
+    pid       /tmp/nginx.pid;
+
+    events {
+      worker_connections 1024;
+    }
+
+    http {
+      access_log /dev/stdout;
+
+      # Do not advertise the nginx build to callers.
+      server_tokens off;
+
+      proxy_connect_timeout 5s;
+      proxy_read_timeout    30s;
+      proxy_send_timeout    30s;
+      client_max_body_size  1m;
+
+      server {
+        listen 8443 ssl;
+        server_name auth.athanor.local;
+
+        ssl_certificate     /etc/tls/tls.crt;
+        ssl_certificate_key /etc/tls/tls.key;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+        ssl_session_cache   shared:SSL:1m;
+        ssl_session_timeout 10m;
+
+        # Every path Authelia serves — /.well-known/openid-configuration,
+        # /api/oidc/token, /api/oidc/userinfo, /api/authz/* — goes through the
+        # one location on purpose: a path allowlist here would silently break
+        # the token exchange later (S2), and the upstream is the identity plane,
+        # not an arbitrary origin.
+        location / {
+          proxy_pass http://authelia-authelia.authelia.svc.cluster.local:9091;
+          proxy_http_version 1.1;
+
+          # The two headers the issuer depends on — fixed values, never
+          # $host: the name this endpoint answers must not drift with whatever
+          # the client sent.
+          proxy_set_header Host              auth.athanor.local;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header X-Forwarded-Host  auth.athanor.local;
+
+          # Client identity, for Authelia's logs and its authz decisions.
+          proxy_set_header X-Real-IP       $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+      }
+
+      # S1 (ODD L2): Forgejo advertises its OCI Bearer realm from ROOT_URL
+      # (https://forgejo.athanor.local), which source-controller dials from
+      # inside the cluster. Reaching the public name via the Gateway VIP times
+      # out for pods (docs/conventions/in-cluster-client-endpoints.md); the
+      # pinned bridge IP + hostAliases is the sanctioned pattern (S3, L3).
+      # Literal Host, never $host, so the realm Forgejo builds matches ROOT_URL.
+      server {
+        listen 8443 ssl;
+        server_name forgejo.athanor.local;
+
+        ssl_certificate     /etc/tls/tls.crt;
+        ssl_certificate_key /etc/tls/tls.key;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+        ssl_session_cache   shared:SSL:1m;
+        ssl_session_timeout 10m;
+
+        location / {
+          proxy_pass http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000;
+          proxy_http_version 1.1;
+
+          proxy_set_header Host              forgejo.athanor.local;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header X-Forwarded-Host  forgejo.athanor.local;
+
+          proxy_set_header X-Real-IP       $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+      }
+
+      # S1/S3: the OCI client also uses registry.athanor.local as the name in
+      # the image URL; it resolves to the same pinned bridge IP. Separate
+      # server block, same upstream and TLS secret, Host set to the requested
+      # name; the advertised realm still points at forgejo.athanor.local above.
+      server {
+        listen 8443 ssl;
+        server_name registry.athanor.local;
+
+        ssl_certificate     /etc/tls/tls.crt;
+        ssl_certificate_key /etc/tls/tls.key;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+        ssl_session_cache   shared:SSL:1m;
+        ssl_session_timeout 10m;
+
+        location / {
+          proxy_pass http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000;
+          proxy_http_version 1.1;
+
+          proxy_set_header Host              registry.athanor.local;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header X-Forwarded-Host  registry.athanor.local;
+
+          proxy_set_header X-Real-IP       $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+      }
+    }

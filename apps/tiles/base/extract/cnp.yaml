@@ -1,0 +1,22 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: tiles-extract-cnp
+  namespace: tiles
+spec:
+  description: "One-shot planetiler build pod. Egress world:443 for the Geofabrik fetch only; no ingress at all."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "tiles-extract"
+  # Deliberately NOT inheriting the serving lane: the builder never accepts
+  # traffic, and the serving pod keeps `egress: []`.
+  egress:
+    # Geofabrik download. Plain world:443, no `toFQDNs` peer — ADR-122 forbids
+    # adding FQDN peers (the DNS plane is L4-only), and the host is pinned in
+    # the Job's URL, so the audited fact is a URL in git, not a policy selector.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

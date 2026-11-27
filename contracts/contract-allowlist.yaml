@@ -1,0 +1,38 @@
+# Contract allowlist — the bounded, named exceptions to the contract's coverage.
+#
+# The audit proves that every ExternalSecret has a contract payload and that
+# every contract payload has a manifest. Both halves now FAIL the gate when
+# they disagree. This file is the only way to keep a known exception visible
+# without failing the gate: every entry is named, bounded and traceable.
+#
+# Rules (docs/conventions/external-secrets-contract.md §3):
+#   - one entry per id, no wildcards, no namespace or name patterns;
+#   - `id` is `<namespace>/<target Secret name>`;
+#   - `kind` is `unknown-manifest` (manifest without a contract payload) or
+#     `missing-manifest` (contract payload without a manifest);
+#   - `reason` says why the exception still holds;
+#   - `tracking` says where the reconciliation is tracked.
+#
+# An id that is NOT listed here is an error, not a warning.
+apiVersion: athanor.io/v1alpha1
+kind: SecretPayloadContractAllowlist
+metadata:
+  name: external-secrets-payload-contract-allowlist
+spec:
+  entries:
+    # - id: linkding/linkding-secrets
+    #   kind: unknown-manifest
+    #   reason: >-
+    #     Linkding's OpenBao record (k8s/linkding/linkding) has no contract
+    #     payload yet; the manifest projects four properties (admin_password,
+    #     db_password, s3_access_key, s3_secret_key) and also feeds the CNPG
+    #     Cluster spec.
+    #   tracking: odd/tasks/external-secrets-payload-contract.md
+
+    - id: velero/velero-backup
+      kind: unknown-manifest
+      reason: >-
+        Velero's OpenBao record (k8s/velero/velero) has no contract payload
+        yet, and ADR-082 records that the `token` key does not match the
+        HelmRelease `secretContents` shape.
+      tracking: odd/tasks/external-secrets-payload-contract.md

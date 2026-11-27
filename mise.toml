@@ -27,7 +27,7 @@ flux-operator-mcp = "0.61.0"
 yazi = "26.1.22"
 atuin = "18.23.0"
 "forgejo:forgejo-contrib/forgejo-cli" = "0.6.0"
-"forgejo:gitea/cli" = { version = "0.2.0", api_url = "https://gitea.com/api/v1", rename_exe = "gt" }  # gt (gitea-cli, tea successor); binary `gt` via rename_exe; refresh mise.lock after bump
+"forgejo:gitea/cli" = { version = "1.2.0", api_url = "https://gitea.com/api/v1", rename_exe = "gt" }  # gt (gitea-cli, tea successor); binary `gt` via rename_exe; refresh mise.lock after bump
 "aqua:cli/cli" = "2.102.0"
 "aqua:openbao/openbao/bao" = "2.7.1"
 "aqua:ast-grep/ast-grep" = "0.42.0"
@@ -85,12 +85,25 @@ zola = "0.23.6"
 [env]
 _.file = { path = ".env", redact = true }
 
-# Cluster Context
-KUBECONFIG = "{{env.HOME}}/.kube/config"
+# Cluster target: NO global default from this repo (odd/tasks/mise-cluster-target.md S2).
+# `KUBECONFIG = "{{env.HOME}}/.kube/config"` used to be declared here, which made
+# every task resolve the live cluster from the environment instead of from a
+# decision — a lane-pointed shell included. It is gone on purpose:
+#   * a task that reaches a cluster API declares the target it means, in its own
+#     `[tasks."<name>".env]` (see `flux:logs` below);
+#   * a task that pins a lane keeps pinning it inside its script (k3d/*);
+#   * a task with a cluster verb and no declaration gets its target from the
+#     environment — the caller's exported kubeconfig, or kubectl's own default
+#     loading rules — and that omission is what the T4/S4 SIGNAL reports.
+# Check: `rg -n -A2 '^\[env\]' mise.toml` shows no KUBECONFIG and `mise env --json`
+# reports none. The host global (`~/.config/mise/config.toml`, SSOT
+# `~/sysadmin/configs/mise-config.toml`) had the same line and it was removed
+# under the authorized T2 scope — verified false on this workstation.
 
-# OpenBao / Vault Endpoints (Local host access for OpenTofu)
+# OpenBao / Vault Endpoints (ADR-118: workstation client default is the
+# declarative route; OpenTofu keeps its own loopback pins, transit has no route)
 VAULT_ADDR = "http://127.0.0.1:8200"
-BAO_ADDR = "http://127.0.0.1:8200"
+BAO_ADDR = "https://bao.athanor.local"
 TF_VAR_openbao_addr = "http://127.0.0.1:8200"
 TF_VAR_transit_openbao_addr = "http://127.0.0.1:8201"
 
@@ -121,6 +134,11 @@ TF_VAR_age_private_key = '{% if env.ATHANOR_CI_GATE != "1" %}{{ read_file(path=x
 [tasks."flux:logs"]
 description = "Stream live Flux kustomize-controller logs for errors"
 run = "kubectl -n flux-system logs -f deployment/kustomize-controller --tail=50 | jq"
+# Cluster intent: LIVE — this task reads the in-cluster controller log stream
+# through the API server. Declared, not inherited (see the [env] note): mise sets
+# this kubeconfig for this task even when the caller's shell points elsewhere.
+[tasks."flux:logs".env]
+KUBECONFIG = "{{env.HOME}}/.kube/config"
 
 # ------------------------------------------------------------------------------
 # Upstream issue watchers (report-only, never gates)
@@ -129,6 +147,38 @@ run = "kubectl -n flux-system logs -f deployment/kustomize-controller --tail=50 
 [tasks."upstream:cilium-49297"]
 description = "Report cilium/cilium#49297 state + local Cilium version (revert stays human)"
 run = "./scripts/check-upstream-49297.sh"
+# Cluster intent: LIVE, read-only — the script reads the `cilium-oci-chart`
+# OCIRepository from flux-system. Declared, not inherited (see the [env] note).
+[tasks."upstream:cilium-49297".env]
+KUBECONFIG = "{{env.HOME}}/.kube/config"
+
+[tasks."check:gateway-martians"]
+description = "Report Gateway L7 martian-drop state (trigger + in_martian_src delta; report-only)"
+run = "./scripts/check-gateway-martians.sh"
+
+[tasks."check:longhorn-health"]
+description = "Report Longhorn faulted/unschedulable volumes + disk headroom (report-only, never a gate)"
+run = "./scripts/check-longhorn-health.sh"
+# Cluster intent: LIVE, read-only — the script reads Longhorn CRs. Declared, not
+# inherited (see the [env] note): a lane shell used to be silently redirected to
+# the live cluster by the removed global default.
+[tasks."check:longhorn-health".env]
+KUBECONFIG = "{{env.HOME}}/.kube/config"
+[tasks."ci:fetch-route"]
+description = "Report CI fetch-route state: ClusterIP pin drift, daemon fetch failures, stalled registry scans (report-only, never a gate)"
+run = "./scripts/check-ci-fetch-route.sh"
+# Cluster intent: LIVE, read-only — the script reads Services, Imagerepositories
+# and runner logs. Declared, not inherited (see the [env] note).
+[tasks."ci:fetch-route".env]
+KUBECONFIG = "{{env.HOME}}/.kube/config"
+
+[tasks."check:ci-job-cost"]
+description = "Report week-over-week Forgejo CI per-job CPU cost drift (report-only, never a gate)"
+run = "./scripts/check-ci-job-cost.sh"
+
+[tasks."gga:check"]
+description = "Report GGA guardian wiring: binary, .gga config, pre-commit hook (report-only, never a gate)"
+run = "./scripts/check-gga.sh"
 
 # ------------------------------------------------------------------------------
 # OpenTofu Task Cookbook (Explicit Sub-Tasks)
@@ -193,9 +243,56 @@ run = "tofu -chdir=tofu/codeberg-recovery apply -auto-approve"
 description = "Fail-fast: verify a gt account covers the scopes a track needs (diagnoses, never mints)"
 run = "scripts/gt-check-scopes.sh"
 
+[tasks."gt:agent"]
+description = "Run a gt command with the Forgejo credential materialized from OpenBao"
+file = "mise/tasks/system/gt-agent"
+
+[tasks."phone:agent"]
+description = "Load the dedicated phone key into ssh-agent for agent-side phone exec (eval the output)"
+file = "mise/tasks/phone/agent"
+# raw = true connects the task stdout directly to the parent, skipping mise's
+# prefix/capture step. Without it `eval "$(mise run phone:agent)"` receives
+# prefixed output and the exports never apply.
+
+[tasks."gt:doctor"]
+description = "Show the gt credential plane and the Forgejo context plane (names only, no pop-up)"
+file = "mise/tasks/system/gt-doctor"
+
+[tasks."creds:doctor"]
+description = "Audit worktrees and skills for stale gh credential doctrine (names only, no pop-up)"
+run = "scripts/check-agent-credential-surface.sh --all-worktrees"
+
+# -- Host credential provisioning (ADR-111: one authorized unlock, acked mints) --
+# The write side of the credential plane. `scripts/host-mint.sh` header is the
+# flag SSOT; the ceiling lives in `scripts/host-mint.manifest`.
+
+[tasks."host:mint"]
+description = "Mint a scoped Forgejo token via the admin API (request/mint/status; value on stdout once)"
+run = "scripts/host-mint.sh"
+
+[tasks."host:revoke"]
+description = "Delete a Forgejo token by id (mint-use-DELETE; the id comes from the mint's audit line)"
+run = "scripts/host-mint.sh revoke"
+
+[tasks."host:seed"]
+description = "Seed a host-plane OpenBao record (create is plumbing, overwrite needs --rotate + ack)"
+run = "scripts/host-seed.sh"
+
+[tasks."komga:bootstrap"]
+description = "Claim Komga and declare comics/manga/ebooks libraries through API (host-plane credential, no UI)"
+run = "scripts/komga-bootstrap.sh"
+
+[tasks."ntfy:topics"]
+description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
+run = "scripts/ntfy-topics.sh"
+
+[tasks."ntfy:agent"]
+description = "Poll one ntfy alert topic with the read-only agent-reader token from OpenBao"
+file = "mise/tasks/cluster/ntfy-agent"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
-description = "Authenticate Podman against local Forgejo registry"
+description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"
 file = "mise/tasks/cluster/podman-login-forgejo"
 
 # ------------------------------------------------------------------------------
@@ -245,8 +342,49 @@ description = "Instant bare-k3s lane per worktree (flannel default, no Cilium/Fl
 file = "mise/tasks/k3d/instant"
 
 [tasks."k3d:instant-down"]
-description = "Delete instant bare-k3s cluster (cleanup owner: slice close)"
+description = "Delete instant bare-k3s cluster (agent-owned once its result is captured)"
 run = "mise run k3d:instant down"
+
+# ------------------------------------------------------------------------------
+# Testing contract — the pre-PR conformance phase (odd/tasks/testing-harness.md S1)
+# Lane order: docs/conventions/verifier-registry.md § "Where the testing contract runs".
+# Lane-local gate only: never wired into a Forgejo workflow (CI has no cluster, no
+# kubeconfig — .forgejo/workflows/pr-gate.yaml:41).
+# ------------------------------------------------------------------------------
+
+[tasks."testing:contract"]
+description = "Run the pre-PR conformance checklist (fail-closed; INCOMPLETE, never PASS, without a declared cluster lane)"
+file = "mise/tasks/testing/contract"
+
+[tasks."testing:workload"]
+description = "Run the plan-side (application half) testing gate over odd/*/testing-plan.md (fail-closed; INCOMPLETE when the plan is absent)"
+file = "mise/tasks/testing/workload"
+
+# ------------------------------------------------------------------------------
+# Audiobookshelf native OIDC settings (runtime settings as code)
+# Data: apps/media/audiobookshelf/settings/oidc.settings.json. The script is the
+# idempotent apply half of docs/conventions/runtime-settings-as-code.md: it
+# compares before writing, PATCHes the fields with `openid` off and enables it
+# last (ABS caches the OIDC client), and `--dry-run` opens no socket. Cluster
+# intent: LIVE (PATCH /api/auth-settings over the deployed route) — --dry-run is
+# offline, --check is a read-only GET.
+# ------------------------------------------------------------------------------
+
+[tasks."audiobookshelf:oidc-settings"]
+description = "Apply Audiobookshelf's native OpenID server settings from repo data (idempotent; --dry-run offline, --check read-only)"
+file = "mise/tasks/audiobookshelf/oidc-settings"
+
+# Cluster intent: LIVE — guarded replacement of ABS audio with source-copy default or explicit opus40.
+# --dry-run is read-only; --apply needs explicit human authorization.
+[tasks."audiobookshelf:audio-optimize"]
+description = "Replace ABS audiobook audio (source-copy default or explicit opus40) with guarded backup, API delete/upload/scan and idempotent metadata reapply"
+file = "mise/tasks/audiobookshelf/audio-optimize"
+
+# Cluster intent: LIVE — clones the suspended beets CronJob into a one-off Job
+# (`kubectl create job --from`, `kubectl create -f`) in namespace `media`.
+# Declared, not inherited (odd/tasks/mise-cluster-target.md S1-S2).
+[tasks."beets:run".env]
+KUBECONFIG = "{{env.HOME}}/.kube/config"
 
 # ------------------------------------------------------------------------------
 # Security & OpenBao Management
@@ -264,9 +402,37 @@ file = "mise/tasks/cluster/bao-seed-all"
 description = "Audit the payload contract against rendered manifests and OpenBao (read-only)"
 file = "mise/tasks/cluster/bao-audit"
 
+[tasks."contract:apply"]
+description = "Apply a contract proposal through the broker (validate + anchored diff + insert)"
+file = "mise/tasks/cluster/contract-apply"
+
+[tasks."contract:ceremony"]
+description = "Run the authorized contract ceremony lane (apply -> ceremony stdin -> converge -> validate -> audit)"
+file = "mise/tasks/cluster/contract-ceremony"
+
 [tasks."bao:auth"]
 description = "Print OpenBao auth exports from KeePassXC (eval the output)"
 file = "mise/tasks/cluster/bao-auth"
+# raw = true connects the task stdout directly to the parent, skipping mise's
+# prefix/capture/redact step. Without it `eval "$(mise run bao:auth)"` in a
+# non-interactive (agent) shell receives prefixed output with *_TOKEN redacted
+# by the global `redactions` above, so BAO_TOKEN stays unset.
+# Credential order inside the task: keyfile-only machine DB first
+# (`keepassxc-cli show -s --no-password`, no D-Bus, no per-call access prompt), then
+# `secret-tool lookup` while `~/.config/keepassxc/machine.{kdbx,keyx}` are not
+# yet provisioned (sysadmin ADR-015).
+raw = true
+
+[tasks."bao:session"]
+description = "Mint or reuse the 6h OpenBao session child (one pop-up per window)"
+file = "mise/tasks/cluster/bao-session"
+
+[tasks."bao:verify"]
+description = "Verify OpenBao root-token health without printing values (exit 0/1)"
+file = "mise/tasks/cluster/bao-verify"
+# No raw = true here on purpose: this task prints human/agent-readable status
+# lines (never values), so mise's prefix is welcome. Callers authenticate once
+# per shell: eval "$(mise run bao:auth)" && mise run bao:verify.
 
 [tasks."ci:watch"]
 description = "Poll latest Forgejo Actions run until conclusion (read-only)"

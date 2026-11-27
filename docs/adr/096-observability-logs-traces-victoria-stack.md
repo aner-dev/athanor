@@ -48,6 +48,42 @@ One line per discarded alternative, with reason:
 - **Backup deferred:** per-day-partition copy is documented (detach/attach flow) but no CronJob/RecurringJob exists yet — homelab non-critical data, tracked post-live.
 - **Sizing unmeasured:** RSS/disk numbers are recorded at 48h post-merge, not before; the 10Gi caps are ceilings, not measurements.
 
+## Amendment 2026-11-26 — the filelog leg needs group 0, and this namespace is not restricted
+
+The decision above did not change: VictoriaLogs plus a vanilla-contrib collector remains the
+stack. What follows corrects two premises the implementation leaned on, both measured against the
+live cluster rather than the chart.
+
+1. **"filelog only needs world-read bits on `/var/log/pods`" was false.** The node's
+   `/var/log/pods` is `drwxr-x--- root root` (0750): there are no world bits. With the collector
+   running as `uid/gid 65532` the `file_log` receiver could not even traverse the directory, so it
+   produced no records — and because it produced nothing, the exporter never attempted a send.
+   That is why VictoriaLogs recorded **zero** insert requests on every path and held 0 rows for
+   days while answering `200` with an empty body: a pipeline that produces nothing is
+   indistinguishable from a working one in every dashboard. (A second, independent defect on the
+   same leg: the exporter endpoint carried the full `/insert/opentelemetry/v1/logs` path that
+   `otlphttp` appends `/v1/logs` to. Fixed separately.)
+
+2. **The namespace is not "PSS restricted (namespaces enforce)".** `kubectl get ns otel-collector`
+   reports `pod-security.kubernetes.io/enforce: privileged`. The comment in
+   `apps/observability/otel-collector/base/helm-release.yaml` asserted restricted enforcement, so
+   `runAsNonRoot` was treated as mandatory on a namespace that does not mandate it.
+
+**Decision.** The collector keeps `runAsNonRoot: true` and `runAsUser: 65532` and gains
+`supplementalGroups: [0]`, inheriting group read on the root-owned pod-log tree. Measured on
+2026-11-26 with two throwaway pods mounting `/var/log/pods` read-only under the two contexts: without
+the supplemental group the container reports `TRAVERSE: denied`; with it, it traverses and prints a
+real container log line.
+
+**Rejected alternatives.** `runAsUser: 0`: unnecessary once group read suffices, and it would give up
+the strictest posture the platform still allows here. Accepting no logs: contradicts the requirement
+that the observability plane be complete, and leaves every panel that shows log volume lying.
+
+**Consequences.** The collector process can read anything readable by group 0 under the hostPaths it
+mounts — `/var/log/pods` and `/var/log/containers`, both read-only. That is the intended blast
+radius, and it is narrower than running as root. Proof by effect (rows landing in VictoriaLogs) is
+recorded in `odd/tasks/simplex-observability.md` when the change reconciles.
+
 ## Related ADRs
 
 - **Partially supersedes:** [ADR-062](062-observability-logs-visualization-engines.md) §logs only (Loki choice replaced by VictoriaLogs). ADR-062 Context/Decision untouched; its Grafana half stays live.

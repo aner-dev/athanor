@@ -46,7 +46,7 @@ as they are created, updated or deleted.
 ## Prerequisites
 
 Flux **v2.9.0 or later** with the `source-watcher` component enabled on the `FluxInstance`
-(see `references/flux-operator.md` for the full spec):
+(see `flux-operator.md` for the full spec):
 
 ```yaml
 spec:
@@ -324,7 +324,7 @@ never create their own namespace — namespaces and network policies for all com
 
 Apps combine the two ResourceSet input types: the app manifests come from the generated
 `ExternalArtifact`, the image version from an `OCIArtifactTag` provider scanning the registry
-(gitless image automation, see `references/gitless-image-automation.md`). Because the artifact
+(gitless image automation, see `gitless-image-automation.md`). Because the artifact
 name is deterministic (`<app>-<app_env>`), the app ResourceSet does not need to *discover* it —
 its input provider is the image scanner, and the artifact is referenced by name.
 
@@ -480,7 +480,7 @@ When a new tag is published the provider exports it, the ResourceSet re-renders,
 Kustomization `spec.images` changes and Flux rolls out `${app_registry}/<app>:<tag>@<digest>` —
 no Git commit. Each app env has its own image policy (`app_semver`), so `test` can run release
 candidates while `staging`/`prod` follow stable releases. Promotion to a prod cluster with its
-own registry is copying the image there (`flux mirror`, see `references/gitless-gitops.md`).
+own registry is copying the image there (`flux mirror`, see `gitless-gitops.md`).
 
 App bases are plain manifests with **no `namespace:`** (placed via `targetNamespace`), the
 container image is the bare app name, and config lives in dotenv files rendered by
@@ -538,7 +538,7 @@ kustomize build --load-restrictor=LoadRestrictionsNone apps/frontend/envs/test \
 
 Publish with `flux push artifact oci://<registry>/flux-cluster:<cluster> --path ./kubernetes`
 (diff first with `flux diff artifact` to skip unchanged trees) and reconcile the root source —
-see `references/gitless-gitops.md`. Mirror charts and app images into the cluster's registry
+see `gitless-gitops.md`. Mirror charts and app images into the cluster's registry
 with `flux mirror sync` so reconciliation has no external dependencies.
 
 ## Day-2 Operations
@@ -592,5 +592,5 @@ Common failure causes: the directory doesn't match the `pathPattern`, the chart 
 not mirrored to the cluster's registry, the manifests were not pushed, or a substituted value
 produced invalid YAML in a reconciler Kustomization.
 
-For ArtifactGenerator copy semantics and strategies see `references/sources.md`; for
-ResourceSet templating, `Permute`, `dependsOn` and steps see `references/resourcesets.md`.
+For ArtifactGenerator copy semantics and strategies see `sources.md`; for
+ResourceSet templating, `Permute`, `dependsOn` and steps see `resourcesets.md`.

@@ -1,0 +1,783 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tiles-viewer
+  namespace: tiles
+  labels:
+    app.kubernetes.io/name: tiles
+data:
+  # Self-hosted map UI. Every asset is local: maplibre-gl and the PMTiles
+  # reader are vendored into ./vendor by the extract CronJob's init container
+  # (one fetch, cached on the claim), and the archive itself is served from
+  # this same origin. Loading them from a CDN would hand a third party a
+  # request per visit — the exact leak this subsystem exists to avoid.
+  index.html: |
+    <!doctype html>
+    <html lang="es">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>Tiles — athanor</title>
+      <link href="/vendor/maplibre-gl.css" rel="stylesheet" />
+      <style>
+        html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+        #map { position: absolute; inset: 0; }
+        #panel {
+          position: absolute; top: 12px; left: 12px; z-index: 5;
+          background: rgba(255,255,255,.94); color: #111;
+          border-radius: 10px; padding: 10px 12px; max-width: 320px;
+          box-shadow: 0 2px 12px rgba(0,0,0,.18); font-size: 13px; line-height: 1.4;
+        }
+        #panel h1 { margin: 0 0 4px; font-size: 14px; }
+        #panel .mut { color: #555; }
+        #panel code { background: #f1f1f1; padding: 0 3px; border-radius: 3px; }
+        #err { color: #b00020; }
+        #search { display: flex; gap: 6px; margin-top: 8px; }
+        #q {
+          flex: 1 1 auto; min-width: 0; padding: 6px 8px; font-size: 13px;
+          border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; color: #111;
+        }
+        #search button {
+          padding: 6px 10px; font-size: 13px; cursor: pointer;
+          border: 1px solid #c8c8c8; border-radius: 6px; background: #f4f4f4; color: #111;
+        }
+        #results { list-style: none; margin: 6px 0 0; padding: 0; max-height: 180px; overflow: auto; }
+        #results li {
+          padding: 5px 6px; border-radius: 6px; cursor: pointer; font-size: 12.5px;
+        }
+        #results li:hover, #results li:focus { background: #eef2f7; }
+        #results .sub { color: #666; font-size: 11.5px; }
+        #route-form { margin-top: 8px; display: grid; gap: 6px; }
+        .route-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .route-fields label { display: grid; gap: 2px; font-size: 11.5px; color: #555; }
+        .route-fields input, .route-fields select {
+          min-width: 0; padding: 5px 7px; font-size: 12.5px;
+          border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; color: #111;
+        }
+        #route-form button {
+          padding: 5px 9px; font-size: 12.5px; cursor: pointer;
+          border: 1px solid #c8c8c8; border-radius: 6px; background: #f4f4f4; color: #111;
+        }
+        #route-info { font-size: 12px; color: #333; }
+        #route-info div { display: flex; align-items: center; gap: 6px; }
+        #route-info .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+        #route-steps { margin-top: 8px; font-size: 11.5px; line-height: 1.45; max-height: 150px; overflow: auto; }
+        #route-steps ol { margin: 4px 0 0 18px; padding: 0; }
+        #probe { padding: 5px 9px; font-size: 12.5px; cursor: pointer; border: 1px solid #c8c8c8; border-radius: 6px; background: #f4f4f4; color: #111; }
+        #probe-out {
+          margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; white-space: pre-wrap;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #333;
+        }
+        #probe-out .ok { color: #15803d; }
+        #probe-out .bad { color: #b00020; }
+        @media (prefers-color-scheme: dark) {
+          #q, #search button, .route-fields input, .route-fields select, #route-form button,
+          #probe { background: #101014; color: #eee; border-color: #3a3a42; }
+          .route-fields label, #route-info, #probe-out { color: #bbb; }
+        }
+        @media (prefers-color-scheme: dark) {
+          #q, #search button { background: #101014; color: #eee; border-color: #3a3a42; }
+          #results li:hover, #results li:focus { background: #23232b; }
+          #results .sub { color: #999; }
+        }
+        @media (prefers-color-scheme: dark) {
+          #panel { background: rgba(20,20,24,.94); color: #eee; }
+          #panel .mut { color: #aaa; }
+          #panel code { background: #2a2a30; }
+        }
+      </style>
+    </head>
+    <body>
+      <div id="map"></div>
+      <div id="panel">
+        <h1 id="title">Mapa</h1>
+        <div class="mut" id="meta">cargando…</div>
+        <form id="search" autocomplete="off">
+          <input id="q" type="search" placeholder="Buscar dirección o lugar…" />
+          <button type="submit">Ir</button>
+        </form>
+        <ul id="results"></ul>
+        <form id="route-form" autocomplete="off">
+          <div class="route-fields">
+            <label>Origen
+              <input id="route-origin" type="search" placeholder="Dirección de origen…" />
+            </label>
+            <label>Destino
+              <input id="route-destination" type="search" placeholder="Dirección de destino…" />
+            </label>
+          </div>
+          <label>Modo
+            <select id="route-mode">
+              <option value="fast">Más rápida</option>
+              <option value="shortest">Más corta</option>
+            </select>
+          </label>
+          <button type="submit">Calcular ruta</button>
+          <div id="route-info"></div>
+        </form>
+        <button id="probe" type="button">Probar servicios</button>
+        <pre id="probe-out"></pre>
+        <div id="route-steps"></div>
+        <div id="err"></div>
+      </div>
+      <script src="/vendor/maplibre-gl.js"></script>
+      <script src="/vendor/pmtiles.js"></script>
+      <!-- ?v= is the cache-buster for app.js: this file changes with every
+           viewer deploy, and a browser holding the previous script looks
+           exactly like "the deploy did nothing". Bump the token whenever the
+           script below changes (the base had no versioned URL, so this branch
+           introduces it). -->
+      <script src="/app.js?v=typed-alts"></script>
+    </body>
+    </html>
+  app.js: |
+    // Minimal PMTiles + MapLibre viewer, labels included.
+    //
+    // Glyphs are STATIC files vendored on the claim (/fonts/<fontstack>/<range>.pbf),
+    // served by this same nginx. That is the whole "glyph server": ~345 KB for
+    // the Latin quad of one fontstack. A dynamic engine (tileserver-gl 282 MB,
+    // or a Martin workload to audit) buys fontstack concatenation we do not
+    // need with a single font.
+    const ARCHIVE = "/argentina.pmtiles";
+    const FONT = "Noto Sans Regular";
+
+    // The style spec requires an ABSOLUTE url template with both tokens.
+    const style = {
+      version: 8,
+      glyphs: location.origin + "/fonts/{fontstack}/{range}.pbf",
+      sources: {
+        omt: {
+          type: "vector",
+          tiles: ["pmtiles://" + ARCHIVE + "/{z}/{x}/{y}"],
+          minzoom: 0,
+          maxzoom: 14,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        },
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#f7f5f1" } },
+        {
+          id: "landcover",
+          type: "fill",
+          source: "omt",
+          "source-layer": "landcover",
+          paint: { "fill-color": "#e9eddc", "fill-opacity": 0.85 },
+        },
+        {
+          id: "landuse",
+          type: "fill",
+          source: "omt",
+          "source-layer": "landuse",
+          paint: { "fill-color": "#eee9dd", "fill-opacity": 0.7 },
+        },
+        {
+          id: "water",
+          type: "fill",
+          source: "omt",
+          "source-layer": "water",
+          paint: { "fill-color": "#a5c8e4" },
+        },
+        {
+          id: "waterway",
+          type: "line",
+          source: "omt",
+          "source-layer": "waterway",
+          paint: { "line-color": "#a5c8e4", "line-width": 1 },
+        },
+        {
+          id: "boundary",
+          type: "line",
+          source: "omt",
+          "source-layer": "boundary",
+          paint: { "line-color": "#9a8fb5", "line-width": 1, "line-dasharray": [2, 2] },
+        },
+        {
+          id: "road-casing",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          paint: { "line-color": "#d8d2c8", "line-width": 2.4 },
+        },
+        {
+          id: "road",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          paint: { "line-color": "#ffffff", "line-width": 1.2 },
+        },
+        {
+          id: "building",
+          type: "fill",
+          source: "omt",
+          "source-layer": "building",
+          minzoom: 13,
+          paint: { "fill-color": "#ded8cf", "fill-opacity": 0.9 },
+        },
+        // --- Labels ---------------------------------------------------------
+        // Text layers need glyphs; they are static PBF ranges on this origin.
+        {
+          id: "water-name",
+          type: "symbol",
+          source: "omt",
+          "source-layer": "water_name",
+          layout: {
+            "text-field": ["coalesce", ["get", "name:es"], ["get", "name"]],
+            "text-font": [FONT],
+            "text-size": 11,
+            "text-letter-spacing": 0.1,
+            "text-max-width": 8,
+          },
+          paint: { "text-color": "#3d6a92", "text-halo-color": "#ffffff", "text-halo-width": 1 },
+        },
+        {
+          id: "road-name",
+          type: "symbol",
+          source: "omt",
+          "source-layer": "transportation_name",
+          minzoom: 11,
+          layout: {
+            "text-field": ["coalesce", ["get", "name:es"], ["get", "name"], ["get", "ref"]],
+            "text-font": [FONT],
+            "text-size": 10,
+            "symbol-placement": "line",
+            "text-max-angle": 30,
+          },
+          paint: { "text-color": "#6b6b6b", "text-halo-color": "#ffffff", "text-halo-width": 1 },
+        },
+        {
+          id: "place-city",
+          type: "symbol",
+          source: "omt",
+          "source-layer": "place",
+          filter: ["in", ["get", "class"], ["literal", ["city", "town"]]],
+          layout: {
+            "text-field": ["coalesce", ["get", "name:es"], ["get", "name"]],
+            "text-font": [FONT],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 10, 15],
+            "text-max-width": 9,
+          },
+          paint: { "text-color": "#222222", "text-halo-color": "#ffffff", "text-halo-width": 1.4 },
+        },
+        {
+          id: "place-village",
+          type: "symbol",
+          source: "omt",
+          "source-layer": "place",
+          filter: ["in", ["get", "class"], ["literal", ["village", "hamlet"]]],
+          minzoom: 8,
+          layout: {
+            "text-field": ["coalesce", ["get", "name:es"], ["get", "name"]],
+            "text-font": [FONT],
+            "text-size": 10,
+            "text-max-width": 8,
+          },
+          paint: { "text-color": "#444444", "text-halo-color": "#ffffff", "text-halo-width": 1.2 },
+        },
+        {
+          id: "place-state",
+          type: "symbol",
+          source: "omt",
+          "source-layer": "place",
+          filter: ["==", ["get", "class"], "state"],
+          layout: {
+            "text-field": ["coalesce", ["get", "name:es"], ["get", "name"]],
+            "text-font": [FONT],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10, 7, 14],
+            "text-transform": "uppercase",
+            "text-letter-spacing": 0.15,
+          },
+          paint: { "text-color": "#8a8a8a", "text-halo-color": "#ffffff", "text-halo-width": 1 },
+        },
+      ],
+    };
+
+    const panelTitle = document.getElementById("title");
+    const panelMeta = document.getElementById("meta");
+    const panelErr = document.getElementById("err");
+
+    async function main() {
+      const protocol = new pmtiles.Protocol();
+      maplibregl.addProtocol("pmtiles", protocol.tile);
+
+      const archive = new pmtiles.PMTiles(ARCHIVE);
+      const header = await archive.getHeader();
+
+      panelTitle.textContent = "Tiles — " + (header.name || "archivo local");
+      panelMeta.innerHTML =
+        "zoom " + header.minZoom + "–" + header.maxZoom +
+        " · " + header.numAddressedTiles.toLocaleString() + " tiles" +
+        " · " + (header.tileType === 1 ? "vector (MVT)" : "tipo " + header.tileType) +
+        "<br>archivo <code>" + ARCHIVE + "</code>";
+
+      const map = new maplibregl.Map({
+        container: "map",
+        style,
+        center: [
+          (header.minLon + header.maxLon) / 2,
+          (header.minLat + header.maxLat) / 2,
+        ],
+        zoom: 4,
+        hash: true,
+      });
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
+      map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+      map.on("error", (e) => {
+        if (e && e.error) panelErr.textContent = e.error.message || String(e.error);
+      });
+
+      wireSearch(map);
+      wireRoute(map);
+      wireProbe();
+    }
+
+    // Address search against the self-hosted Nominatim (geocode.athanor.local).
+    // bbox is restricted to the archive's own bounds so a search cannot send
+    // the map to a place the tileset does not cover.
+    const GEOCODE = "https://geocode.athanor.local";
+
+    // Shared Nominatim resolver: both typed A/B inputs and the map search
+    // convert an address string to the coordinates Valhalla expects.
+    async function geocodeAddress(q, limit) {
+      const url = new URL("/search", GEOCODE);
+      url.searchParams.set("q", q);
+      url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("limit", String(limit || 1));
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("accept-language", "es");
+      const r = await fetch(url.toString(), { headers: { accept: "application/json" } });
+      if (!r.ok) throw new Error("geocode " + r.status);
+      const items = await r.json();
+      if (!items.length) throw new Error("sin resultados para " + q);
+      return items[0];
+    }
+
+    // Autosuggest engine: the self-hosted Photon (suggest.athanor.local).
+    // Nominatim matches WHOLE WORDS, so a prefix search there returns nothing
+    // (measured: q="Ciudad Ev" -> 0 results, q="Ciudad Evita" -> 2). Photon
+    // does prefix matching, which is the point of typing ahead. The submit path
+    // keeps using Nominatim on purpose: the address fidelity is Nominatim's,
+    // and Photon only answers "which places start with this".
+    const SUGGEST = "https://suggest.athanor.local";
+
+    // Photon answers GET /api with a GeoJSON FeatureCollection (properties.name,
+    // properties.city, properties.country, geometry.coordinates [lon, lat]),
+    // while the viewer's rows are Nominatim-shaped (display_name/type/category/
+    // lon/lat). Adapt here instead of teaching show() two shapes: one adapter,
+    // one row shape, and the submit path stays untouched.
+    function fromPhoton(fc) {
+      const features = (fc && fc.features) || [];
+      const rows = [];
+      features.forEach((f) => {
+        const p = (f && f.properties) || {};
+        const c = (f && f.geometry && f.geometry.coordinates) || [];
+        const lat = parseFloat(c[1]);
+        const lon = parseFloat(c[0]);
+        if (!p.name || !isFinite(lat) || !isFinite(lon)) return;
+        rows.push({
+          display_name: p.name,
+          type: p.city || "",
+          category: p.country || "",
+          lat: lat,
+          lon: lon,
+        });
+      });
+      return rows;
+    }
+
+    function wireSearch(map) {
+      const form = document.getElementById("search");
+      const input = document.getElementById("q");
+      const list = document.getElementById("results");
+
+      function clear() {
+        list.innerHTML = "";
+      }
+
+      function show(items) {
+        clear();
+        items.forEach((it) => {
+          const li = document.createElement("li");
+          li.tabIndex = 0;
+          li.innerHTML =
+            '<div>' + (it.display_name || "") + '</div>' +
+            '<div class="sub">' + (it.type || "") + " · " + (it.category || "") + '</div>';
+          li.addEventListener("click", () => {
+            map.flyTo({ center: [parseFloat(it.lon), parseFloat(it.lat)], zoom: 16 });
+            picked = true;
+            input.value = it.display_name || input.value;
+            clear();
+          });
+          list.appendChild(li);
+        });
+      }
+
+      async function search(q, limit) {
+        const first = await geocodeAddress(q, 1);
+        // Keep the map search's list shape when a broader Nominatim query is
+        // wanted: fetch up to `limit` rows directly, but through the same URL.
+        if (!limit || limit <= 1) return [first];
+        const url = new URL("/search", GEOCODE);
+        url.searchParams.set("q", q);
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("limit", String(limit));
+        url.searchParams.set("addressdetails", "1");
+        url.searchParams.set("accept-language", "es");
+        const r = await fetch(url.toString(), { headers: { accept: "application/json" } });
+        if (!r.ok) throw new Error("geocode " + r.status);
+        return r.json();
+      }
+
+      // ---- autosuggest -------------------------------------------------------
+      // Suggestions while typing, kept deliberately small so typing cannot spike
+      // the engine: 3 characters minimum, one request per quiet period (250 ms
+      // after the last keystroke), at most SUGGEST_LIMIT rows, at most
+      // CACHE_MAX cached queries, and any in-flight request is aborted when the
+      // next keystroke arrives. The server caps results too (-max-results 5), so
+      // these limits bound the client side of the same contract.
+      const SUGGEST_LIMIT = 5;
+      const MIN_CHARS = 3;
+      const DEBOUNCE_MS = 250;
+      const CACHE_MAX = 60;
+      const cache = new Map();
+      let timer = null;
+      let inflight = null;
+      let picked = false;
+      let lastResults = [];
+
+      function remember(q, items) {
+        if (cache.size >= CACHE_MAX) {
+          cache.delete(cache.keys().next().value);
+        }
+        cache.set(q, items);
+      }
+
+      function suggest(q) {
+        clearTimeout(timer);
+        if (picked) {
+          picked = false;
+          return;
+        }
+        const key = q.trim().toLowerCase();
+        if (key.length < MIN_CHARS) {
+          clear();
+          lastResults = [];
+          return;
+        }
+        if (cache.has(key)) {
+          lastResults = cache.get(key);
+          show(lastResults);
+          return;
+        }
+        timer = setTimeout(async () => {
+          if (inflight) inflight.abort();
+          inflight = new AbortController();
+          try {
+            // /api, not /search: Photon's prefix endpoint. limit is repeated in
+            // the URL because the server default is higher than the 5 rows the
+            // panel shows.
+            const url = new URL("/api", SUGGEST);
+            url.searchParams.set("q", key);
+            url.searchParams.set("limit", String(SUGGEST_LIMIT));
+            const r = await fetch(url.toString(), {
+              headers: { accept: "application/json" },
+              signal: inflight.signal,
+            });
+            if (!r.ok) return;
+            const items = fromPhoton(await r.json());
+            remember(key, items);
+            lastResults = items;
+            show(items);
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            panelErr.textContent = "búsqueda no disponible: " + (err.message || err);
+          }
+        }, DEBOUNCE_MS);
+      }
+
+      input.addEventListener("input", (e) => suggest(e.target.value));
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" && list.firstChild) {
+          e.preventDefault();
+          list.firstChild.focus();
+        }
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q) return;
+        panelErr.textContent = "";
+        try {
+          clearTimeout(timer);
+          show(await search(q, 6));
+        } catch (err) {
+          panelErr.textContent = "búsqueda no disponible: " + (err.message || err);
+        }
+      });
+    }
+
+    // Routing against the self-hosted Valhalla (routing.athanor.local).
+    // Origin and destination are TYPED ADDRESSES resolved by Nominatim; the
+    // map is only the presentation surface, never the input method.
+    const ROUTING = "https://routing.athanor.local";
+
+    // Valhalla accepts 0..3 alternates (forced to 0 with more than two
+    // waypoints). Two is enough to answer "¿hay otra ruta?" without turning
+    // the panel into a traffic report. The response shape is
+    // `{ trip, alternates: [{ trip }, ...] }`.
+    const MAX_ALTERNATES = 2;
+    const ROUTE_COLORS = ["#2563eb", "#f59e0b", "#7c3aed"];
+
+    function fmtKm(value) {
+      return (Number(value) || 0).toFixed(1) + " km";
+    }
+
+    function fmtDuration(seconds) {
+      const min = Math.round((Number(seconds) || 0) / 60);
+      const h = Math.floor(min / 60);
+      return h > 0 ? h + " h " + (min % 60) + " min" : min + " min";
+    }
+
+    function renderSteps(trip) {
+      const box = document.getElementById("route-steps");
+      box.textContent = "";
+      const legs = (trip && trip.legs) || [];
+      const maneuvers = (legs[0] && legs[0].maneuvers) || [];
+      if (!maneuvers.length) return;
+      const title = document.createElement("div");
+      title.className = "mut";
+      title.textContent = "Instrucciones paso a paso";
+      box.appendChild(title);
+      const list = document.createElement("ol");
+      maneuvers.forEach((m) => {
+        const li = document.createElement("li");
+        li.textContent = (m.instruction || "Continuar") + " · " + fmtKm(m.length);
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    }
+
+    // In-page answer to "¿es el navegador o el servidor?". Both calls are
+    // CORS-simple GETs, so a failure here is network/DNS/origin, never a
+    // preflight problem. It exists because a stale app.js once made a shipped
+    // fix look broken and there was no way to tell from the UI.
+    function wireProbe() {
+      const btn = document.getElementById("probe");
+      const out = document.getElementById("probe-out");
+
+      function line(label, ok, detail) {
+        const span = document.createElement("span");
+        span.className = ok ? "ok" : "bad";
+        span.textContent = (ok ? "OK  " : "FAIL") + "  " + label + (detail ? " — " + detail : "");
+        out.appendChild(span);
+        out.appendChild(document.createTextNode("\n"));
+      }
+
+      async function check(label, url, pick) {
+        const started = Date.now();
+        try {
+          const r = await fetch(url, { method: "GET", cache: "no-store" });
+          const body = await r.text();
+          const ms = Date.now() - started;
+          if (!r.ok) return line(label, false, "HTTP " + r.status + " después de " + ms + " ms");
+          let detail = null;
+          try {
+            const j = JSON.parse(body);
+            detail = pick ? pick(j) : null;
+          } catch (e) {
+            detail = null;
+          }
+          line(label, true, (detail ? detail + " · " : "") + ms + " ms");
+        } catch (err) {
+          line(label, false, "no se pudo contactar (" + (err.message || err) + ")");
+        }
+      }
+
+      btn.addEventListener("click", async () => {
+        out.textContent = "";
+        await check("valhalla", ROUTING + "/status", (j) => "v" + String(j.version || "?").split(" ")[0]);
+        await check("nominatim", GEOCODE + "/status", (j) =>
+          j.data_updated ? "datos " + j.data_updated : "listo",
+        );
+        out.appendChild(
+          document.createTextNode(
+            "Si los dos dicen OK y la búsqueda falla, el problema está en el navegador.\n",
+          ),
+        );
+      });
+    }
+
+    function wireRoute(map) {
+      const form = document.getElementById("route-form");
+      const originInput = document.getElementById("route-origin");
+      const destInput = document.getElementById("route-destination");
+      const modeInput = document.getElementById("route-mode");
+      const info = document.getElementById("route-info");
+      const panelErr2 = document.getElementById("err");
+      let markers = [];
+
+      function clearMarkers() {
+        markers.forEach((m) => m.remove());
+        markers = [];
+      }
+
+      function pin(lngLat, color) {
+        markers.push(new maplibregl.Marker({ color }).setLngLat(lngLat).addTo(map));
+      }
+
+      function clearRoutes() {
+        ROUTE_COLORS.forEach((_, i) => {
+          const layerId = "route-line-" + i;
+          const sourceId = "route-" + i;
+          if (map.getLayer(layerId)) map.removeLayer(layerId);
+          if (map.getSource(sourceId)) map.removeSource(sourceId);
+        });
+      }
+
+      function drawRoutes(primary, alternates, mode) {
+        clearRoutes();
+        const trips = [primary].concat((alternates || []).map((a) => a.trip).filter(Boolean));
+        info.textContent = "";
+        let primaryBounds = null;
+        trips.forEach((trip, i) => {
+          // Valhalla returns an encoded polyline6 per leg; decode it locally so
+          // the viewer needs no extra library.
+          const shape = decodePolyline(trip.legs[0].shape, 6);
+          if (i === 0 && shape.length) {
+            primaryBounds = shape.reduce(
+              (acc, c) => acc.extend(c), maplibregl.LngLatBounds(null, null),
+            );
+          }
+          const sourceId = "route-" + i;
+          const layerId = "route-line-" + i;
+          const color = ROUTE_COLORS[i % ROUTE_COLORS.length];
+          map.addSource(sourceId, {
+            type: "geojson",
+            data: {
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates: shape },
+            },
+          });
+          map.addLayer({
+            id: layerId,
+            type: "line",
+            source: sourceId,
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": color, "line-width": i === 0 ? 5 : 3, "line-opacity": 0.85 },
+          });
+          const row = document.createElement("div");
+          const swatch = document.createElement("span");
+          swatch.className = "swatch";
+          swatch.style.background = color;
+          row.appendChild(swatch);
+          row.appendChild(document.createTextNode(
+            (i === 0
+              ? (mode === "shortest" ? "más corta" : "más rápida")
+              : "alternativa " + i) +
+              " · " + fmtKm(trip.summary.length) + " · " + fmtDuration(trip.summary.time),
+          ));
+          info.appendChild(row);
+        });
+        renderSteps(primary);
+        if (primaryBounds) map.fitBounds(primaryBounds, { padding: 40, maxZoom: 15 });
+      }
+
+      function pointFrom(row) {
+        const lat = parseFloat(row.lat);
+        const lng = parseFloat(row.lon);
+        if (!isFinite(lat) || !isFinite(lng)) throw new Error("geocode sin coordenadas");
+        return { lat, lng };
+      }
+
+      async function route(from, to, mode) {
+        const body = {
+          locations: [
+            { lat: from.lat, lon: from.lng },
+            { lat: to.lat, lon: to.lng },
+          ],
+          costing: "auto",
+          directions_options: { units: "kilometers", language: "es-ES" },
+          alternates: MAX_ALTERNATES,
+          costing_options: mode === "shortest"
+            ? { auto: { shortest: true, disable_hierarchy_pruning: true } }
+            : {},
+        };
+        // text/plain keeps this a CORS simple request: application/json makes
+        // the browser preflight OPTIONS and Valhalla answers 405 (measured in
+        // the earlier route-ui preflight fix). Valhalla parses the body anyway.
+        const r = await fetch(new URL("/route", ROUTING).toString(), {
+          method: "POST",
+          headers: { "content-type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok) throw new Error("routing " + r.status);
+        const payload = await r.json();
+        if (payload.error) throw new Error(payload.error);
+        if (!payload.trip) throw new Error("respuesta de ruta sin trip");
+        return { primary: payload.trip, alternates: payload.alternates || [] };
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const originText = originInput.value.trim();
+        const destText = destInput.value.trim();
+        if (!originText || !destText) {
+          panelErr2.textContent = "escribí origen y destino";
+          return;
+        }
+        panelErr2.textContent = "";
+        info.textContent = "geocodificando…";
+        try {
+          const from = pointFrom(await geocodeAddress(originText, 1));
+          const to = pointFrom(await geocodeAddress(destText, 1));
+          info.textContent = "calculando…";
+          const mode = modeInput.value === "shortest" ? "shortest" : "fast";
+          const result = await route(from, to, mode);
+          clearMarkers();
+          drawRoutes(result.primary, result.alternates, mode);
+          pin([from.lng, from.lat], "#16a34a");
+          pin([to.lng, to.lat], "#dc2626");
+        } catch (err) {
+          panelErr2.textContent = "ruta no disponible: " + (err.message || err);
+          info.textContent = "";
+        }
+      });
+    }
+
+    // Valhalla encodes shapes as polyline6, the same algorithm Google uses with
+    // a 1e6 scale factor instead of 1e5.
+    function decodePolyline(str, precision) {
+      const factor = Math.pow(10, precision || 5);
+      const coords = [];
+      let index = 0;
+      let lat = 0;
+      let lng = 0;
+      while (index < str.length) {
+        let result = 0;
+        let shift = 0;
+        let b;
+        do {
+          b = str.charCodeAt(index++) - 63;
+          result |= (b & 0x1f) << shift;
+          shift += 5;
+        } while (b >= 0x20);
+        lat += result & 1 ? ~(result >> 1) : result >> 1;
+        result = 0;
+        shift = 0;
+        do {
+          b = str.charCodeAt(index++) - 63;
+          result |= (b & 0x1f) << shift;
+          shift += 5;
+        } while (b >= 0x20);
+        lng += result & 1 ? ~(result >> 1) : result >> 1;
+        coords.push([lng / factor, lat / factor]);
+      }
+      return coords;
+    }
+
+    main().catch((e) => {
+      panelErr.textContent = "no se pudo abrir el archivo: " + (e.message || e);
+    });

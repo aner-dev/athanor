@@ -1,0 +1,9 @@
+# Homepage proxmox.yaml — placeholder requerido al arranque.
+# Es el último scaffold del set v2.3.0 (9/9): settings/services/widgets/
+# bookmarks/kubernetes/docker/custom.css/custom.js/proxmox. Si falta,
+# Homepage intenta copiar el skeleton y muere con EROFS (/app/config ro).
+# Todo comentado = sin integración Proxmox. Fase 1.
+# pve:
+#   url: https://proxmox.host.or.ip:8006
+#   token: username@pam!Token ID
+#   secret: secret

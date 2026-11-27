@@ -18,19 +18,18 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target, not `role: service`: service discovery makes vmagent build one
+  # probe target per Service port as a URL (`http://blocky.blocky.svc:4000/`),
+  # and the dns_udp prober rejects that shape locally in ~0.2 ms. The correct
+  # target is the resolver address as `host:port`; the dns module asks it for
+  # `kubernetes.default.svc.cluster.local` (see module definition in the
+  # blackbox-exporter helm-release). Only :53 is probed: :4000 is blocky's
+  # HTTP API, not DNS, so a dns probe of it could never be 1 — dropped with
+  # reason instead of "fixed". With the correct shape the target answers 0 in
+  # 5 s (policy drop): the egress lane opens in T3.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "blocky"
-        selector:
-          matchLabels:
-            # The live Service carries app.kubernetes.io/name=blocky (measured
-            # 2026-10-23: Service/blocky, ports dns-tcp dns-udp http). This said
-            # blocky-blocky until then, on the strength of a comment claiming
-            # that was the live value — it was not: ADR-085's nameOverride landed
-            # after this file was written. The scrape beside this probe always
-            # said `blocky`, so the two disagreed about the same Service and
-            # nothing could see it, because both are internally consistent.
-            app.kubernetes.io/name: "blocky"
+    staticConfig:
+      targets:
+        - "blocky.blocky.svc:53"
+      labels:
+        service: "blocky"

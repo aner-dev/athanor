@@ -1,5 +1,95 @@
-:root { color-scheme: light dark; }
-body { max-width: 44rem; margin: 0 auto; padding: 1rem; font: 1.05rem/1.6 system-ui, sans-serif; }
-nav { display: flex; gap: 1rem; flex-wrap: wrap; border-bottom: 1px solid currentColor; padding-bottom: .5rem; }
-.lang-switch { margin-left: auto; }
-footer { margin-top: 2rem; border-top: 1px solid currentColor; padding-top: .5rem; font-size: .9rem; }
+/* Personal-site foundation stylesheet (odd/tasks/website-foundation.md T4, S1-S2).
+ * Tokens from design/system.md Wiring (authored 2026-11-07 (L10), S2).
+ * Provisional rules (T9 owns ratification) are marked inline.
+ * Content in English. No emojis. No external URLs, imports, fonts, or scripts.
+ */
+
+/* Canonical :root block — byte-identical in both site stylesheets. */
+:root {
+  color-scheme: dark;
+  --bg-base: #14122b;
+  --bg-surface0: #1b1840;
+  --bg-surface1: #232055;
+  --bg-overlay: #38336f;
+  --text: #edeafa;
+  --muted: #aaa5d2;
+  --muted-dim: #76616b;
+  --accent-violet: #a78bfa;
+  --accent-blue: #7aa8ff;
+  --font-mono: "IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* provisional (T9) — body: dark base ground, mono stack, personal-site measure 44rem (divergence from portfolio 65ch kept, not converged) */
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: 1rem 1.5rem 4rem;
+  background: var(--bg-base);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* provisional (T9) — heading scale: h1 2.25rem / h2 1.625rem / h3 1.25rem, line-height 1.2 */
+h1 { font-size: 2.25rem; line-height: 1.2; margin: 1.5rem 0 1rem; }
+h2 { font-size: 1.625rem; line-height: 1.2; margin: 2.5rem 0 1rem; }
+h3 { font-size: 1.25rem; line-height: 1.2; margin: 2rem 0 0.75rem; }
+
+/* provisional (T9) — link rule: blue accent, underline on hover and focus */
+a { color: var(--accent-blue); }
+a:hover, a:focus { text-decoration: underline; text-decoration-thickness: 2px; }
+
+/* provisional (T9) — nav rule: mono bar on surface0 with overlay border, links right, switcher pinned right */
+nav {
+  display: flex;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  background: var(--bg-surface0);
+  border: 1px solid var(--bg-overlay);
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  margin: 1rem 0 2.5rem;
+}
+
+/* provisional (T9) — language switcher styling: muted separator, muted + accent only */
+.lang-switch { margin-left: auto; color: var(--muted); font-size: 0.8125rem; }
+.lang-switch a { color: var(--muted); }
+.lang-switch a:hover, .lang-switch a:focus { color: var(--accent-blue); }
+
+/* provisional (T9) — surface hierarchy: base page, surface0 cards/nav/footer, surface1 code wells, overlay borders */
+main { background: transparent; }
+
+/* provisional (T9) — footer rule: muted text on surface0 with overlay border */
+footer {
+  margin-top: 2.5rem;
+  background: var(--bg-surface0);
+  border: 1px solid var(--bg-overlay);
+  border-radius: 8px;
+  padding: 1rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* provisional (T9) — code rule: inline code mono on surface1 with violet text; blocks add radius + overlay border */
+code {
+  font-family: var(--font-mono);
+  background: var(--bg-surface1);
+  color: var(--accent-violet);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+pre {
+  font-family: var(--font-mono);
+  background: var(--bg-surface1);
+  color: var(--text);
+  border: 1px solid var(--bg-overlay);
+  border-radius: 8px;
+  padding: 1rem;
+  overflow-x: auto;
+}
+pre code { background: transparent; color: inherit; padding: 0; }
+
+/* provisional (T9) — focus ring: 2px solid violet with 2px offset, always visible on :focus-visible */
+:focus-visible { outline: 2px solid var(--accent-violet); outline-offset: 2px; }

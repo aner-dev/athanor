@@ -45,6 +45,7 @@ spec:
       serviceMonitor:
         enabled: false
     # -- Cilium Agent Resource Management --
+    # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
     resources:
       limits:
         cpu: 4000m
@@ -148,6 +149,12 @@ spec:
       podLabels:
         app.kubernetes.io/component: "operator"
         athanor.io/role: "cni-operator"
+        # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+        # reaches pods carrying athanor.io/scrape-target. NOTE (measured
+        # 2026-11-26): the operator runs hostNetwork and has no CiliumEndpoint,
+        # so the :9963 series stays 0 (132 us local reject, i.e. host entity)
+        # even with this label — that lane needs `toEntities: host` in a CNP.
+        athanor.io/scrape-target: "pod"
       # -- Cilium Operator Priority Class --
       priorityClassName: "infra-foundation"
       # -- Cilium Operator Dns Policy --
@@ -194,7 +201,14 @@ spec:
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
       hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing
-      monitorAggregation: "none"
+      # 2026-11-19 (host-pressure-relief S3a): `none` emitted ONE monitor event
+      # PER PACKET into the agent's ring buffer — measured cost: NodeMonitor
+      # 16.2M events lost, agent pinned at ~88% of a core, Hubble buffer
+      # 16383/16383 full at ~15-16k flows/s. `medium` samples instead of
+      # logging every packet and keeps the flow shapes we actually query.
+      # `monitorInterval` is the sampling window: it only means anything once
+      # aggregation is on, which is why it was inert at `none`.
+      monitorAggregation: "medium"
       monitorInterval: "2s"
       events:
         drop:
@@ -203,9 +217,15 @@ spec:
           enabled: true
         trace:
           enabled: true
+    # 2026-11-19 (host-pressure-relief S3a): `enabled: true` + `verbose:
+    # datapath` logged every datapath decision on top of the monitor events —
+    # the second half of the H1 cost, with nobody reading the output. `verbose`
+    # is dropped rather than left behind `enabled: false`: a dormant selector
+    # one edit away from re-arming is how this came back. Debug is a temporary
+    # diagnosis toggle, never a steady state
+    # (`.agents/skills/cilium-datapath-debug/SKILL.md`).
     debug:
-      enabled: true
-      verbose: "datapath"
+      enabled: false
 
     # --- Global Masquerade Switch ---
     enableIPv4Masquerade: true # Tells Cilium WHAT to masquerade (turns on IPv4 SNAT globally)
@@ -258,6 +278,7 @@ spec:
           port: 9901
 
       # Resource constraints suited for a single-node homelab setup
+      # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
       resources:
         requests:
           cpu: 100m
@@ -322,11 +343,17 @@ spec:
 
       # -- Hubble Observability & Metrics --
       metrics:
+        # 2026-11-19 (host-pressure-relief S3a): `flow` was removed on purpose
+        # — it carried the per-flow label set of a 15-16k flows/s cluster into
+        # the metrics endpoint, which is cardinality and CPU for a signal no
+        # dashboard or rule in this repo reads (rg: zero references to
+        # `hubble_flows_processed`). `drop` STAYS: `HubbleFlowsLostHigh` rides
+        # `hubble_drop_total`, and dropping it would blind the alert that caught
+        # this. `dns`, `tcp`, `icmp`, `http` stay for the L4/L7 views.
         enabled:
           - dns:query;ignoreAAAA
           - drop
           - tcp
-          - flow
           - icmp
           - http
         enableOpenMetrics: true
@@ -360,6 +387,7 @@ spec:
           server:
             enabled: false # Kept false for internal-only relay gRPC access
 
+        # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
         resources:
           limits:
             cpu: 200m
@@ -371,6 +399,11 @@ spec:
         podLabels:
           app.kubernetes.io/component: "relay-server"
           athanor.io/role: "operator"
+          # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+          # reaches pods carrying athanor.io/scrape-target; without it both
+          # relay probes (:80 and the -metrics :9966 twin) read 0 against a
+          # healthy pod.
+          athanor.io/scrape-target: "pod"
 
         podDisruptionBudget:
           enabled: true
@@ -431,6 +464,10 @@ spec:
         podLabels: # labels in the `spec.template.spec.labels` pod template key.
           app.kubernetes.io/component: "ui"
           athanor.io/gateway: "internal"
+          # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+          # reaches pods carrying athanor.io/scrape-target; without it the probe
+          # is 0 in 5 s (policy drop) against a healthy target.
+          athanor.io/scrape-target: "pod"
 
         podDisruptionBudget:
           enabled: false
@@ -459,6 +496,7 @@ spec:
           readinessProbe:
             enabled: false
 
+          # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
           resources:
             requests:
               cpu: 50m

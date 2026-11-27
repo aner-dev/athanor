@@ -9,6 +9,13 @@ metadata:
     athanor.io/s3-client: "true"
     athanor.io/gateway: internal
     reloader.stakater.com/auto: "true"
+    # Internal CA trust (ADR-070, label-gated): trust-manager materializes the
+    # athanor-homelab-root-ca-bundle Secret here (key ca.crt) and the pod mounts
+    # it, because the OIDC legs are made BY THE POD (Forgejo 17's
+    # `gitea admin auth add-oauth --auto-discover-url` fetches the document
+    # server-side, so the internal CA has to be in its trust store). See the
+    # values in base/helm-release.yaml for the mount.
+    trust.athanor.io/root-ca: "true"
     # --- Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"

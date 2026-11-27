@@ -18,10 +18,10 @@ providers:
           access_key: AWS_ACCESS_KEY_ID
           secret_key: AWS_SECRET_ACCESS_KEY
 
-      - id: linkding-secrets
-        path: secret/data/apps/linkding/production
-        keys:
-          admin_password: LINKDING_ADMIN_PASSWORD
+#       - id: linkding-secrets
+#         path: secret/data/apps/linkding/production
+#         keys:
+#           admin_password: LINKDING_ADMIN_PASSWORD
 
       - id: desec-secrets
         path: secret/data/athanor/desec

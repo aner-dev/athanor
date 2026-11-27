@@ -1,0 +1,8 @@
+# Synthetic repro namespace (T2, pilot/fqdn-redirect-repro).
+# Disposable k3d lane only — never applied to the live cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fqdn-repro
+  labels:
+    athanor.io/lane: "k3d-disposable-scoped"

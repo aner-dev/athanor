@@ -1,0 +1,9 @@
+{
+  "name": "Pansofia Starter",
+  "type": "dark",
+  "variables": {
+    "primary": "#b7a07a",
+    "background": "#1b1714",
+    "foreground": "#e8dcc8"
+  }
+}

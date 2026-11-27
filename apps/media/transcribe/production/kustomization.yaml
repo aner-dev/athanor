@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Instance overlay (kustomize-overlays.md: base = shape, production =
+# instance). No environment-only values in this slice — the overlay only
+# composes the pieces.
+resources:
+  - ../base
+  - ../base/storage

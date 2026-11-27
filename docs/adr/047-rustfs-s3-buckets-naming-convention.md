@@ -24,3 +24,12 @@ Chosen option: **4-Bucket Domain-Driven Taxonomy** to strictly isolate access co
   * Granular S3 lifecycle policies per domain.
 * **Negative:**
   * Requires updating the S3 provisioning bootstrap job to create 4 buckets and credentials.
+
+## Related
+
+- **Narrowed by [ADR-129](129-arr-stack-games-leg.md)** for the `irreplaceable` lifecycle class
+  (save-states, BIOS/firmware, stateful app DBs). The four-bucket taxonomy, its access
+  isolation and "no offsite for re-downloadable media" stand unchanged: only the
+  membership of the re-downloadable class is corrected, and the irreplaceable class
+  mirrors to `athanor-vault` (strict-offsite, immutable), never `athanor-media`.
+  This decision stays `Accepted`.

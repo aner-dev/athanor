@@ -39,7 +39,25 @@ spec:
       v4: 100.64.0.0/10
       v6: fd7a:115c:a1e0::/48
     # ENABLE: Turn on internal overlays and relay networks
+    # NOTE (audit 2026-11-02): no public `ipv4`/`ipv6` on purpose — the
+    # relay is configured-but-unexposed by decision (see README.md "DERP
+    # relay": single node, public relays are the fallback). Setting it
+    # without a UDP ingress path (Service + CNP lane + LB), which no Gateway
+    # HTTPRoute can provide, changes nothing. Re-add together with that
+    # exposure when the documented reopen triggers hit.
     derp:
+      # Fase 2 (fix/vpn-fyi-road, 2026-11-19): stack the upstream Tailscale
+      # DERP map on top of the embedded relay. `derp.urls` is a pass-through
+      # key (operator `config` is intentionally schemaless — CRD :114-122),
+      # validated by headscale v0.29.4 at boot. Upstream reachable from the
+      # cluster (GET controlplane.tailscale.com/derpmap/default = 200,
+      # 15974B, regions nyc/sea/sao/ord/...). The embedded region 999 stays
+      # for LAN/STUN; public nodes give off-LAN peers a real relay path until
+      # the UDP/LB relay phase lands. Verified by effect: `headscaled `
+      # `/derp/map.json` (internal endpoint) and `tailscale status` on a
+      # road node showing `relay: derp-*`.
+      urls:
+        - https://controlplane.tailscale.com/derpmap/default
       server:
         enabled: true
         region_id: 999
@@ -57,8 +75,22 @@ spec:
       base_domain: ts.athanor.fyi
       # Explicit false: operator/headscale may default override on, which then
       # demands dns.nameservers.global (fatal boot error). Nodes keep local DNS,
-      # MagicDNS layers tailnet names on top. Revisit with split-DNS if needed.
+      # MagicDNS layers tailnet names on top.
       override_local_dns: false
+      # ADR-146: split-DNS for internal names, so `*.athanor.local` works
+      # off-LAN without publishing anything. v0.29.4 shape
+      # (hscontrol/types/config.go:160-163 map[string][]string;
+      # :911 GetStringMapStringSlice): key `split`, value list of resolvers.
+      # With override_local_dns=false these go to cfg.Routes (restricted
+      # nameservers), globals to FallbackResolvers (config.go:1005-1012) —
+      # only `athanor.local` is queried via the tunnel; the device DNS stays
+      # primary for everything else. Blocky is the internal resolver (HA:
+      # 2 replicas + PDB; .242). The HOST keeps accept-dns=false
+      # (host-dns-recovery.sh invariant): never accept MagicDNS there.
+      nameservers:
+        split:
+          athanor.local:
+            - 192.168.100.242
     # ACL enforcement source (database mode REQUIRED for the operator-pushed
     # policy below: SetPolicy API only exists in database-mode. Absence of any
     # policy block means allow-all by default — this flips the tailnet to

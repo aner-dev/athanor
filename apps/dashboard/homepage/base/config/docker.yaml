@@ -1,0 +1,4 @@
+# Homepage docker.yaml — placeholder requerido al arranque.
+# Homepage v2.3.0 exige que exista (si falta intenta copiar el skeleton y
+# muere con EROFS porque /app/config es read-only). Vacío = sin integración
+# Docker, sin efecto en Fase 1. Ver S1 en odd/tasks/homepage-docker-yaml.md.

@@ -1,0 +1,24 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: radicale
+  namespace: radicale
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "radicale.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # app-login a propósito (ADR-119 deuda, ver coverage): el auth lo pone
+      # Radicale (htpasswd bcrypt en /config/users vía ESO). Un hop Authelia
+      # rompería DAVx5/Thunderbird, que no hacen SSO y radicale no tiene
+      # OIDC (mismo blocker que linkding/komga). Interno + TLS solamente.
+      backendRefs:
+        - name: radicale
+          port: 5232

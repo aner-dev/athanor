@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#MISE description="Capture a spoken idea on a located page into an authorized vault (existing ASR pipeline)"
+#USAGE flag "--check" help="Validate locator, registry and Komga state. Read-only."
+#USAGE flag "--dry-run" help="Print planned artifacts and note path. Read-only."
+#USAGE flag "--apply" help="Transcribe, freeze source artifacts and write one al-vuelo note."
+#USAGE flag "--locator <path>" help="Locator contract JSON (required)."
+#USAGE flag "--audio <path>" help="Local audio file (required)."
+#USAGE flag "--works <path>" help="Registered works JSON (required)."
+#USAGE flag "--vault <dir>" help="Explicit authorized vault root (required; no default)."
+#USAGE flag "--color <importante|idea|pregunta>" help="Obsidian callout color (default: idea)."
+#USAGE flag "--model <base|small>" help="Existing pipeline's ASR model (default: base)."
+#USAGE flag "--whisper-module <module>" help="Existing pipeline's WhisperModel module (tests inject a fake)."
+#
+# Thin pass-through front door. The Komga base URL and API key are read by the
+# adapter from AL_VUELO_KOMGA_BASE_URL / AL_VUELO_KOMGA_API_KEY only: never from
+# argv, never hard-coded, never printed. --apply needs AL_VUELO_VAULT_WRITE=1.
+# No live cluster, no Komga write, no fork, no OCR/vision, no reverse channel.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/al-vuelo/capture.py" "$@"

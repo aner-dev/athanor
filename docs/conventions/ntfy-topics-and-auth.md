@@ -42,7 +42,13 @@ anonymous window and none is hardcoded.
 | `flux-producer` | user | `wo` on `athanor-flux` |
 | `vma-producer` | user | `wo` on `athanor-critical`, `athanor-system`, `athanor-services` |
 | `phone` | user | `ro` on all four topics |
+| `agent-reader` | user | `ro` on all four topics (attended agent sessions, report-only) |
 | anonymous | — | no permissions |
+
+Retired 2026-11-18 (decision b): the `phone-cmd`/`zeroclaw-sub` command lane on
+`athanor-commands` was removed — phone→host commands travel the paired gateway
+API instead, and agent intake is `agent-reader`. No command lane exists in the
+registry tables.
 
 Provisioning is **declarative**: users, ACLs and the **producer** tokens
 arrive through the upstream `NTFY_AUTH_USERS` / `NTFY_AUTH_ACCESS` /
@@ -50,7 +56,11 @@ arrive through the upstream `NTFY_AUTH_USERS` / `NTFY_AUTH_ACCESS` /
 `ntfy-server-auth` Secret (`helm-release.yaml:104-119`). The sync reconciles
 only the entries it provisioned: removing one from the config deletes it on the
 next restart, while a CLI-issued token (the `phone` one, §3) is not provisioned
-and is left untouched. `server.yaml` ships as the plaintext `ntfy-config`
+and is left untouched. Upstream "upgrades" a CLI-created user to *provisioned*
+the moment it appears in the config (<https://docs.ntfy.sh/config/>), so
+`agent-reader` — created with `ntfy user add`, then declared here — is removed
+by deleting its config entry, never by `ntfy user remove`, which the next
+restart would simply undo. `server.yaml` ships as the plaintext `ntfy-config`
 ConfigMap and carries **zero** secret material.
 
 ### The standard
@@ -77,8 +87,8 @@ being silently redefined.
 The deviation is **closed**: the leaked shared bearer was rotated, the
 `alerting` identity was deleted, and the declared model is now one `wo` user
 per producer plus a distinct `ro` subscriber (`flux-producer`, `vma-producer`,
-`phone`; admin remains `aner`). No producer or subscriber uses the admin
-identity. Change owned by T10.0 of `odd/tasks/fix-alerts-pipeline.md`.
+`phone`, `agent-reader`; admin remains `aner`). No producer or subscriber uses
+the admin identity. Change owned by T10.0 of `odd/tasks/fix-alerts-pipeline.md`.
 
 ## 3. Credentials
 
@@ -116,8 +126,11 @@ credential exists.
    alert or per producer instance.
 2. **Grant the ACL** in `NTFY_AUTH_ACCESS` inside the SOPS
    `ntfy-server-auth` Secret: one `wo` entry for the producer user and one
-   `ro` entry for the subscriber (`phone`). No wildcard, no `rw`. Write it with
-   `sops set --value-stdin`, never by editing the decrypted file.
+   `ro` entry for each subscriber (`phone`, the device, and `agent-reader`, the
+   attended read lane). No wildcard, no `rw`. Write it with
+   `sops set --value-stdin`, never by editing the decrypted file. The reader's
+   token does not go into `NTFY_AUTH_TOKENS`: it is CLI-issued and host-plane
+   seated, exactly like the phone's.
 3. **Point the producer at it**: Flux `Provider.spec.address`
    (`…/provider-api/flux-ntfy-alerts.yaml`) or the VMAlertmanager receiver
    `webhook_configs[].url` (`…/alerts/alerts-manager-ntfy.yaml`).

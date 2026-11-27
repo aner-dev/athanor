@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# NOT referenced from base/kustomization.yaml on purpose: these RecurringJobs
+# live in `longhorn-system`, and base/ carries the `media` namespace pin.
+# Wire pin-free from apps/media/radarr/production/kustomization.yaml as
+# `- ../base/storage` (pin-escape rule, same shape as apps/media/lidarr).
+#
+# No PVC file here: the /config claim is provisioned by app-template from
+# helm-release.yaml `persistence.config` (storageClass longhorn-strict-local,
+# ADR-098 keep annotation, `recurring-job-group.longhorn.io/radarr` label) —
+# the same single owner Lidarr, Prowlarr and Navidrome use. A second,
+# hand-written PVC in this directory would either collide with that claim or
+# orphan a duplicate, and `helm.sh/resource-policy: keep` is only meaningful on
+# the Helm-rendered object.
+resources:
+  - recurring-jobs.yaml

@@ -1,0 +1,30 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: transcribe-cnp
+  namespace: media
+spec:
+  description: "Transcription Job (spoken-pkm-pipeline T8): no ingress (batch Job, no service); egress ONLY to the in-family gost forward proxy :8888 (pip + HuggingFace Hub ride HTTP(S)_PROXY). No world egress, no per-host FQDN lanes — the FQDN proxy is mute cluster-wide (received=0, empty cache; measured again live 2026-11-18), so lookups ride the proxy per the arr-forward-proxy lane."
+  # Gate B: app.kubernetes.io/name is Cilium-auto-added AND carried by the
+  # CronJob pod template labels + base kustomization labels — traced on both
+  # ends, never silent. (design-cilium-policy whitelist pre-check.)
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "transcribe"
+  # No ingress block on purpose: nothing calls a batch Job.
+  # EGRESS: gost forward proxy ONLY (arr-forward-proxy lane). The toFQDNs
+  # form is mute here (FQDN proxy received=0, cache empty cluster-wide —
+  # measured live 2026-11-18: DNS resolves, zero learned IPs), so lookups
+  # ride HTTP(S)_PROXY to gost:8888 instead. Same-ns toEndpoints matches
+  # post-DNAT identity (the robust form per ccnp-dns-address-lanes).
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+  # No DNS lane (inherited ccnp-global-dns-egress, ADR-081 corollary 5).
+  # No metrics lane (Job, no scrape target — declared absence).

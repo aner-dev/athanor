@@ -14,6 +14,15 @@ spec:
     # any namespace carrying trust.athanor.io/root-ca: "true" receives the CA
     # secret (name = this Bundle). Replaces the forgejo-runner-only pin; the
     # runner namespace carries the same label, so its trust is preserved.
+    #
+    # odd/tasks/forgejo-registry-in-cluster-bridge.md S2/L4: flux-system is
+    # now opted in with this SAME label on its Namespace (added via
+    # FluxInstance.spec.kustomize.patches in
+    # clusters/athanor/flux-system/flux-instance.yaml). The selector below is
+    # deliberately unchanged: all previous targets keep the Secret, and
+    # flux-system joins them. No empty/global selector and no second Bundle —
+    # trust-manager names the target Secret after the Bundle, and the
+    # source-controller mount requires exactly `athanor-homelab-root-ca-bundle`.
     namespaceSelector:
       matchLabels:
         trust.athanor.io/root-ca: "true"

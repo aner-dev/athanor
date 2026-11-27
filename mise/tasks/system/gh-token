@@ -2,8 +2,14 @@
 #MISE description="Mint a short-lived GitHub App installation token (broker)"
 #MISE alias="gh:token"
 #
-# Requires the GitHub App private key, app_id, and installation_id in OpenBao.
+# Agent-safe and OpenBao-only: the broker material (private key, app_id,
+# installation_id) is read from `secret/data/host/agent/gh` by
+# scripts/gh-harness.sh. Nothing is looked up in the OS keyring, and the minted
+# installation token is printed once on stdout for the caller to capture —
+# never written to disk, never echoed into a transcript.
+#
 # Usage:
+#   eval "$(mise run bao:auth)"        # once per shell: the one authorized pop-up
 #   mise run gh:token -- --purpose repo-metadata
 #   mise run gh:token -- --purpose labels --ttl 15
 #   mise run gh:token -- --purpose release-publish
@@ -15,9 +21,23 @@
 #   release-publish  -> contents:write      (max 30 min)
 #   mirror-sync      -> contents:read       (max 30 min)
 #
+# Requires BAO_TOKEN once per shell: eval "$(mise run bao:auth)".
 # Normative source: docs/conventions/github-cli-standard.md, odd/tasks/github-token-broker.md
 
 set -euo pipefail
 
-eval "$(mise run bao:auth)"
+# The root token is the ONE authorized pop-up and it is fetched by `bao:auth`,
+# never by this task directly: `bao:auth` is keyfile-first (the KeePassXC
+# machine DB, so zero dialogs once it is provisioned) and keeps its own D-Bus
+# fallback until then, and `raw = true` in mise.toml means the eval receives
+# the export lines unchanged in a non-interactive shell too.
+if [[ -z "${BAO_TOKEN:-}" ]]; then
+  eval "$(mise run bao:auth || true)"
+fi
+if [[ -z "${BAO_TOKEN:-}" ]]; then
+  echo "Error: BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry. The broker record is secret/data/host/agent/gh (no keyring fallback)." >&2
+  exit 1
+fi
+export VAULT_TOKEN="${VAULT_TOKEN:-${BAO_TOKEN}}"
+
 exec scripts/gh-harness.sh --credential broker token "$@"

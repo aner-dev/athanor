@@ -1,4 +1,200 @@
-/* Skeleton stylesheet — TODO-T9: real design + Lighthouse 100 budget (content-spec §8). */
-:root { color-scheme: light dark; }
-body { max-width: 65ch; margin: 0 auto; padding: 1rem; font-family: system-ui, sans-serif; line-height: 1.6; }
-nav a { margin-right: 1rem; }
+/* Portfolio-site foundation stylesheet (odd/tasks/website-foundation.md T3, S2-S4).
+ * Tokens from design/system.md Wiring (authored 2026-11-07 (L10), S2).
+ * Provisional rules (T9 owns ratification) are marked inline.
+ * Content in English. No emojis. No external URLs, imports, fonts, or scripts.
+ */
+
+/* Canonical :root block — byte-identical in both site stylesheets. */
+:root {
+  color-scheme: dark;
+  --bg-base: #14122b;
+  --bg-surface0: #1b1840;
+  --bg-surface1: #232055;
+  --bg-overlay: #38336f;
+  --text: #edeafa;
+  --muted: #aaa5d2;
+  --muted-dim: #76616b;
+  --accent-violet: #a78bfa;
+  --accent-blue: #7aa8ff;
+  --font-mono: "IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* Base reset: border-box keeps padding inside the measure. */
+*, *::before, *::after { box-sizing: border-box; } /* provisional (T9) */
+
+html {
+  background-color: var(--bg-base);
+  color: var(--text);
+}
+
+/* Body and measure: dark base, mono stack, readable line length. */
+body {
+  margin: 0 auto; /* provisional (T9) */
+  max-width: 65ch; /* provisional (T9): portfolio-site measure from design/system.md */
+  padding: 1rem; /* provisional (T9) */
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1rem; /* provisional (T9) */
+  line-height: 1.6; /* provisional (T9) */
+  background-color: var(--bg-base);
+  color: var(--text);
+}
+
+/* Surface hierarchy: base page, raised header/footer, card sections. */
+.site-header,
+.site-footer {
+  background-color: var(--bg-surface0);
+  border-bottom: 1px solid var(--bg-overlay); /* provisional (T9) */
+  border-radius: 8px; /* provisional (T9) */
+  padding: 1rem; /* provisional (T9) */
+}
+
+.site-footer {
+  border-bottom: none;
+  border-top: 1px solid var(--bg-overlay); /* provisional (T9) */
+  margin-top: 2.5rem; /* provisional (T9) */
+  color: var(--muted);
+  font-size: 0.8125rem; /* provisional (T9) */
+}
+
+.site-main {
+  background-color: var(--bg-base);
+  padding-top: 1.5rem; /* provisional (T9) */
+  padding-bottom: 1.5rem; /* provisional (T9) */
+}
+
+/* Cards and raised blocks sit one step above the base. */
+.card,
+.page,
+.section-list,
+.taxonomy-list {
+  background-color: var(--bg-surface0); /* surface hierarchy per design/system.md */
+  border: 1px solid var(--bg-overlay); /* provisional (T9) */
+  border-radius: 8px; /* provisional (T9) */
+  padding: 1.5rem; /* provisional (T9) */
+  margin-bottom: 1.5rem; /* provisional (T9) */
+}
+
+/* Heading scale on the mono stack. */
+h1, h2, h3 {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.2; /* provisional (T9) */
+  color: var(--text);
+  margin-top: 2.5rem; /* provisional (T9) */
+  margin-bottom: 1rem; /* provisional (T9) */
+}
+
+h1 { font-size: 2.25rem; } /* provisional (T9) */
+h2 { font-size: 1.625rem; } /* provisional (T9) */
+h3 { font-size: 1.25rem; } /* provisional (T9) */
+
+.lede {
+  font-size: 1.25rem; /* provisional (T9) */
+  line-height: 1.6; /* provisional (T9) */
+  color: var(--muted);
+}
+
+/* Link rule: blue accent, underline on hover and focus. */
+a {
+  color: var(--accent-blue); /* link rule per design/system.md */
+  text-decoration: none;
+}
+
+a:hover,
+a:focus {
+  text-decoration: underline; /* link rule per design/system.md */
+}
+
+/* Nav rule: mono bar, site name left, route links right. */
+.site-nav {
+  display: flex; /* provisional (T9) */
+  flex-wrap: wrap; /* provisional (T9) */
+  align-items: baseline; /* provisional (T9) */
+  gap: 0.5rem 1rem; /* provisional (T9) */
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.site-nav .site-name {
+  margin-right: auto; /* provisional (T9): name left, links right */
+  color: var(--text);
+  font-weight: 700; /* provisional (T9) */
+}
+
+.site-nav .nav-link {
+  color: var(--muted);
+  padding: 0.25rem 0; /* provisional (T9) */
+}
+
+.site-nav .nav-link:hover,
+.site-nav .nav-link:focus {
+  color: var(--accent-blue);
+}
+
+.site-nav .nav-link[aria-current="page"] {
+  color: var(--accent-blue);
+  text-decoration: underline; /* provisional (T9): violet underline on active link */
+  text-decoration-color: var(--accent-violet);
+  text-underline-offset: 0.25rem; /* provisional (T9) */
+}
+
+/* Footer rule: muted text on base. */
+.site-footer a {
+  color: var(--muted);
+}
+
+.site-footer a:hover,
+.site-footer a:focus {
+  color: var(--accent-blue);
+}
+
+.footer-tagline {
+  /* AA: --muted-dim is 3.97:1 on surface0, large/display text only; small text needs --muted. */
+  color: var(--muted);
+}
+
+/* Code rule: inline code violet on surface1; blocks add radius and border. */
+code {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background-color: var(--bg-surface1); /* code rule per design/system.md */
+  color: var(--accent-violet); /* code rule per design/system.md */
+  border-radius: 4px; /* provisional (T9) */
+  padding: 0.125rem 0.25rem; /* provisional (T9) */
+}
+
+pre {
+  background-color: var(--bg-surface1);
+  border: 1px solid var(--bg-overlay); /* provisional (T9): code blocks add overlay border */
+  border-radius: 8px; /* provisional (T9): code blocks add medium radius */
+  padding: 1rem; /* provisional (T9) */
+  overflow-x: auto; /* provisional (T9) */
+}
+
+pre code {
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* Muted helper for secondary text. */
+.muted {
+  color: var(--muted);
+}
+
+/* Skip link: visible only on keyboard focus. */
+.skip-link {
+  position: absolute; /* provisional (T9) */
+  left: -9999px; /* provisional (T9) */
+  top: 0;
+  background-color: var(--bg-surface1);
+  color: var(--accent-blue);
+  padding: 0.5rem 1rem; /* provisional (T9) */
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+/* Focus ring: violet outline, always visible on keyboard focus. */
+:focus-visible {
+  outline: 2px solid var(--accent-violet); /* provisional (T9) */
+  outline-offset: 2px; /* provisional (T9) */
+}

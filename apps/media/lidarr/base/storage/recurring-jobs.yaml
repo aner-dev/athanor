@@ -1,0 +1,46 @@
+# Lidarr protection (single 5Gi `longhorn-strict-local` /config volume).
+#
+# Mold: apps/media/navidrome/base/storage/recurring-jobs.yaml + norms in
+# docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
+# 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1; per-app group, never
+# `default`; the cluster defaultBackupStore s3://athanor-backups/longhorn needs
+# no per-job wiring).
+#
+# Group membership rides the PVC label (helm-release.yaml persistence.config
+# carries recurring-job-group.longhorn.io/lidarr=enabled and Longhorn copies it
+# onto the Volume). No post-merge label step, and NO class-wide
+# recurringJobSelector: `longhorn-strict-local` is shared by the whole fleet.
+#
+# WHAT THIS PROTECTS: lidarr.db holds the library graph — monitored artists and
+# albums, quality profiles, custom formats, blocklist and import history — plus
+# the MediaCover cache. The FLACs themselves are producer-owned and backed up
+# elsewhere (storage-management.md Q2); this job exists for the decisions, not
+# for the audio. The download tree (/data/torrents) is NOT covered here: it is
+# transport, and re-acquirable by design.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: lidarr-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: lidarr-daily-snapshot
+  groups:
+    - lidarr
+  task: snapshot # fast local snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: lidarr-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: lidarr-weekly-backup
+  groups:
+    - lidarr
+  task: backup # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

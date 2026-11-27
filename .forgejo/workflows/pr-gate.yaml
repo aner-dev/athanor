@@ -14,6 +14,14 @@ on:
   schedule:
     - cron: '17 3 * * *'
 
+concurrency:
+  # host-pressure-k3d-ci: un push con opened+synchronize corría dos veces el
+  # árbol completo (14 jobs x2) sobre la misma base móvil. Cancela el árbol
+  # superseded del mismo PR; el nightly cae al grupo del ref y solo se
+  # cancela a sí mismo.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 # No `permissions:` block on purpose: Forgejo never implemented the
 # GitHub-style key — any workflow carrying one shows a "permissions field …
 # not supported in Forgejo and will be ignored" caveat on every run. Every job
@@ -44,6 +52,14 @@ env:
 # the lockfile IS the checksum mechanism. The per-job Setup block repeats
 # verbatim on purpose (canonical copy-paste per ci-workflow-standard.md);
 # do NOT factor it into a reusable workflow.
+# No cache step, on purpose (2026-11-19, docs/til/2026-11-19-ci-mise-cache.md).
+# `actions/cache` over XDG_CACHE_HOME=/tmp/mise-cache was priced and rejected:
+# setup measures 2.4-4.5 s/job, of which 2-4 s is backend RESOLVING (nothing for
+# a cache to restore) and ~0.5 s is the only real install; and this runner's
+# cache server (cache.dir=/tmp/actcache, container-ephemeral) is unproven — and
+# unprovable without a live run — from host-podman job containers. Revisit only
+# on a setup regression the `time -p` tripwire catches, and land the transport
+# before the wire: never wired blind (a dead cache saves as a warning).
 jobs:
   branch-name:
     name: Branch name (GATE)
@@ -115,6 +131,36 @@ jobs:
             echo "::error::branch '${BRANCH}' violates docs/conventions/branch-worktree-naming.md — expected '<type>/<slug>' with type in (${PREFIXES//|/, }) and slug [a-z0-9-] (lowercase, no leading/trailing/consecutive hyphens, no underscores/dots/spaces)."
             exit 1
           fi
+
+  skill-parity:
+    name: Skill tree (GATE)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): verbatim retry, runs only when the
+      # checkout above failed; do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # GATE, promoted from SIGNAL after the condition written here was met:
+      # the checker ran green in CI on #908 (old two-tree form) and on #913 (this
+      # single-tree form), proving it exits 0 inside CI with the vendored
+      # checkout resolving and bash present on the runner. Cheap by design —
+      # bash + find, no mise install — so it cannot become a queue head.
+      #
+      # Rule: one skill tree only. `.opencode/skills/` must not exist (§S15 of
+      # odd/tasks/agentic-harness-standard.md; retirement in
+      # odd/tasks/retire-opencode-skills.md).
+      - name: One skill tree, no .opencode/skills (GATE — fail blocks merge)
+        run: bash scripts/check-skill-parity.sh
 
   base-integrity:
     name: Base integrity (GATE)
@@ -189,9 +235,14 @@ jobs:
           echo "::endgroup::"
 
   render:
-    name: L2 render (GATE)
+    name: L2+L3 render once (GATE)
     runs-on: debian-slim
-    timeout-minutes: 10
+    # Single-pass L2+L3 (perf/ci-render-once): one kustomize build per overlay
+    # feeds layer-2 verdicts, the kubeconform bundle and the schema-coverage
+    # scan. Replaces the retired `schema` and `schema-coverage` jobs
+    # (13 -> 11 jobs, ~660 -> ~222 builds per run). Timeout covers one full
+    # pass instead of three overlapped passes.
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -225,11 +276,59 @@ jobs:
           time -p mise exec -- bash tests/scripts/test-validate-classification.sh
           echo "::endgroup::"
 
-      - name: L2 kustomize build (GATE — fail blocks merge)
+      # SOPS strip rules (moved verbatim from the retired `schema` job —
+      # fixtures only, tests the untouched helper in validate-kubeconform.sh).
+      - name: L3 SOPS strip tests (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          echo "::group::validate-kustomize"
-          time -p mise exec -- bash scripts/validate-kustomize.sh
+          echo "::group::test-validate-kubeconform-sops"
+          time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
+          echo "::endgroup::"
+
+      # The DNS plane carries no L7 rules and no FQDN selectors: the 2026-11-15
+      # outage came from `rules.dns` on `ccnp-global-dns-egress`, which installed a
+      # proxy hop this datapath cannot complete and took DNS down in every
+      # namespace. Static, no cluster. An absolute invariant (a key is present or
+      # it is not), so it needs no baseline to be a GATE.
+      #
+      # LIFTING CONDITION: this holds only while the pod→L7 hand-off does not
+      # complete (cause still open; docs/research/postmortem-2026-11-15-datapath-handoff.md
+      # §8; upstream cilium/cilium#49962 is closed as not_planned). Lifting it belongs to the PR that fixes
+      # the hand-off — never to a PR that weakens the assertions to get green.
+      - name: DNS plane stays L4-only (GATE until the pod→L7 hand-off works)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-ccnp-dns-l7-absent"
+          time -p mise exec -- bash tests/scripts/test-ccnp-dns-l7-absent.sh
+          echo "::endgroup::"
+
+      - name: L2+L3 render once (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::validate-render-once"
+          time -p mise exec -- bash scripts/validate-render-once.sh
+          echo "::endgroup::"
+
+      # Identity plane coverage: the contract table cross-checked against the route
+      # filters and the rendered access_control rules (docs/conventions/identity-plane-coverage.md).
+      #
+      # Promoted to GATE after run 986 printed the expected result inside CI mode
+      # (`PASS 11 | FAIL 1 | baselined 1 | NEW 0 | STALE 0`, exit 0), which is the
+      # proof that the mise toolchain resolves here. The checker
+      # consumes yq and jq from the mise toolchain, and a tool that is missing in
+      # this image would fail the step for the wrong reason — the repo has already
+      # paid for that mistake with a gate that was red at cut time and blocked
+      # every PR. It carries its own baseline (zero NEW failures, stale entry
+      # fails), so a benign RED is impossible by construction.
+      #
+      # PROMOTION CONDITION: one green run in CI mode, then drop continue-on-error
+      # and rename the step to "(GATE)". Only the PR that satisfies the condition
+      # may promote it; never a PR that relaxes the checker to get green.
+      - name: Identity plane coverage (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-identity-plane-coverage"
+          time -p mise exec -- bash tests/scripts/test-identity-plane-coverage.sh
           echo "::endgroup::"
 
       # Contract gate: offline tooling tests, the in-cluster audit script, the
@@ -242,48 +341,6 @@ jobs:
           time -p mise exec -- bash scripts/validate-secrets-contract.sh
           echo "::endgroup::"
 
-  schema:
-    name: L3 schema (GATE)
-    runs-on: debian-slim
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
-        with:
-          persist-credentials: false
-
-      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
-      # `Could not resolve host`, death in ~1s). Runs only when the checkout
-      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
-      # failed-only rerun covers the rest). Verbatim on purpose
-      # (ci-workflow-standard); do NOT factor into a reusable workflow.
-      - name: Checkout (retry on infra flake)
-        if: failure()
-        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
-        with:
-          persist-credentials: false
-
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
-
-      # The envelope-strip rules, including the two negative controls that keep
-      # it from becoming a blanket exclusion. Fixtures only, in mktemp dirs.
-      - name: L3 SOPS strip tests (GATE — fail blocks merge)
-        run: |
-          export ATHANOR_CI_GATE=1
-          echo "::group::test-validate-kubeconform-sops"
-          time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
-          echo "::endgroup::"
-
-      - name: L3 kubeconform (GATE — fail blocks merge)
-        run: |
-          export ATHANOR_CI_GATE=1
-          echo "::group::validate-kubeconform"
-          time -p mise exec -- bash scripts/validate-kubeconform.sh
-          echo "::endgroup::"
 
   values-subset:
     name: app-template values-subset guard (GATE)
@@ -345,31 +402,43 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
-
       - name: Detect docs/adr changes
         id: adr_changed
         run: |
-          if git diff --name-only origin/main...HEAD -- docs/adr/ 2>/dev/null | grep -q .; then
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- docs/adr/ 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Setup mise toolchain
+        if: steps.adr_changed.outputs.changed == 'true'
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       - name: check-adr (GATE when docs/adr changed)
         if: steps.adr_changed.outputs.changed == 'true'
         run: |
           # --base turns on check 7 (base collision): a self-consistent branch
           # tree is not enough when the base already allocated the number
-          # (2026-10-19: 085 twice, then 086). Same origin/main the detection
+          # (2026-10-19: 085 twice, then 086). Same origin/$BASE the detection
           # step above diffs against.
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
           export ATHANOR_CI_GATE=1
           echo "::group::check-adr"
-          time -p mise exec -- bash scripts/check-adr.sh --base origin/main
+          time -p mise exec -- bash scripts/check-adr.sh --base "origin/$BASE"
           echo "::endgroup::"
 
   diagrams-drift:
@@ -402,12 +471,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked "aqua:d2lang/d2"
-
       # Path gate (same detect-then-if pattern as adr-lint): drift only
       # means something when a diagram source or its portfolio copy changed.
       # Scheduled (nightly) runs always execute. Fail-open: if the diff
@@ -427,6 +490,15 @@ jobs:
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Setup AFTER the path gate (ci-cache-waste): a skipped job must not
+      # pay the install. Content stays verbatim per ci-workflow-standard.md.
+      - name: Setup mise toolchain
+        if: steps.diagrams_changed.outputs.changed == 'true'
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked "aqua:d2lang/d2"
 
       - name: diagrams-check (SIGNAL)
         if: steps.diagrams_changed.outputs.changed == 'true'
@@ -480,10 +552,20 @@ jobs:
           time -p mise exec -- bash scripts/validate-kubelinter.sh || true
           echo "::endgroup::"
 
-  schema-coverage:
-    name: Schema coverage (SIGNAL — never blocks)
+  capacity-signal:
+    name: Capacity inventory (SIGNAL — never blocks)
     runs-on: debian-slim
-    timeout-minutes: 10
+    # Trial first per repo doctrine (diagrams-drift precedent): a checker with
+    # no baseline mechanism cannot be wired as a GATE, and no new gate blocks
+    # every PR until a trial proves it stable. PROMOTION CONDITION: flip to
+    # GATE (drop continue-on-error, rename) once (a) this job is green in CI
+    # on a compliant head — i.e. the per-workload citation PRs from
+    # odd/tasks/resource-management.md T2/T3 landed, so --gate exits 0 — and
+    # (b) one full green run proves the yq walk exits 0 inside CI. Until then
+    # the enforcement lives in scripts/capacity-cluster-inventory.sh --gate
+    # (fails correctly, verified locally 2026-11-25: 7 missing + 27
+    # uncited on the current tree) and the snapshot freshness in --check.
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -505,18 +587,144 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked yq jq python
 
-      # Event-driven D2: fails VISIBLY when a rendered kind has no vendored
-      # schema (staleness can no longer hide in remote-fallback). continue-on-error
-      # keeps it SIGNAL. Full kustomize render ≈ L2 cost — accepted: homelab PR
-      # rate is low and the check is exact; revisit with evidence if it stings.
-      - name: Vendored-schema coverage (SIGNAL)
+      - name: capacity snapshot freshness (SIGNAL)
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          echo "::group::check-schema-coverage"
-          time -p mise exec -- bash scripts/check-schema-coverage.sh || true
+          echo "::group::capacity-check"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --check || true
+          echo "::endgroup::"
+
+      - name: capacity gate trial (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::capacity-gate"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --gate || true
+          echo "::endgroup::"
+
+  kernel-range-signal:
+    name: Kernel range (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Path gate (same detect-then-if pattern as adr-lint): the check only
+      # means something when the checker, its baseline, or its wiring
+      # changed. Scheduled (nightly) runs always execute. Fail-open: if the
+      # diff itself errors, run — a wasted minute beats a silently untested
+      # guard. Proxy notice: this measures the runner kernel, not the node
+      # (docs/testing/security-cadence.md §Wire); node measurement is the
+      # documented promotion condition, not this job.
+      - name: Detect kernel-check-relevant changes
+        id: kr_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- scripts/check-kernel-range.sh tests/security/kernel-range.yaml tests/scripts/test-check-kernel-range.sh .forgejo/workflows/pr-gate.yaml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # No toolchain setup: bash/grep/awk/sort/uname are base-image tools
+      # (a skipped job must not pay the install, ci-cache-waste).
+      # No upload: only checkout is vendored, so the SARIF stays in /tmp.
+      - name: kernel-range check + fixtures test (SIGNAL)
+        if: steps.kr_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-kernel-range"
+          bash scripts/check-kernel-range.sh --sarif /tmp/kernel-range.sarif || true
+          bash tests/scripts/test-check-kernel-range.sh || true
+          echo "::endgroup::"
+
+  trivy-config-signal:
+    name: Trivy config (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): same verbatim retry as the other
+      # SIGNAL jobs — runner DNS flaps kill the checkout in ~1s.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Path gate: findings depend on apps/** CONTENT, so the gate watches
+      # the scope too (unlike kernel-range, which watches only itself).
+      # Scheduled (nightly) runs always execute. Fail-open: if the diff
+      # itself errors, run — a wasted minute beats a silently untested guard.
+      - name: Detect trivy-config-relevant changes
+        id: tc_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- apps/ scripts/check-trivy-config.sh tests/security/trivy-config-accepted.yaml tests/scripts/test-check-trivy-config.sh .forgejo/workflows/pr-gate.yaml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Toolchain: trivy (aqua pin, same version as the trial) + jq for the
+      # report. No upload: only checkout is vendored, so SARIF stays in /tmp.
+      - name: trivy config check + fixtures test (SIGNAL)
+        if: steps.tc_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          time -p mise install --locked "aqua:aquasecurity/trivy@0.76.1" jq
+          echo "::group::check-trivy-config"
+          mise exec -- bash scripts/check-trivy-config.sh --sarif /tmp/trivy-config.sarif || true
+          bash tests/scripts/test-check-trivy-config.sh || true
           echo "::endgroup::"
 
   media-signal:
@@ -712,12 +920,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
-
       # Path gate (same detect-then-if pattern as adr-lint): the probes only
       # mean something when the guard or its scope inputs changed. Scheduled
       # (nightly) runs always execute. Fail-open: if the diff itself errors,
@@ -740,6 +942,15 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Setup AFTER the path gate (ci-cache-waste): a skipped job must not
+      # pay the install. Content stays verbatim per ci-workflow-standard.md.
+      - name: Setup mise toolchain
+        if: steps.fals_changed.outputs.changed == 'true'
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
       - name: Blindspot falsification probes (SIGNAL)
         if: steps.fals_changed.outputs.changed == 'true'
         continue-on-error: true
@@ -747,4 +958,113 @@ jobs:
           export ATHANOR_CI_GATE=1
           echo "::group::test-gates-image-tools-blindspots"
           time -p mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh
+          echo "::endgroup::"
+
+  # The TIL index is a hand-maintained list of every note in docs/til. It had
+  # drifted to 141 entries for 147 files because the script enforcing it
+  # existed but was never wired here (2026-11-15). The script is green on the
+  # slice that fixed the index, which is what makes it a GATE rather than a
+  # SIGNAL: no baseline is needed when the check currently passes. Cheap by
+  # design — bash + grep, no mise install, so it cannot become a slow queue
+  # head.
+  til-index:
+    name: TIL index (GATE)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Every note indexed, every entry resolves (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-til-index"
+          time -p bash scripts/check-til-index.sh
+          echo "::endgroup::"
+
+  # Documentation links: a dead relative link or a path reference to a file
+  # that moved is invisible in review and silently teaches a path that no
+  # longer exists. SIGNAL, not GATE, because the corpus carries 201 findings
+  # recorded in scripts/doc-links.baseline — the doctrine is zero NEW failures
+  # against a recorded baseline, and the baseline refuses to rot (a stale entry
+  # fails too). Promotion to GATE when the baseline reaches zero.
+  doc-links:
+    name: Doc links (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening), verbatim, same reason as above.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Relative links and in-repo paths resolve (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-doc-links"
+          time -p bash scripts/check-doc-links.sh
+          echo "::endgroup::"
+
+  # Cluster target declaration (odd/tasks/mise-cluster-target.md S4): a cluster
+  # MUTATION verb with no declared target resolves its cluster from the
+  # environment — the live cluster included. T2 removed the global
+  # `[env] KUBECONFIG` from mise.toml and T3 folded the hand-written guards into
+  # scripts/cluster-target-guard.sh; this job is the half that covers the file
+  # nobody has written yet. SIGNAL by construction and by doctrine: it is
+  # written against a baseline (scripts/check-cluster-target-baseline.txt), so
+  # `continue-on-error: true` is not a temporary grace period — a SIGNAL cannot
+  # block a merge, and a checker that can block is a GATE, which requires a
+  # promotion decision recorded here first.
+  #
+  # PROMOTION CONDITION (GATE): the check reports `NEW 0 | stale 0` on main for
+  # 10 consecutive nightly runs, AND the baseline is empty of `undeclared`
+  # entries (every cluster verb declared in-tree). Only then does this become
+  # `cluster-target (GATE)`, dropping `continue-on-error`. A stale baseline
+  # entry blocks promotion just like a NEW hit: an entry nobody removed is
+  # amnesty, and amnesty is what makes a baseline rot.
+  #
+  # Cheap by design — bash + awk + grep, no mise install, no cluster, no
+  # kubeconfig — so it cannot become a queue head or an L6 leak.
+  cluster-target-signal:
+    name: Cluster target declaration (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening), verbatim, same reason as above.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Every cluster mutation verb declares a target (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-cluster-target"
+          time -p bash scripts/check-cluster-target.sh
           echo "::endgroup::"

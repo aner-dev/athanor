@@ -1,0 +1,242 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ente
+  namespace: ente
+spec:
+  targetNamespace: ente
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # Vehicle: shared pin in
+  # infrastructure/controllers/core/system/app-template/base/repository-oci.yaml
+  # (tag 5.3.0 + digest); no version in this release (helmrelease-baseline).
+  # CRD class 3 (verified-absent): no install/upgrade crds keys.
+  # No upgrade.remediation block: RollingUpdate keeps the previous pod serving,
+  # and there is no init container or bootstrap CLI in this envelope; T4 may
+  # revisit if startup dependencies move into the pod lifecycle.
+  #
+  # Gate B selector whitelist (design-cilium-policy): only
+  # app.kubernetes.io/name (pinned per controller by extraSelectorLabels below)
+  # and the Cilium auto-added k8s:io.kubernetes.pod.namespace are consumed by
+  # networking/cnp.yaml. No other selector key is asserted here.
+  values:
+    global:
+      fullnameOverride: ente
+
+    controllers:
+      museum:
+        type: deployment
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # ADR-085 mechanism A: pin the identity used as the CNP endpointSelector.
+        extraSelectorLabels:
+          app.kubernetes.io/name: ente-museum
+        containers:
+          museum:
+            image:
+              # Accepted immutable pins: commit tag + manifest digest from the
+              # public GHCR pages. app-template renders repository:tag@digest.
+              repository: ghcr.io/ente/server
+              tag: c2e571c599222ef6f8349dcc638bf23e0d885e21
+              digest: sha256:f8c33e9bc1d5b7079dcda51522dd9f4fb28d93bef8655d95be54a978acc43408
+            # Non-secret settings are injected as ENTE_* env entries, not as a
+            # mounted file: the official docs document `museum.yaml` as a
+            # relative path and never state an absolute default, so a mount
+            # path would be an unverified assumption about the image WORKDIR.
+            # Every key below is documented as env-overridable (ENTE_ prefix,
+            # dots/hyphens -> underscores).
+            env:
+              - name: ENTE_DB_HOST
+                value: ente-db-rw.ente.svc.cluster.local
+              - name: ENTE_DB_PORT
+                value: "5432"
+              - name: ENTE_DB_NAME
+                value: ente_db
+              - name: ENTE_DB_USER
+                value: ente
+              # CNPG serves TLS; libpq `require` encrypts without CA/MITM
+              # protection (human decision, feature doc L11).
+              - name: ENTE_DB_SSLMODE
+                value: require
+              - name: ENTE_S3_B2_EU_CEN_ENDPOINT
+                value: https://s3.athanor.local
+              - name: ENTE_S3_B2_EU_CEN_BUCKET
+                value: athanor-vault
+              # AWS SDK v1 signs SigV4 and fails with MissingRegion when
+              # s3.<dc>.region is empty: s3config.go passes that key straight
+              # into aws.Config.Region and the shipped default is empty.
+              # RustFS ignores the value, so the house S3 region applies
+              # (infrastructure/controllers/extended/storage/rustfs/base/
+              # helm-release.yaml). Omitting it breaks every object request
+              # even with correct credentials.
+              - name: ENTE_S3_B2_EU_CEN_REGION
+                value: us-east-1
+              - name: ENTE_S3_ARE_LOCAL_BUCKETS
+                value: "false"
+              - name: ENTE_S3_USE_PATH_STYLE_URLS
+                value: "true"
+              # Museum verifies the object it just stored with a server-side Head
+              # against the same endpoint it hands to clients, so it needs the
+              # house CA in its trust store — otherwise the file record fails with
+              # OBJECT_SIZE_FETCH_FAILED / x509 signed by unknown authority even
+              # though the client's PUT succeeded. Same bundle and mount path as
+              # the other internal-TLS consumers.
+              - name: SSL_CERT_FILE
+                value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
+              # Owner onboarding runs with registration open; the human flips
+              # this to true after signup + recovery key (S5/T5).
+              # Closed: the owner account exists (T5). Reopening is a one-line
+              # change back to "false" if a second account is ever needed.
+              - name: ENTE_INTERNAL_DISABLE_REGISTRATION
+                value: "true"
+              # Secret material is injected per key; no envFrom and no inline
+              # credentials (ADR-088).
+              - name: ENTE_DB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-db
+                    key: password
+              - name: ENTE_S3_B2_EU_CEN_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-s3
+                    key: s3_access_key
+              - name: ENTE_S3_B2_EU_CEN_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-s3
+                    key: s3_secret_key
+              - name: ENTE_KEY_ENCRYPTION
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-secrets
+                    key: ENTE_KEY_ENCRYPTION
+              - name: ENTE_KEY_HASH
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-secrets
+                    key: ENTE_KEY_HASH
+              - name: ENTE_JWT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-secrets
+                    key: ENTE_JWT_SECRET
+            # `/ping` is Museum's real health route: server/cmd/museum/main.go
+            # registers it as a DB ping. There is NO /health route, so probing
+            # /health returns 404 and liveness restarts the pod every
+            # failureThreshold window. Prometheus `/metrics` is a separate
+            # http.Server on :2112, not this listener. T4 confirms thresholds
+            # against the live pod.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 8080
+                  initialDelaySeconds: 20
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 8080
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            # Pequeño tier per docs/conventions/hardware-limits.md. CPU request
+            # 200m → 100m: p99 0.7m over 48h (measured 2026-11-26); 100m is the
+            # floor, and the 500m limit is unchanged so a burst stays bounded.
+            # Memory untouched: 256Mi = 0.9% of the 28Gi RAM budget.
+            resources:
+              requests:
+                cpu: 100m  # p99 0.7m over 48h (measured 2026-11-26); 100m floor
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              # The image's USER is root, and a root image under runAsNonRoot is
+              # refused by the kubelet ("container has runAsNonRoot and image will
+              # run as root"). Pin a numeric non-root UID instead: the kubelet
+              # honours the explicit value, and Museum's only writable path is the
+              # scratch emptyDir mounted at /tmp.
+              runAsUser: 1001
+              runAsGroup: 1001
+              # T4 verifies the build's writable paths before tightening this;
+              # the pod identity and seccomp baseline still hold.
+              readOnlyRootFilesystem: false
+              capabilities:
+                drop:
+                  - ALL
+
+    defaultPodOptions:
+      # ADR-052 layer 2: `labels` is present in the pinned chart's
+      # values.schema.json, so the S3 capability reaches the pod template
+      # through the allowed pod defaults. No resource restates this key.
+      labels:
+        athanor.io/requires-s3: "true"
+        # Scrape lane: ccnp-vmagent-egress opens service scrapes only to BACKING
+        # PODS carrying this label (its lane 1b selects the pod, not the
+        # Service), so the label on the Service alone leaves the scrape
+        # EGRESS DENIED at the vmagent side — measured live 2026-11-25.
+        athanor.io/scrape-target: "service"
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+
+    service:
+      museum:
+        controller: museum
+        type: ClusterIP
+        # Scrape binding: the VMServiceScrape in ../observability selects this
+        # Service by this label (docs/conventions/vm-crd-standard.md §service
+        # scrape). Museum serves Prometheus metrics on a SEPARATE listener, so
+        # the port is declared here rather than probed through :8080.
+        labels:
+          athanor.io/scrape: "true"
+        ports:
+          http:
+            port: 8080
+            targetPort: 8080
+          metrics:
+            port: 2112
+            targetPort: 2112
+    persistence:
+      # No museum.yaml mount: non-secret config arrives as ENTE_* env above.
+      # CORS belongs in the bucket's cors.json (Ente object-storage docs), not
+      # in a config file; companion apps.* endpoints are an unchosen scope.
+      # No canonical bytes on local disk: photo objects live in athanor-vault
+      # and metadata in CNPG (T3). This node-local scratch volume exists only
+      # so the containers have a writable /tmp; no capacity value is a
+      # deployment-size decision and no StorageClass is selected here.
+      scratch:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      # CA bundle projected by trust-manager into this namespace (see the
+      # trust.athanor.io/root-ca label in ../namespace.yaml). Read-only.
+      trust-manager-root-ca:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca
+            readOnly: true
+
+    # No Gateway API keys, Cilium values, VM-native scrape objects, passthrough
+    # documents, inline credential material or identity resources live here.
+    # CORS belongs in the bucket's cors.json (Ente object-storage docs), not in
+    # this envelope; apps.* endpoints are a separate, unchosen scope.

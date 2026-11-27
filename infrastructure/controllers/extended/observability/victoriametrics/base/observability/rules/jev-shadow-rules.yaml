@@ -1,0 +1,49 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: jev-shadow-rules
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: victoriametrics
+    athanor.io/rule: "true"
+spec:
+  groups:
+    # --------------------------------------------------------------------------
+    # Jev shadow router — T3 collection completeness (decision<->action pairs).
+    # Metric contract: docs/conventions/ntfy-pipeline-decisions.md D1.
+    # The producer lives on the host (~/bin/jev-shadow-push.sh) and pushes
+    # jev_shadow_{pairs,decisions,actions,orphans}_total plus
+    # jev_shadow_last_push_timestamp_seconds through the VictoriaMetrics
+    # import API, every series labelled source="jev-shadow".
+    # The topic is NOT named here: the alerts-manager route decides it by
+    # alertgroup (observability -> default ntfy-system receiver).
+    # --------------------------------------------------------------------------
+    - name: jev.shadow.alerts
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        # T3 gate of odd/tasks/jev-shadow-router.md needs 50 decision<->action
+        # pairs. 2h window so one missed hourly push does not read as zero.
+        - alert: JevShadowComplete
+          expr: |
+            last_over_time(jev_shadow_pairs_total[2h]) >= 50
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Jev shadow T3 data complete"
+            description: "abrí sesión en feat/jev: 50/50 pares (jev_shadow_pairs_total={{ $value | printf \"%.0f\" }}). The shadow-router promote-vs-drop gate has its sample."
+
+        # Liveness mirror of LlmUsageProducerStale: the hourly cron pushes at
+        # :20, so 2h of silence means the producer stopped, not just that the
+        # host data is unchanged.
+        - alert: JevShadowProducerStale
+          expr: |
+            time() - jev_shadow_last_push_timestamp_seconds > 7200
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Jev shadow producer stopped pushing metrics"
+            description: "The host producer for {{ $labels.source }} last reported {{ $value | printf \"%.0f\" }} seconds ago (2h threshold). The completion rule above is blind until it pushes again."

@@ -23,7 +23,11 @@ metadata:
 spec:
   groups:
     - name: platform.substrate.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): `up{}` freshness checks
+      # with `for: 5m`, so the tick sits inside the burn-in. Halves this
+      # family's query arrival rate at vmsingle at the cost of at most 30s of
+      # detection. See the note in victoriametrics-self-rule.yaml.
+      interval: 60s
       labels:
         alertgroup: observability
       rules:
@@ -111,7 +115,12 @@ spec:
     # kube-state-metrics series, so they only say something while
     # kube-state-metrics itself is up - KubeStateMetricsDown carries that.
     - name: platform.object-state.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3), same reason as the group
+      # above. `for: 5m` on all three rules, and the restart rule reads a 15m
+      # window, so a 60s tick cannot miss an event the 15m window would have
+      # caught. These are the highest-cardinality queries in the file
+      # (kube-state-metrics, every pod), which is why they are worth retiming.
+      interval: 60s
       labels:
         alertgroup: observability
       rules:
@@ -144,3 +153,18 @@ spec:
           annotations:
             summary: "Container {{ $labels.namespace }}/{{ $labels.pod }} keeps restarting"
             description: "Container {{ $labels.container }} of {{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value }} times in the last 15 minutes."
+
+        # The generic rule above misses slow loops: a 5m-period crash sits at
+        # exactly 3 restarts/15m and never pages (eso-webhook, 673 silent
+        # Completed/0 restarts Nov 24-26 2026 from a 2160h cert lookahead vs
+        # 30d leaves — see odd/tasks/extra-fallout.md T2). This arm watches
+        # the webhook over an hour so the next cert/expiry loop pages.
+        - alert: ExternalSecretsWebhookRestartLoop
+          expr: increase(kube_pod_container_status_restarts_total{namespace="external-secrets",container="webhook"}[1h]) > 10
+          for: 30m
+          labels:
+            severity: warning
+            job: "kube-state-metrics"
+          annotations:
+            summary: "ESO webhook keeps restarting (slow loop)"
+            description: "Container webhook of external-secrets/{{ $labels.pod }} restarted {{ $value }} times in the last hour. Suspect the serving-cert lookahead (helm-release webhook.lookaheadInterval) or cert-manager renewal."

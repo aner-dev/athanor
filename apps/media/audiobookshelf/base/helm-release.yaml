@@ -1,0 +1,241 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: audiobookshelf
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # Upstream Audiobookshelf ships Docker images only (no Helm chart), so the
+  # chartless vehicle applies: shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  values:
+    global:
+      fullnameOverride: audiobookshelf
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: audiobookshelf
+
+    controllers:
+      audiobookshelf:
+        type: deployment
+        replicas: 1
+        # Recreate, never RollingUpdate. Two reasons, both load-bearing:
+        # /config is a RWO sqlite volume (a surge deadlocks on the attach and
+        # a second writer against the same sqlite file is corruption), same
+        # shape as navidrome (`apps/media/navidrome/base/helm-release.yaml`).
+        strategy: Recreate
+
+        containers:
+          audiobookshelf:
+            image:
+              # advplyr/audiobookshelf 2.38.0 — highest stable tag read from
+              # Docker Hub at authoring time (2026-11-18), never `:latest`
+              # (2.37.2 previous; v3/edge tags are a different release line).
+              # Digest is the ARCH digest (amd64 — single-node cluster), NOT
+              # the manifest-list index: containerd on this node hangs in
+              # ContainerCreating resolving the index (measured L6
+              # 2026-11-18, no pull events, no CiliumEndpoint). Re-read both
+              # at bump:
+              #   curl 'https://hub.docker.com/v2/repositories/advplyr/audiobookshelf/tags?page_size=5'
+              repository: advplyr/audiobookshelf
+              tag: 2.38.0
+              digest: sha256:9bea16b9d1808a117b8a0420182d63961a1792ca4bf07c75114e42106a17a495
+            # Env is the container's identity contract, nothing more: ABS boots
+            # with zero required config (the init user comes from the UI).
+            # PUID/PGID intentionally NOT set — the pod securityContext below is
+            # the identity contract; if the image entrypoint demands root the
+            # pre-merge k3d lane fails loudly instead of silently running
+            # privileged (same stance as navidrome ND_ENFORCENONROOTUSER).
+            env:
+              # PORT 3333 (container default is :80; as uid 568 without
+              # NET_BIND_SERVICE the :80 bind fails and the :3333 probes kill
+              # the pod — keep the unprivileged port the CNP/service target).
+              - name: PORT
+                value: "3333"
+              # ROUTER_BASE_PATH=/ is LOAD-BEARING, not cosmetic. The image
+              # entrypoint defaults it to "/audiobookshelf" (/app/index.js:50),
+              # and OidcAuthStrategy.isValidWebCallbackUrl rejects any web
+              # callback whose pathname does not start with the base path. The
+              # SPA's own callback (/login/) therefore fails the check and the
+              # browser login answers 400 "Invalid callback URL - must be
+              # same-origin". The mobile flow never validates a callback, which
+              # is why only the browser leg broke. Measured 2026-11-19:
+              #   callback=/audiobookshelf/login -> 302 to Authelia, redirect_uri
+              #     https://audiobookshelf.athanor.local/auth/openid/callback(+S256)
+              #   callback=/login                 -> 400
+              # "/" normalises to the empty base path (Server.normalizeBasePath).
+              - name: ROUTER_BASE_PATH
+                value: "/"
+              # Internal CA trust for the pod-side OIDC legs (mount in
+              # `persistence.trust-manager-root-ca` below). ABS is a Node
+              # process and Node builds its extra root store from
+              # NODE_EXTRA_CA_CERTS ONLY — the Go (SSL_CERT_FILE) and Python
+              # (REQUESTS_CA_BUNDLE) variables forgejo sets are inert in Node,
+              # so copying that mold here would leave `auth.athanor.local`
+              # untrusted and the JWKS/token legs failing on the certificate.
+              - name: NODE_EXTRA_CA_CERTS
+                value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+            # Network posture (see networking/cnp.yaml): exactly ONE egress
+            # lane — the in-cluster OIDC issuer proxy — and DNS from the
+            # cluster-wide baseline, never per app. No external metadata
+            # provider (Books/iTunes matching) and no podcast RSS
+            # auto-download: those need world egress (CNP lanes) and are a new
+            # authorization; the library is fed by the youtube-vendor
+            # audio-only preset with local NFO, which ABS reads without
+            # network.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 3333
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 3333
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              runAsNonRoot: true
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # First pass from curation §1: idle 113-130MB; scan spikes are
+              # the OOM vector (upstream #2793/#2750/#3770) — 2Gi cap +
+              # off-peak batch scans. Tune from VictoriaMetrics after a week.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 1000m
+                memory: 2Gi
+
+    # Stable in-cluster endpoint. NO ingress/route keys in the values: Gateway
+    # API owns exposure (networking/route-http.yaml, internal gateway only).
+    service:
+      main:
+        controller: audiobookshelf
+        type: ClusterIP
+        ports:
+          http:
+            port: 3333
+            protocol: TCP
+
+    persistence:
+      # /config is ABS's ENTIRE state: absdatabase.sqlite (progress,
+      # libraries, users), logs, backups. Losing it loses listening progress
+      # and library identity — NOT regenerable from the audio files.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned
+        # PVC). Enrolls the claim in the `audiobookshelf` RecurringJob group
+        # (storage/recurring-jobs.yaml), never the `default` group.
+        labels:
+          recurring-job-group.longhorn.io/audiobookshelf: enabled
+        globalMounts:
+          - path: /config
+      # /audiobooks + /podcasts are PRODUCER-OWNED media, mounted RW through
+      # subPaths of the single family volume (Q2e: the youtube-vendor Job
+      # writes here, ABS reads; RW because ABS owns progress-adjacent writes
+      # and cover caches, unlike Navidrome RO — verdict table T7).
+      #
+      # PRECONDITION (human/ops): `media/audiobooks` and `media/podcasts`
+      # MUST exist inside the claim and be owned 568:568 BEFORE the first
+      # start. If a dir is missing, the kubelet creates it root:root for the
+      # subPath bind, ABS sees an empty library, and the fix is an exec-side
+      # chown, not a manifest edit (same trap as navidrome's /music).
+      # ONE persistence entry with two globalMounts (never two entries on
+      # the same claim): two volume objects on one PVC hang the kubelet
+      # silently at ContainerCreating — no events, no pull, no endpoint
+      # (measured L6 2026-11-18, busybox reproducer). Single volume + two
+      # subPath mounts is the shape that schedules.
+      media-library:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /audiobooks
+            subPath: media/audiobooks
+          - path: /podcasts
+            subPath: media/podcasts
+      # ABS writes transcode/session streams under /metadata (default
+      # storeMetadataWithItem=false keeps covers in/out of it per scan, but
+      # the server mkdirs the path at boot regardless) and ffmpeg scratch
+      # under /tmp: two emptyDirs keep the rootfs immutable.
+      metadata:
+        type: emptyDir
+        globalMounts:
+          - path: /metadata
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      # Internal CA trust for the pod-side OIDC legs (odd/tasks/abs-oidc.md S3):
+      # ABS fetches the JWKS and exchanges the code for tokens SERVER-side at
+      # login, and inside this pod `auth.athanor.local` resolves to the pinned
+      # in-cluster issuer endpoint (hostAliases in defaultPodOptions), which
+      # terminates TLS with the internal certificate. Same secret and same mount
+      # path forgejo uses (apps/forgejo/base/helm-release.yaml), so one
+      # trust-manager bundle serves both; the mount is read-only, which is what
+      # keeps `readOnlyRootFilesystem: true` working, and it is the path
+      # NODE_EXTRA_CA_CERTS points at.
+      trust-manager-root-ca:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca
+            readOnly: true
+
+    defaultPodOptions:
+      # In-cluster OIDC issuer endpoint (odd/tasks/abs-oidc.md S3): maps the
+      # issuer name to the local TLS terminator, so the server-side OIDC legs
+      # (JWKS fetch + token exchange) never cross the Gateway VIP, whose
+      # pod->L7 hand-off is broken here
+      # (docs/conventions/in-cluster-client-endpoints.md). The IP is PINNED in
+      # apps/authelia/base/networking/in-cluster-issuer/service.yaml and the two
+      # must change together — the comment there says the same. Only this pod's
+      # /etc/hosts is affected: the browser leg still goes through the Gateway
+      # and is untouched.
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

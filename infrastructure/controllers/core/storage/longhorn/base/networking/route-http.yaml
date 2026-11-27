@@ -15,6 +15,35 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # ADR-119 §4 + docs/conventions/identity-plane-coverage.md: the Longhorn
+      # console manages volumes, snapshots and replicas, so the edge must consult
+      # Authelia before the request ever reaches the frontend. Authelia answers
+      # two_factor for this host (access_control rule 3), which is the only reason
+      # the operator's enrolled TOTP is a control rather than a decoration.
+      # Recovery if this filter ever locks the console out: auth.athanor.local keeps
+      # its own one_factor rule, so the IdP is never behind the gated surface.
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              kind: Service
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - accept
+                - Cookie
+                - X-Forwarded-Proto
+                - X-Forwarded-Host
+                - X-Forwarded-For
+              allowedResponseHeaders:
+                - Remote-User
+                - Remote-Groups
+                - Remote-Name
+                - Remote-Email
       backendRefs: # forward the traffic to the longhorn-frontend service on port 80
         - name: longhorn-frontend
           port: 80

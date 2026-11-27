@@ -1,0 +1,297 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: navidrome
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # S1/S4: upstream Navidrome ships Docker images only (no Helm chart, no
+  # chart repo to mirror), so the chartless vehicle applies: shared
+  # app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  values:
+    global:
+      fullnameOverride: navidrome
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: navidrome
+
+    controllers:
+      navidrome:
+        type: deployment
+        replicas: 1
+        # S4: Recreate, never RollingUpdate. Two reasons, both load-bearing:
+        # /data is a RWO sqlite volume (a surge deadlocks on the attach and a
+        # second writer against the same sqlite file is corruption) and
+        # /music is a subPath of a RWO claim shared with the torrent plane.
+        strategy: Recreate
+
+        containers:
+          navidrome:
+            image:
+              # docker.io/deluan/navidrome 0.64.2 — highest stable tag read
+              # from the registry at authoring time (2026-11-13), never
+              # `:latest`. Upstream publishes tags only; the digest is OUR
+              # pinning rule. Re-read from the tag manifest (crane):
+              #   crane digest deluan/navidrome:0.64.2
+              repository: deluan/navidrome
+              tag: 0.64.2
+              digest: sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52
+            env:
+              # S3: every option is an ND_-prefixed env var (Viper prefix
+              # ND + nested keys with `_`). The image already sets
+              # ND_MUSICFOLDER=/music, ND_DATAFOLDER=/data, ND_PORT=4533 and
+              # ND_CONFIGFILE=/data/navidrome.toml — repeated here on purpose
+              # so the contract is readable in one place and a future image
+              # default change cannot silently move the paths. The override
+              # below points at the ConfigMap instead: /data/navidrome.toml
+              # is operator-managed legacy and is NO LONGER READ.
+              - name: ND_MUSICFOLDER
+                value: /music
+              - name: ND_DATAFOLDER
+                value: /data
+              - name: ND_CONFIGFILE
+                # GitOps SSOT from configmap-navidrome-config.yaml, mounted
+                # read-only at this exact path (see persistence.config).
+                value: /etc/navidrome/navidrome.toml
+              - name: ND_PORT
+                value: "4533"
+              # S4: v1 scans ONCE at startup and never again — Lidarr is not
+              # deployed yet and a scheduled scan over a library that is still
+              # being filled burns IO for nothing. "0" disables the cron
+              # (@every would re-arm a periodic scan).
+              - name: ND_SCANNER_SCHEDULE
+                value: "0"
+              - name: ND_SCANNER_SCANONSTARTUP
+                value: "true"
+              # S4/S5: NEVER purge. Lidarr moves/renames files between two
+              # scans, so "always"/"full" would delete valid library entries
+              # (and their playcounts/ratings) on every startup window. A
+              # missing-file reconcile becomes a deliberate operator action,
+              # not a default.
+              - name: ND_SCANNER_PURGEMISSING
+                value: "never"
+              # S4: no group-writable knob exists. Navidrome has NO umask
+              # option (verified against the upstream options table
+              # 2026-11-13) — an `ND_UMASK` here would be dead config that
+              # reads like a guarantee. Ownership under /data comes from the
+              # pod fsGroup below, and /music is read-only.
+              # S4: NO external agents in v1 — no Deezer, Last.fm,
+              # ListenBrainz or Spotify keys, so the pod needs no egress at
+              # all (the CNP's egress stance). Explicitly OFF because upstream
+              # ships EnableExternalServices=true and defaults
+              # ND_AGENTS=deezer,lastfm,listenbrainz: with egress denied those
+              # lookups would each pay a DNS resolve + connect timeout on the
+              # artwork path instead of failing fast. Turning an agent on later
+              # is a new authorization: it opens world egress and adds a
+              # credential.
+              - name: ND_ENABLEEXTERNALSERVICES
+                value: "false"
+              # S3: documented guard — refuse to run as uid 0. Upstream
+              # defaults this to FALSE, and the image ships `User:` unset
+              # (verified with `crane config`), so nothing but this line and
+              # the pod securityContext below keeps the process non-root.
+              - name: ND_ENFORCENONROOTUSER
+                value: "true"
+              # T4 (odd/tasks/sso-debt.md, S1/S2): externalized authentication.
+              # The browser UI (`/`) is gated by Authelia's edge filter
+              # (networking/route-http.yaml), and Authelia returns `Remote-User`
+              # as an allowedResponseHeader; Navidrome only trusts that header
+              # because it is named here — the two settings are one contract,
+              # so a filter without these lines would gate the UI and still show
+              # Navidrome's own login.
+              #
+              # Upstream option names are `ExtAuth.UserHeader` /
+              # `ExtAuth.TrustedSources` (navidrome.org option table, read
+              # 2026-11-17) — the older `ReverseProxy*` names are gone; the
+              # Viper prefix turns them into exactly these env vars.
+              # Empty TrustedSources means "deny all", i.e. the header would be
+              # ignored entirely, so this value is load-bearing, not a default.
+              #
+              # 10.42.0.0/16 = the cluster Pod CIDR (cilium helm-release
+              # `clusterPoolIPv4PodCIDRList`), which is where the gateway's
+              # upstream connections come from: cilium-envoy runs hostNetwork
+              # and its connections leave the node wearing `cilium_host`'s
+              # address, a Pod-CIDR IP (`docs/til/2026-11-02-kubelet-shares-
+              # cilium-host-src-ip.md`). Requests through the open `/rest` and
+              # `/share` rules come from that same address, which is exactly why
+              # those rules carry no filter: a Subsonic client presents its own
+              # Navidrome credentials, never a cookie.
+              #
+              # NOT set: `ND_PASSWORDENCRYPTIONKEY` (optional upstream; the
+              # built-in shared key only obfuscates the stored Subsonic
+              # passwords, and overriding it is a one-way, secret-bearing
+              # change that belongs to `production/`, not to this slice).
+              - name: ND_EXTAUTH_TRUSTEDSOURCES
+                value: "10.42.0.0/16"
+              - name: ND_EXTAUTH_USERHEADER
+                value: "Remote-User"
+              # S4: NO external agents in v1 — no Deezer, Last.fm, Spotify or
+              # ListenBrainz keys, so the pod needs no egress at all (the CNP's
+              # egress stance). Adding an agent is a new authorization: it
+              # opens world egress and adds a credential.
+            # S4: /ping is unauthenticated and answers 200 "pong" as soon as
+            # the HTTP server is up — it is the honest readiness signal here
+            # (the scanner runs after the listener starts, so a big first scan
+            # does not block readiness and the Route does not 503 meanwhile).
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 4533
+                  initialDelaySeconds: 15
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 4533
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # S3: the image has no PUID/PGID entrypoint (upstream issue #531
+              # — it runs as whatever `user:` it is given), so pod-level
+              # runAsUser/runAsGroup 568 IS the identity contract, and /data
+              # must be owned by it (Longhorn volume + fsGroup below).
+              runAsNonRoot: true
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              # S4: conservative first pass (small tier), tuned from
+              # VictoriaMetrics after a week of real load. Transcoding is
+              # available in the image (ffmpeg) but v1 clients stream
+              # original FLAC, so the ceiling is modest.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 1000m
+                memory: 1Gi
+
+    # Stable in-cluster endpoint. NO ingress/route keys in the values: Gateway
+    # API owns exposure (networking/route-http.yaml, internal gateway only).
+    service:
+      main:
+        controller: navidrome
+        type: ClusterIP
+        ports:
+          http:
+            port: 4533
+            protocol: TCP
+
+    persistence:
+      # /data is Navidrome's ENTIRE state: navidrome.db (sqlite, WAL/SHM),
+      # the scan cache and artwork/transcode cache, plus the legacy
+      # operator-managed navidrome.toml that is no longer read. Losing it
+      # loses playlists, starred tracks and playcounts — those are NOT
+      # regenerable from the files (S4/T3).
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned PVC);
+        # `extraPvcLabels` is a native-chart key and fails the schema here.
+        # Enrolls the claim in the `navidrome` RecurringJob group
+        # (storage/recurring-jobs.yaml), never the `default` group
+        # (docs/conventions/longhorn-recurring-jobs.md).
+        labels:
+          recurring-job-group.longhorn.io/navidrome: enabled
+        globalMounts:
+          - path: /data
+      # /music is the PRODUCER-OWNED media volume, mounted READ-ONLY through a
+      # subPath (S4, storage-management.md Q2: the producer owns and backs it
+      # up; Navidrome is a consumer and must never write there, which would
+      # also break the *arr hardlink contract — D2).
+      #
+      # PRECONDITION (T0, human/ops): `media/music` MUST exist inside the
+      # claim and be owned 568:568 BEFORE the first start. It holds real
+      # albums only — an empty or fake-album library has zero value and was
+      # explicitly excluded (S1/S5). If the dir is missing, the kubelet
+      # creates it root:root for the subPath bind, Navidrome sees an empty
+      # library, and the fix is an exec-side chown, not a manifest edit.
+      music:
+        existingClaim: qbittorrent-data
+        globalMounts:
+          - path: /music
+            subPath: media/music
+            readOnly: true
+      # GitOps SSOT for navidrome.toml (S1). The headplane mold: a ConfigMap
+      # persistence entry mounted read-only at a file path via subPath, so
+      # readOnlyRootFilesystem stays intact and no chart patch is needed.
+      config:
+        type: configMap
+        name: navidrome-config
+        globalMounts:
+          - path: /etc/navidrome/navidrome.toml
+            subPath: navidrome.toml
+            readOnly: true
+      # Pansofia .nsp smart playlists (S1, S5). The mount MUST live inside
+      # MusicFolder, because PlaylistsPath is a glob evaluated against it — a
+      # top-level /playlists is invisible to the scanner.
+      #
+      # PRECONDITION (ops, PVC content): `media/music/playlists` MUST already
+      # exist and be owned 568:568. The earlier CrashLoop was NOT the nesting:
+      # it was kubelet's `mkdirat /music/playlists: read-only file system`,
+      # because it had to CREATE the mountpoint inside the read-only subPath.
+      # Create the directory once (it is plain PVC content, not a manifest),
+      # and the nested mount works. Verified live 2026-11-25: three .nsp
+      # imported as three smart playlists.
+      #
+      # Read-only is correct: .nsp are imported, never written.
+      playlists:
+        type: configMap
+        name: navidrome-pansofia-playlists
+        globalMounts:
+          - path: /music/playlists
+            readOnly: true
+      # readOnlyRootFilesystem above: the binary lives in /app and writes
+      # nothing there, but ffmpeg-based transcoding uses /tmp for scratch.
+      # An emptyDir keeps the rootfs immutable without gambling on it.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        # S3: non-root at the pod level too (not only per-container) so the
+        # kubelet-derived identity — and anything that inspects the pod
+        # securityContext — sees the same contract.
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        # Group ownership for the provisioned /data PVC; OnRootMismatch keeps
+        # restarts cheap on a restored volume.
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

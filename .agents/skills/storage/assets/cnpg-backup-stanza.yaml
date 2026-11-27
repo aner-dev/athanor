@@ -1,5 +1,5 @@
 # Minimal CNPG Cluster baseline (HOW mold; WHAT: guide §5.1 sizing, §5.5 floor).
-# Class per ADR-023 (longhorn-postgres for storage + walStorage).
+# Class per ADR-145 (longhorn-strict-local for storage + walStorage).
 # Secrets are refs only (names + keys, never values; ADR-088 contract FORMA).
 # Substitute <app> / <cluster-name> / sizes (size from closest §5.1 precedent, recorded).
 apiVersion: postgresql.cnpg.io/v1
@@ -16,10 +16,13 @@ spec:
     enablePodAntiAffinity: false
   storage:
     size: 5Gi # §5.1 precedent (atuin 2Gi minimal / linkding 5Gi / forgejo 60Gi)
-    storageClass: longhorn-postgres
+    storageClass: longhorn-strict-local
   walStorage:
     size: 3Gi # omit only for minimal-DB floor (atuin precedent: no WAL volume)
-    storageClass: longhorn-postgres
+    storageClass: longhorn-strict-local
+  inheritedMetadata:
+    labels:
+      velero.io/exclude-from-backup: "true"
   bootstrap:
     initdb:
       database: <app>

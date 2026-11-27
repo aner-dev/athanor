@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Delete ephemeral per-branch k3d cluster (cleanup owner: runs at slice close)"
+#MISE description="Delete this session's k3d cluster (agent-owned once its result is captured; pruning still asks)"
 #MISE alias="k3d-down"
 #MISE tools={ k3d="5.9.0" }
 
@@ -26,11 +26,15 @@ if [[ -z "$SLUG" ]]; then
   exit 1
 fi
 echo "==> branch='$BRANCH' slug='$SLUG'"
+echo "==> [k3d:down] rule: this delete is agent-owned only for a cluster this session created, after (a) slug == branch, (b) the result is already written down, (c) no other worktree owns it. Pruning and foreign clusters always ask."
 
 echo "==> [k3d:down] Stage 2/3: delete cluster"
 run k3d cluster delete "$SLUG"
 
-echo "==> [k3d:down] Stage 3/3: verify empty + residual prune note"
+echo "==> [k3d:down] Stage 3/3: verify empty + remove dedicated kubeconfig + residual prune note"
 run k3d cluster list
+# Residue fix (host-pressure-k3d-ci): same derivation as up/validate, removed
+# with the cluster (no down path ever deleted it; .gitignore hides it).
+run rm -f "${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
 echo "==> [k3d:down] note: residual prune (images/volumes) is manual: k3d image prune / podman system prune (ask before running)"
 echo "==> [k3d:down] done"

@@ -125,8 +125,9 @@ Same backing store as the canonical URL; no doctrine change needed.
 | `configs` | `oci://registry.athanor.local/athanor/configs` | Same (`03-configs-oci.yaml`) |
 | `apps` | `oci://registry.athanor.local/athanor/apps` | Same (`04-apps-oci.yaml`) |
 
-`clusters/athanor/sources/01-04-oci.yaml` stay commented with their stale
-hostnames until the gitless track owns them — do not half-update dormant files.
+`clusters/athanor/sources/kustomization.yaml` lists the four OCI sources
+(crds, controllers, configs, apps) commented out, on their stale hostnames,
+until the gitless track owns them — do not half-update dormant files.
 
 ## Explicitly out of scope
 
@@ -141,6 +142,6 @@ hostnames until the gitless track owns them — do not half-update dormant files
 - Upstream: https://fluxcd.io/flux/cheatsheets/oci-artifacts/ (producer/consumer wiring)
 - Upstream: https://forgejo.org/docs/latest/user/packages/container/ (naming, login)
 - Gateway intent: [route-http-registry](../../apps/forgejo/base/networking/route-http-registry.yaml)
-- Dormant consumers: `clusters/athanor/sources/01-04-oci.yaml`
+- Dormant consumers: the four OCI sources deregistered in `clusters/athanor/sources/kustomization.yaml`
 - Digest-pin precedent: app-template `repository-oci.yaml`
 - Tracker: `odd/tasks/oci-publish-crds.md`

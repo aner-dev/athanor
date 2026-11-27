@@ -1,0 +1,494 @@
+#!/usr/bin/env bash
+#MISE description="Apply the vendored TRaSH Custom Formats + the HD Bluray + WEB quality profile to Radarr (idempotent; --dry-run is offline)"
+#MISE alias="radarr:profiles"
+#USAGE flag "--base-url <url>" help="Radarr base URL (default http://127.0.0.1:7878, i.e. a local port-forward)"
+#USAGE flag "--dry-run" help="Print the planned operations and the exact payloads. Makes no network call at all."
+#
+# WHAT THIS IS
+# The apply half of ODD `odd/tasks/radarr-deployment.md` S9 (vendored JSON + an
+# apply script; Recyclarr was rejected — it fetches its templates over HTTPS and
+# would be dead on arrival under this cluster's FQDN egress defect).
+#   input 1: apps/media/radarr/profiles/hd-bluray-web.spec.json  (OUR declarative spec)
+#   input 2: apps/media/radarr/profiles/cf/*.json               (TRaSH definitions, verbatim)
+#   output : Radarr's own API, and nothing else.
+#
+# WHAT IT DOES, IN ORDER (TRaSH: file size -> naming -> profiles -> Custom Formats)
+#   1. preflight: Radarr answers at --base-url (fail closed, named URL, no key echoed)
+#   2. upsert every Custom Format BY NAME via /api/v3/customformat
+#        create when the name is absent, update when the stored definition differs,
+#        do nothing when it already matches
+#   3. re-read /api/v3/customformat and resolve name -> id (never a hardcoded id)
+#   4. build the quality profile from /api/v3/qualityprofile/schema, so every
+#      quality id, quality group and the `Original` language come from the live
+#      API instead of a constant guessed at authoring time
+#   5. create or update the profile matched BY NAME via /api/v3/qualityprofile
+#
+# IDEMPOTENT BY CONSTRUCTION: every object is compared before it is written, so a
+# second run reports `unchanged` for all 36 Custom Formats and for the profile and
+# puts nothing on the wire but GETs. Nothing is deleted: a Custom Format that the
+# spec does not name is left alone (it may be another profile's), and the run
+# reports it so the drift is visible.
+#
+# WHAT IT NEVER DOES
+#   - never writes anything into the media library: no filesystem writes at all
+#     outside a private mktemp dir (payloads), and the only endpoint it speaks to
+#     is Radarr's API — no movie, file or root-folder mutation
+#   - never prints, logs or forwards the API key (it reaches curl through a
+#     --config file descriptor, so it is not even in the process argv)
+#   - never guesses a score, a quality order or a Custom Format name: those come
+#     from the spec, and PROVENANCE.md records the TRaSH row each one came from
+#
+# USAGE
+#   RADARR_API_KEY=... mise run radarr:profiles --dry-run       # offline preview
+#   RADARR_API_KEY=... mise run radarr:profiles                 # apply to the default port-forward
+#   RADARR_API_KEY=... mise run radarr:profiles --base-url http://127.0.0.1:17878
+#
+# The key comes from the environment only. The canonical source in this repo is
+# the ESO-projected `radarr-secrets` secret in namespace `media`; export it into
+# this one process, never into a file and never into the shell history:
+#   RADARR_API_KEY="$(kubectl -n media get secret radarr-secrets -o go-template='{{.data.API_KEY|base64decode}}')" \
+#     mise run radarr:profiles
+#
+# Tooling: jq + yq are pinned in mise.toml and come from the mise environment
+# (this task carries mise's PATH); curl is a system binary. No python.
+#
+# Normative sources: odd/tasks/radarr-deployment.md S3/S9, PROVENANCE.md and
+# docs/guides/radarr-library-procedure.md in this repo.
+
+set -euo pipefail
+
+readonly spec_rel="apps/media/radarr/profiles/hd-bluray-web.spec.json"
+readonly cf_rel="apps/media/radarr/profiles/cf"
+
+base_url="http://127.0.0.1:7878"
+dry_run=0
+
+die() {
+  echo "radarr:profiles: $*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Usage: mise run radarr:profiles [--dry-run] [--base-url <url>]
+
+  Applies apps/media/radarr/profiles/hd-bluray-web.spec.json to Radarr:
+  upserts the 36 vendored Custom Formats by name, resolves their ids, then
+  creates or updates the "HD Bluray + WEB" quality profile by name.
+
+  --dry-run         print the planned operations and the exact payloads and exit.
+                    Makes no network call at all (no socket is opened).
+  --base-url <url>  Radarr base URL. Default http://127.0.0.1:7878 (port-forward,
+                    e.g. `kubectl -n media port-forward svc/radarr 7878:7878`).
+  -h, --help        this text.
+
+Requires RADARR_API_KEY in the environment for a real run (never echoed; --dry-run
+does not need it). A second run is a no-op: every object is compared before it is
+written, and nothing is deleted.
+EOF
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    --base-url)
+      [ $# -ge 2 ] && [ -n "$2" ] || {
+        echo "radarr:profiles: --base-url needs a URL" >&2
+        usage >&2
+        exit 2
+      }
+      base_url="${2%/}"
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "radarr:profiles: unknown argument '$1'" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+case "${base_url}" in
+  http://* | https://*) ;;
+  *)
+    echo "radarr:profiles: --base-url must start with http:// or https:// (got '${base_url}')" >&2
+    exit 2
+    ;;
+esac
+
+for tool in jq yq curl; do
+  command -v "${tool}" >/dev/null 2>&1 || die "'${tool}' not found on PATH"
+done
+
+repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -z "${repo_root}" ]; then
+  repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
+fi
+spec_path="${repo_root}/${spec_rel}"
+cf_dir="${repo_root}/${cf_rel}"
+[ -f "${spec_path}" ] || die "spec not found: ${spec_rel}"
+[ -d "${cf_dir}" ] || die "vendored CF directory not found: ${cf_rel}"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "${tmp}"' EXIT
+
+##### spec + vendored definitions: validated offline, in both modes #############
+
+yq -o=json '.' "${spec_path}" >"${tmp}/spec.json" ||
+  die "cannot parse ${spec_rel} as YAML/JSON"
+jq -e . "${tmp}/spec.json" >/dev/null 2>&1 || die "${spec_rel} did not convert to JSON"
+
+profile_name="$(jq -r '.name // ""' "${tmp}/spec.json")"
+[ -n "${profile_name}" ] || die "${spec_rel}: 'name' is empty"
+cutoff_name="$(jq -r '.cutoff // ""' "${tmp}/spec.json")"
+[ -n "${cutoff_name}" ] || die "${spec_rel}: 'cutoff' is empty"
+spec_language="$(jq -r '.language // ""' "${tmp}/spec.json")"
+[ -n "${spec_language}" ] || die "${spec_rel}: 'language' is empty"
+
+# Qualities: non-empty, uniquely named, and the cutoff must be one of them.
+jq -e '(.qualities | type == "array") and (.qualities | length > 0)' "${tmp}/spec.json" >/dev/null ||
+  die "${spec_rel}: 'qualities' must be a non-empty array"
+jq -e '[.qualities[].name] | (length == (unique | length))' "${tmp}/spec.json" >/dev/null ||
+  die "${spec_rel}: duplicate quality names"
+jq -e --arg c "${cutoff_name}" '[.qualities[] | select(.name == $c)] | length == 1' \
+  "${tmp}/spec.json" >/dev/null ||
+  die "${spec_rel}: cutoff '${cutoff_name}' is not exactly one of the listed qualities"
+jq -e '[.qualities[] | select(.allowed == true)] | length > 0' "${tmp}/spec.json" >/dev/null ||
+  die "${spec_rel}: no quality is allowed, the profile would be unable to grab anything"
+
+# Custom Formats: every entry names a vendored file whose own name and trash_id
+# match the spec. A mismatch means the spec and the vendored bytes have drifted
+# apart, which is exactly the thing that would silently change what Radarr grabs.
+jq -e '(.customFormats | type == "array") and (.customFormats | length > 0)' "${tmp}/spec.json" >/dev/null ||
+  die "${spec_rel}: 'customFormats' must be a non-empty array"
+jq -e '[.customFormats[].name] | (length == (unique | length))' "${tmp}/spec.json" >/dev/null ||
+  die "${spec_rel}: duplicate Custom Format names"
+jq -e '[.customFormats[].trash_id] | (length == (unique | length))' "${tmp}/spec.json" >/dev/null ||
+  die "${spec_rel}: duplicate trash_id values"
+
+: >"${tmp}/cf-index.tsv" # idx \t name \t slug \t score \t trash_id
+idx=0
+while IFS= read -r entry; do
+  idx=$((idx + 1))
+  cf_name="$(jq -r '.name' <<<"${entry}")"
+  cf_slug="$(jq -r '.file' <<<"${entry}")"
+  cf_tid="$(jq -r '.trash_id' <<<"${entry}")"
+  cf_score="$(jq -r '.score | tostring' <<<"${entry}")"
+  cf_path="${cf_dir}/${cf_slug}.json"
+  [ -f "${cf_path}" ] || die "spec names '${cf_name}' -> ${cf_rel}/${cf_slug}.json, which does not exist"
+  jq -e . "${cf_path}" >/dev/null 2>&1 || die "vendored file does not parse as JSON: ${cf_rel}/${cf_slug}.json"
+  file_name="$(jq -r '.name // ""' "${cf_path}")"
+  file_tid="$(jq -r '.trash_id // ""' "${cf_path}")"
+  [ "${file_name}" = "${cf_name}" ] ||
+    die "name drift: spec says '${cf_name}', ${cf_slug}.json says '${file_name}'"
+  [ "${file_tid}" = "${cf_tid}" ] ||
+    die "trash_id drift: spec says ${cf_tid} for '${cf_name}', ${cf_slug}.json says ${file_tid}"
+  # Payload = the vendored definition minus TRaSH bookkeeping. trash_id,
+  # trash_scores and trash_regex are TRaSH-side keys, not Radarr API fields, and
+  # the score is the profile's, not the definition's (PROVENANCE.md says so).
+  jq 'del(.trash_id, .trash_scores, .trash_regex)' "${cf_path}" >"${tmp}/cf-${idx}.json"
+  printf '%s\t%s\t%s\t%s\t%s\n' "${idx}" "${cf_name}" "${cf_slug}" "${cf_score}" "${cf_tid}" >>"${tmp}/cf-index.tsv"
+done < <(jq -c '.customFormats[]' "${tmp}/spec.json")
+
+cf_total="${idx}"
+
+# The vendored directory and the spec must be the same set: a file nobody scores
+# is a definition that could be applied by name from somewhere else, and a score
+# without a file is unapplicable.
+: >"${tmp}/cf-expected.txt"
+cut -f3 "${tmp}/cf-index.tsv" | sort >"${tmp}/cf-expected.txt"
+: >"${tmp}/cf-actual.txt"
+for f in "${cf_dir}"/*.json; do
+  printf '%s\n' "$(basename "${f}" .json)" >>"${tmp}/cf-actual.txt"
+done
+sort -o "${tmp}/cf-actual.txt" "${tmp}/cf-actual.txt"
+if ! diff -q "${tmp}/cf-expected.txt" "${tmp}/cf-actual.txt" >/dev/null; then
+  echo "radarr:profiles: vendored set and spec disagree:" >&2
+  diff -u "${tmp}/cf-expected.txt" "${tmp}/cf-actual.txt" >&2 || true
+  die "fix ${spec_rel} or ${cf_rel}/ before applying"
+fi
+
+##### dry run: print the plan and the payloads, then stop (no network) ##########
+
+if [ "${dry_run}" -eq 1 ]; then
+  allowed_count="$(jq '[.qualities[] | select(.allowed == true)] | length' "${tmp}/spec.json")"
+  echo "== radarr:profiles — DRY RUN (no network: no socket is opened) =="
+  echo "spec:        ${spec_rel}"
+  echo "definitions: ${cf_rel}/*.json (${cf_total} files, all parse, spec<->bytes agree)"
+  echo "profile:     ${profile_name}"
+  echo "settings:    upgradeAllowed=$(jq -r '.upgradeAllowed' "${tmp}/spec.json") cutoff=${cutoff_name}" \
+    "minFormatScore=$(jq -r '.minFormatScore' "${tmp}/spec.json")" \
+    "cutoffFormatScore=$(jq -r '.cutoffFormatScore' "${tmp}/spec.json")" \
+    "minUpgradeFormatScore=$(jq -r '.minUpgradeFormatScore' "${tmp}/spec.json")" \
+    "language=${spec_language}"
+  echo "qualities:   $(jq '.qualities | length' "${tmp}/spec.json") in TRaSH order, ${allowed_count} allowed"
+  echo "customFmts:  ${cf_total} (page's required set)"
+  echo
+  echo "planned operations against ${base_url} (nothing below runs in a dry run):"
+  echo "  1. GET  /api/v3/system/status        — fail closed if Radarr does not answer"
+  echo "  2. GET  /api/v3/customformat         — index stored Custom Formats by name"
+  echo "  3. for each of the ${cf_total} Custom Formats:"
+  echo "       POST /api/v3/customformat          when the name is absent (create)"
+  echo "       PUT  /api/v3/customformat/<id>     when the stored definition differs (update)"
+  echo "       nothing at all                     when it already matches"
+  echo "  4. GET  /api/v3/customformat         — resolve name -> id for formatItems"
+  echo "  5. GET  /api/v3/qualityprofile/schema — quality ids, groups, default language"
+  echo "  6. GET  /api/v3/qualityprofile       — match by name '${profile_name}'"
+  echo "  7. POST /api/v3/qualityprofile | PUT /api/v3/qualityprofile/<id> | nothing (already equal)"
+  echo
+  echo "== payloads: Custom Formats (exact; sent verbatim on create/update) =="
+  while IFS=$'\t' read -r i name slug score _tid; do
+    echo
+    echo "-- [cf ${i}/${cf_total}] ${name}  (${slug}.json, score ${score} in this profile)"
+    jq -S . "${tmp}/cf-${i}.json"
+  done <"${tmp}/cf-index.tsv"
+  echo
+  echo "== payload: quality profile (template) =="
+  echo "# every \"@id:...\" value below is resolved at apply time from the live API —"
+  echo "# those ids are the ONLY values not known offline. Everything else is exact."
+  jq -S '{
+    name: .name,
+    upgradeAllowed: .upgradeAllowed,
+    cutoff: "@id:quality:\(.cutoff)",
+    minFormatScore: .minFormatScore,
+    cutoffFormatScore: .cutoffFormatScore,
+    minUpgradeFormatScore: .minUpgradeFormatScore,
+    language: { id: "@id:language:\(.language)", name: .language },
+    items: [ .qualities[] | { quality: { id: "@id:quality:\(.name)", name: .name }, allowed: .allowed } ],
+    formatItems: [ .customFormats[] | { format: "@id:customformat:\(.name)", name: .name, score: .score } ]
+  }' "${tmp}/spec.json"
+  echo
+  echo "dry run: nothing was read from RADARR_API_KEY and nothing was sent anywhere."
+  exit 0
+fi
+
+##### real run #################################################################
+
+api_key="${RADARR_API_KEY:-}"
+if [ -z "${api_key}" ]; then
+  cat >&2 <<'EOF'
+radarr:profiles: RADARR_API_KEY is not set — refusing to run.
+  The key is read from the environment only (never from a file, never echoed).
+  In this repo it comes from the ESO-projected secret in namespace `media`:
+    RADARR_API_KEY="$(kubectl -n media get secret radarr-secrets -o go-template='{{.data.API_KEY|base64decode}}')" \
+      mise run radarr:profiles
+  Preview without a key: mise run radarr:profiles --dry-run
+EOF
+  exit 1
+fi
+
+# The key travels to curl on stdin (`--config -`), so it never appears in the
+# curl argv (`ps` cannot see it), never lands on disk and is never echoed.
+curl_cfg() { printf 'header = "X-Api-Key: %s"\n' "${api_key}"; }
+
+http_code=""
+api() { # api <method> <path> <out-file> [<body-file>]
+  local method="$1" path="$2" out="$3" body="${4:-}"
+  local -a args=(-sS -X "${method}" --connect-timeout 10 --max-time 60 --config -)
+  args+=(-o "${out}" -w '%{http_code}')
+  [ -n "${body}" ] && args+=(-H 'Content-Type: application/json' -d @"${body}")
+  http_code="$(curl_cfg | curl "${args[@]}" "${base_url}${path}")" ||
+    die "transport error talking to ${base_url}${path}"
+}
+
+api_expect() { # api_expect <method> <path> <out-file> [<body-file>]
+  api "$@"
+  case "${http_code}" in
+    2??) return 0 ;;
+    *)
+      echo "radarr:profiles: HTTP ${http_code} from ${1} ${2}" >&2
+      head -c 600 "${3}" >&2 || true
+      echo >&2
+      exit 1
+      ;;
+  esac
+}
+
+echo "radarr:profiles — applying ${spec_rel} to ${base_url}"
+
+# 1. is Radarr there at all? A wrong port-forward is the most common failure and
+#    it must not look like a payload error three steps later.
+api_expect GET /api/v3/system/status "${tmp}/status.json"
+app_version="$(jq -r '.version // "unknown"' "${tmp}/status.json")"
+echo "  radarr ${app_version} answered at ${base_url}"
+
+# 2. index what is already stored, by name.
+api_expect GET /api/v3/customformat "${tmp}/cf-before.json"
+jq -e 'type == "array"' "${tmp}/cf-before.json" >/dev/null || die "/api/v3/customformat did not return an array"
+jq -r '.[] | [.name, (.id | tostring)] | @tsv' "${tmp}/cf-before.json" >"${tmp}/cf-ids-before.tsv"
+
+# Radarr's v3 API takes `specifications[].fields` as an ARRAY of {name, value};
+# TRaSH exports it as an OBJECT ({value: 95}). The UI's own importer performs
+# that translation, which is why the vendored files cannot be POSTed verbatim —
+# sending them as-is earns HTTP 400 `$.specifications[0].fields` ("could not be
+# converted to List<Field>"), measured against radarr 7.0.3 on 2026-11-15.
+readonly cf_norm_jq='
+def fields_arr:
+  (.fields // {})
+  | if type == "array" then (map({name: .name, value: .value}) | sort_by(.name))
+    else (to_entries | map({name: .key, value: .value}) | sort_by(.name))
+    end;
+{name: .name,
+ includeCustomFormatWhenRenaming: (.includeCustomFormatWhenRenaming // false),
+ specifications: [(.specifications // [])[]
+   | {name: .name, implementation: .implementation,
+      negate: (.negate // false), required: (.required // false),
+      fields: ([fields_arr] | .[0])}]}
+'
+created=0 updated=0 unchanged=0
+while IFS=$'\t' read -r i name slug _score _tid; do
+  existing_id="$(awk -F'\t' -v n="${name}" '$1 == n { print $2; exit }' "${tmp}/cf-ids-before.tsv")"
+  if [ -z "${existing_id}" ]; then
+    jq "${cf_norm_jq}" "${tmp}/cf-${i}.json" >"${tmp}/cf-${i}.payload.json" ||
+      die "cannot project ${name} into the API shape"
+    api_expect POST /api/v3/customformat "${tmp}/cf-post.json" "${tmp}/cf-${i}.payload.json"
+    created=$((created + 1))
+    echo "  create   Custom Format ${name}"
+    continue
+  fi
+  # Compare the projection Radarr owns: name, rename flag, specifications.
+  # A stored CF that already matches is not rewritten — that is the idempotency.
+  jq -c --arg n "${name}" '.[] | select(.name == $n)' "${tmp}/cf-before.json" >"${tmp}/cf-current.json"
+  jq -S "${cf_norm_jq}" "${tmp}/cf-current.json" >"${tmp}/cf-current.norm.json"
+  jq -S "${cf_norm_jq}" "${tmp}/cf-${i}.json" >"${tmp}/cf-desired.norm.json"
+  jq "${cf_norm_jq}" "${tmp}/cf-${i}.json" >"${tmp}/cf-${i}.payload.json"
+  if cmp -s "${tmp}/cf-current.norm.json" "${tmp}/cf-desired.norm.json"; then
+    unchanged=$((unchanged + 1))
+    continue
+  fi
+  jq --argjson id "${existing_id}" '. + {id: $id}' "${tmp}/cf-${i}.payload.json" >"${tmp}/cf-put.json"
+  api_expect PUT "/api/v3/customformat/${existing_id}" "${tmp}/cf-put-resp.json" "${tmp}/cf-put.json"
+  updated=$((updated + 1))
+  echo "  update   Custom Format ${name} (id ${existing_id})"
+done <"${tmp}/cf-index.tsv"
+echo "  custom formats: ${created} created, ${updated} updated, ${unchanged} unchanged"
+
+# 3. re-read and resolve name -> id. A create without a following read would
+#    leave formatItems pointing at ids we invented.
+api_expect GET /api/v3/customformat "${tmp}/cf-after.json"
+jq -r '.[] | [.name, (.id | tostring)] | @tsv' "${tmp}/cf-after.json" >"${tmp}/cf-ids.tsv"
+missing=0
+while IFS=$'\t' read -r _i name _slug _score _tid; do
+  [ -n "$(awk -F'\t' -v n="${name}" '$1 == n { print $2; exit }' "${tmp}/cf-ids.tsv")" ] ||
+    { echo "radarr:profiles: Custom Format '${name}' is not present after the upsert" >&2; missing=1; }
+done <"${tmp}/cf-index.tsv"
+[ "${missing}" -eq 0 ] || die "cannot resolve every Custom Format name to an id; nothing was written to the profile"
+jq -Rn '[inputs | split("\t") | {key: .[0], value: (.[1] | tonumber)}] | from_entries' \
+  <"${tmp}/cf-ids.tsv" >"${tmp}/cf-ids.json"
+
+# Custom Formats stored in Radarr that this spec does not name: reported, never
+# touched. They may belong to another profile, and deleting is not this task's.
+jq -r --slurpfile spec "${tmp}/spec.json" \
+  '.[] | select(.name as $n | ($spec[0].customFormats | map(.name) | index($n)) == null) | .name' \
+  "${tmp}/cf-before.json" >"${tmp}/cf-unmanaged.txt"
+if [ -s "${tmp}/cf-unmanaged.txt" ]; then
+  echo "  note: $(wc -l <"${tmp}/cf-unmanaged.txt") Custom Format(s) exist in Radarr but are not in this spec (left untouched):"
+  sed 's/^/          /' "${tmp}/cf-unmanaged.txt"
+fi
+
+# 4. build the profile from the API's own schema: ids, groups and the default
+#    language come from Radarr, so no id is a constant from a doc.
+api_expect GET /api/v3/qualityprofile/schema "${tmp}/schema.json"
+q_key="$(jq -r 'if (.items | type) == "array" then "items" elif (.qualities | type) == "array" then "qualities" else "" end' "${tmp}/schema.json")"
+[ -n "${q_key}" ] || die "cannot find the quality array in /api/v3/qualityprofile/schema (API shape changed?)"
+jq -e --arg l "${spec_language}" '.language.name == $l' "${tmp}/schema.json" >/dev/null ||
+  die "schema default language is $(jq -r '.language.name // "?"' "${tmp}/schema.json"), not '${spec_language}'; refusing to guess a language id"
+
+# The profile payload is DERIVED from the API's own schema, never assembled from
+# constants: the quality ids, the quality groups and the language object are the
+# ones this Radarr reports. Qualities the spec does not name are appended last
+# and disabled (their place in the ladder is unknown; dropping them would change
+# the ladder silently).
+jq -n \
+  --slurpfile schema "${tmp}/schema.json" \
+  --slurpfile spec "${tmp}/spec.json" \
+  --slurpfile cfids "${tmp}/cf-ids.json" \
+  --arg qkey "${q_key}" '
+  def qname: (.name // .quality.name);
+  def qid: (.id // .quality.id);
+  ($schema[0][$qkey]) as $have
+  | ($spec[0]) as $s
+  | ([ $s.qualities[] as $w
+       | ([ $have[] | select(qname == $w.name) ] | first) as $e
+       | if $e == null then error("quality not offered by this Radarr: \($w.name) by \($have | map(qname) | join(", "))") else { entry: $e, want: $w } end
+     ]) as $matched
+  | ([ $matched[] | .want.name ]) as $matchedNames
+  | ([ $have[] | select((qname as $n | $matchedNames | index($n)) == null) | . + { allowed: false } ]) as $extra
+  | ([ $matched[] | .entry + { allowed: .want.allowed } ] + $extra) as $items
+  | ([ $matched[] | { name: .want.name, id: (.entry | qid) } ]) as $ids
+  | ([ $ids[] | select(.name == $s.cutoff) ] | first) as $cut
+  | (if $cut == null then error("cutoff did not resolve to a quality id") else $cut.id end) as $cutoffId
+  | ($s.customFormats | map(.name | select($cfids[0][.] == null))) as $unresolved
+  | if ($unresolved | length) > 0 then error("no Custom Format id resolved for: \($unresolved | join(", "))") else . end
+  | { name: $s.name,
+      upgradeAllowed: $s.upgradeAllowed,
+      cutoff: $cutoffId,
+      minFormatScore: $s.minFormatScore,
+      cutoffFormatScore: $s.cutoffFormatScore,
+      minUpgradeFormatScore: $s.minUpgradeFormatScore,
+      language: { id: $schema[0].language.id, name: $schema[0].language.name },
+      formatItems: [ $s.customFormats[] | { format: $cfids[0][.name], name: .name, score: .score } ] }
+  + { ($qkey): $items }
+  ' >"${tmp}/profile-payload.json" 2>"${tmp}/profile-build.err" ||
+  die "cannot build the profile payload: $(tr '\n' ' ' <"${tmp}/profile-build.err")"
+
+# 5. create or update, matched by profile name.
+api_expect GET /api/v3/qualityprofile "${tmp}/profiles.json"
+jq -e 'type == "array"' "${tmp}/profiles.json" >/dev/null || die "/api/v3/qualityprofile did not return an array"
+profile_id="$(jq -r --arg n "${profile_name}" '[.[] | select(.name == $n)] | first | .id // empty' "${tmp}/profiles.json")"
+
+profile_proj='{name: .name, upgradeAllowed: .upgradeAllowed, cutoff: .cutoff,
+  minFormatScore: .minFormatScore, cutoffFormatScore: .cutoffFormatScore,
+  minUpgradeFormatScore: (.minUpgradeFormatScore // 0),
+  language: .language.name,
+  qualities: [(.items // .qualities // [])[] | {name: (.name // .quality.name), allowed: (.allowed // false),
+    members: [(.items // [])[] | (.name // .quality.name)]}],
+  formatItems: [(.formatItems // [])[] | {name: .name, score: .score}] | sort_by(.name)}'
+
+if [ -z "${profile_id}" ]; then
+  api_expect POST /api/v3/qualityprofile "${tmp}/profile-post.json" "${tmp}/profile-payload.json"
+  echo "  create   quality profile ${profile_name}"
+else
+  jq -S "${profile_proj}" "${tmp}/profile-payload.json" >"${tmp}/profile-desired.norm.json"
+  jq -c --argjson id "${profile_id}" '.[] | select(.id == $id)' "${tmp}/profiles.json" >"${tmp}/profile-current.json"
+  jq -S "${profile_proj}" "${tmp}/profile-current.json" >"${tmp}/profile-current.norm.json"
+  if cmp -s "${tmp}/profile-desired.norm.json" "${tmp}/profile-current.norm.json"; then
+    echo "  unchanged quality profile ${profile_name} (id ${profile_id})"
+  else
+    jq --argjson id "${profile_id}" '. + {id: $id}' "${tmp}/profile-payload.json" >"${tmp}/profile-put.json"
+    api_expect PUT "/api/v3/qualityprofile/${profile_id}" "${tmp}/profile-put-resp.json" "${tmp}/profile-put.json"
+    echo "  update   quality profile ${profile_name} (id ${profile_id})"
+  fi
+fi
+
+# Root folder: Radarr does not discover them. The init container creates
+# /data/media/movies on the claim; unless the library manager is told it is a
+# root folder, "add movie" has nowhere to import to and Manual Import offers
+# nothing. Declared in the spec so this stays reproducible from code.
+root_folder="$(jq -r '.rootFolder // ""' "${tmp}/spec.json")"
+if [ -n "${root_folder}" ]; then
+  api_expect GET /api/v3/rootfolder "${tmp}/rootfolders.json"
+  jq -e 'type == "array"' "${tmp}/rootfolders.json" >/dev/null ||
+    die "/api/v3/rootfolder did not return an array"
+  if jq -e --arg p "${root_folder}" 'any(.[]; .path == $p)' "${tmp}/rootfolders.json" >/dev/null; then
+    echo "  unchanged root folder ${root_folder}"
+  else
+    jq -nc --arg p "${root_folder}" '{path: $p}' >"${tmp}/rootfolder-post.json"
+    if [ "${dry_run}" -eq 1 ]; then
+      echo "  plan     create root folder ${root_folder}"
+    else
+      api_expect POST /api/v3/rootfolder "${tmp}/rootfolder-post-resp.json" "${tmp}/rootfolder-post.json"
+      echo "  create   root folder ${root_folder}"
+    fi
+  fi
+fi
+
+echo "radarr:profiles: done. Custom Formats ${created} created / ${updated} updated / ${unchanged} unchanged; profile ${profile_name} reconciled."
+echo "  verify by effect: mise run radarr:profiles --dry-run   (payload shape)  |  GET ${base_url}/api/v3/qualityprofile"

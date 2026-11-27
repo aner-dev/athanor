@@ -1,0 +1,17 @@
+# ci-job-cost — weekly watch for Forgejo CI per-job CPU cost drift
+# (vehicle: odd/tasks/ci-job-metrics.md pilot; mechanics:
+# docs/guides/ci-job-metrics-mechanics.md). Report-only; the human decides.
+#
+# WHY NOT IN-CLUSTER: this is a cost signal over cluster data, so it pushes
+# to an EXTERNAL ntfy topic (pattern homelab-ci-cost-<random>), never to the
+# in-cluster ntfy behind the Gateway. Topic minting is a human ritual (see
+# docs/conventions/watcher-scripts.md); the secret part of the URL lives only
+# in the installed crontab environment, never in this repo.
+#
+# INSTALL (installed form carries the real topic URL; this file is the
+# versioned template — do NOT paste the line, install the file):
+#   install -m 644 scripts/cron/ci-job-cost.cron /etc/cron.d/ci-job-cost
+# with NTFY_URL set to the minted topic in the installed copy.
+#
+# Log destination: /home/aner/.local/state/ci-job-cost.log
+0 11 * * 1 aner NTFY_URL=https://ntfy.sh/homelab-ci-cost-REPLACE-WITH-MINTED-TOPIC /home/aner/workspaces/homelab/scripts/check-ci-job-cost.sh --cron >> /home/aner/.local/state/ci-job-cost.log 2>&1

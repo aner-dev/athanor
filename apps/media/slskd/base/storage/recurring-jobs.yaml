@@ -1,0 +1,60 @@
+# slskd protection (single 2Gi `longhorn-strict-local` /app volume).
+# CORRECTION 2026-11-13 (measured): the sentence below is WRONG. Longhorn does
+# not copy a PVC label (or annotation) onto the Volume, so these jobs have NO
+# members and this group protects nothing by itself. Every volume in the
+# cluster sits in `default`, which no job serves. Enrolment is the imperative
+# Volume label (docs/conventions/longhorn-recurring-jobs.md step 2), re-applied
+# after any reprovision. Census + repair: odd/tasks/longhorn-recurring-job-membership.md.
+#
+# Mold: apps/media/navidrome/base/storage/recurring-jobs.yaml + norms in
+# docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
+# 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1; per-app group, never
+# `default`; the cluster defaultBackupStore s3://athanor-backups/longhorn needs
+# no per-job wiring).
+#
+# Group membership rides the PVC label (helm-release.yaml persistence.app
+# carries recurring-job-group.longhorn.io/slskd=enabled and Longhorn copies it
+# onto the Volume). No post-merge label step, and NO class-wide
+# recurringJobSelector: `longhorn-strict-local` is shared by the whole fleet.
+#
+# SCOPE — what this does and does not protect:
+#   * /app holds slskd.db (transfer history, users/groups, shares cache), logs
+#     and any option a human changed through the UI at runtime. It is
+#     operator-effort data, not regenerable — but it is also NOT the payload of
+#     this workload.
+#   * The downloads (/data/soulseek/**) are NOT covered here: they live on the
+#     producer-owned `qbittorrent-data` claim, whose snapshots/backups and
+#     retention class already cover that tree (storage-management.md Q2).
+#     Backing the same directories up twice would double the backup budget for
+#     a single byte of data.
+#   * An empty /app is survivable: the daemon rebuilds its databases on start
+#     and re-learns shares on the first scan. This job is a convenience floor,
+#     not a disaster-recovery requirement, which is why it stays at one local
+#     snapshot plus the shared weekly offsite job.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: slskd-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: slskd-daily-snapshot
+  groups:
+    - slskd
+  task: snapshot # fast local snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: slskd-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: slskd-weekly-backup
+  groups:
+    - slskd
+  task: backup # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

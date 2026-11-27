@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# NOT referenced from base/kustomization.yaml on purpose: these RecurringJobs
+# live in `longhorn-system`, and base/ carries the `media` namespace pin.
+# Wire pin-free from apps/media/lidarr/production/kustomization.yaml as
+# `- ../base/storage` (pin-escape rule, same shape as apps/media/navidrome).
+resources:
+  - recurring-jobs.yaml

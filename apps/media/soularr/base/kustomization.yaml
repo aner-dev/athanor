@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# soularr lives in the `media` family namespace next to slskd (same namespace
+# = a plain `toEndpoints` egress lane, no cross-namespace grant) and next to
+# the `qbittorrent-data` claim it needs a read-only view of.
+#
+# No namespace.yaml here on purpose: the `Namespace` object is owned by
+# apps/media/base/namespace.yaml (one Namespace per family, ADR-117).
+namespace: media
+
+resources:
+  - helm-release.yaml
+  - networking
+
+# The config template and its renderer stay REAL files (not inline YAML blobs)
+# so they can be syntax-checked and functionally exercised outside the cluster
+# — same idiom as qbittorrent's pf-update.py.
+# disableNameSuffixHash: the HelmRelease persistence references the ConfigMap
+# by name (soularr-config), so the name must not move per build.
+configMapGenerator:
+  - name: soularr-config
+    namespace: media
+    files:
+      - config/config.ini.tmpl
+      - config/render-config.py
+generatorOptions:
+  disableNameSuffixHash: true
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "soularr"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

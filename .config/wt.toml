@@ -33,8 +33,10 @@ gates = "scripts/validate-changed.sh"
 # post-merge never fire in the standard flow — pre-merge is used here as an
 # on-demand command (`wt hook pre-merge`), because wt has no pre-PR event.
 # The real post-merge event is retirement: `wt remove` after the PR merges.
-# Blocking, so its warnings land in the terminal before anything is deleted.
-# It preserves rather than blocks: an unmerged branch gets a backup ref, and
-# a dirty worktree gets a loud warning.
+# Fail-soft on old worktrees: ones created before scripts/worktree-retire.sh
+# existed fail the hook with 127 (no such file), which forced `--no-hooks`
+# everywhere. A missing guard script skips with a warning (verify the merge
+# manually); a present script that FAILS still blocks, so real protection
+# is never swallowed by the fallback.
 [pre-remove]
-retire = "scripts/worktree-retire.sh '{{ branch }}' '{{ worktree_path }}'"
+retire = "if [ ! -x scripts/worktree-retire.sh ]; then echo 'worktree-retire: no guard script in this worktree (predates the hook), skipping guard - verify the merge into forgejo/main manually'; else scripts/worktree-retire.sh '{{ branch }}' '{{ worktree_path }}'; fi"

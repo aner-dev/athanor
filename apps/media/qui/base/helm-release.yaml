@@ -1,0 +1,230 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: qui
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # S1: upstream ships Docker images only (no chart, no chart repo to mirror),
+  # so the chartless vehicle applies: shared app-template OCI pin
+  # (infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  values:
+    global:
+      fullnameOverride: qui
+      # ADR-085 mechanism B: pins app.kubernetes.io/name to the semantic app
+      # name, which the CNP endpointSelector (networking/cnp.yaml) reads.
+      nameOverride: qui
+
+    controllers:
+      qui:
+        type: deployment
+        # Single RWO PVC holding sqlite (qui.db + WAL/SHM) + config.toml:
+        # Recreate, never RollingUpdate (a surge would deadlock on the RWO
+        # attach and a second writer against sqlite WAL is corruption, S4).
+        strategy: Recreate
+        annotations:
+          # Credentials arrive through ExternalSecret qui-secrets; reload pod on change (mold: apps/media/base/helm-release.yaml).
+          reloader.stakater.com/auto: "true"
+        # ADR-085 mechanism A: same closed set as B, explicit on the primary
+        # controller. Both carry the same value, so selectors agree.
+        extraSelectorLabels:
+          app.kubernetes.io/name: qui
+
+        containers:
+          qui:
+            image:
+              # ghcr.io/autobrr/qui v1.35.0 (latest stable 2026-11-01).
+              # Upstream publishes tags only; the digest is OUR pinning rule.
+              # Re-read from the tag manifest (crane, 2026-11-11):
+              #   crane digest ghcr.io/autobrr/qui:v1.35.0
+              repository: ghcr.io/autobrr/qui
+              tag: v1.35.0
+              digest: sha256:a5b2f5faf6388cce257137c88e4b189458fd799cf9119ed476c980e5a69341b2
+            env:
+              # House identity (S4): the image entrypoint uses PUID/PGID to
+              # create the uid/gid when missing, chown /config, then `su-exec`
+              # down to 568 before exec'ing qui (distrib/entrypoint.sh).
+              - name: PUID
+                value: "568"
+              - name: PGID
+                value: "568"
+              # Applied by the qui binary itself (applyUmask in cmd/qui), not
+              # by the entrypoint.
+              - name: UMASK
+                value: "002"
+              - name: TZ
+                value: America/Argentina/Buenos_Aires
+              - name: QUI__PORT
+                value: "7476"
+              # S5: ALLOWED_HOSTS checks the received Host header and ignores
+              # X-Forwarded-Host, so the public name is what goes here. This is
+              # the only host the internal gateway serves qui on.
+              - name: QUI__ALLOWED_HOSTS
+                value: qui.athanor.local
+              # The internal gateway terminates TLS (internal-gateway/websecure),
+              # so the session cookie must never travel over plain HTTP.
+              - name: QUI__SESSION_COOKIE_SECURE
+                value: "true"
+              # S2: the web UI must never replace the binary inside a read-only
+              # release pin — upgrades go through the digest above.
+              - name: QUI__DISABLE_SELF_UPDATE
+                value: "true"
+              # S5: Forms auth (single-user table) with a STABLE sessionSecret
+              # from ESO. NEVER set QUI__AUTH_DISABLED: upstream requires an
+              # explicit bad-idea acknowledgement flag for it, and a homelab
+              # agent must not write it.
+              # STABILITY IS LOAD-BEARING: sessionSecret encrypts the stored
+              # qBit instance passwords, so rotating it forces re-entering every
+              # instance credential in the UI (upstream documents the re-entry
+              # cost; the contract entry is rotationClass: none for this reason).
+              - name: QUI__SESSION_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: qui-secrets
+                    key: SESSION_SECRET
+              # S6 (recorded, NOT enabled): OIDC-ready keys for the post-SSO
+              # bind — QUI__OIDC_ENABLED, QUI__OIDC_ISSUER,
+              # QUI__OIDC_CLIENT_ID, QUI__OIDC_CLIENT_SECRET(_FILE),
+              # QUI__OIDC_REDIRECT_URL, QUI__OIDC_DISABLE_BUILT_IN_LOGIN.
+              # Executed in SSO-T6; qui is the first arr UI that speaks OIDC
+              # natively, so no forward-auth is needed for it.
+            # PROBE TRANSPORT (deliberate, not cosmetic): the documented paths
+            # are /healthz/liveness + /healthz/readiness, but httpGet cannot be
+            # used here. QUI__ALLOWED_HOSTS validates the received Host header
+            # and only exempts health requests whose immediate peer is a
+            # LOOPBACK address; a kubelet httpGet arrives from the node IP with
+            # Host = pod IP, and would be answered 400 -> the pod would never
+            # become Ready. Same paths, loopback exec transport (curl ships in
+            # the image: /usr/bin/curl).
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - /usr/bin/curl
+                      - -fsS
+                      - -o
+                      - /dev/null
+                      - --max-time
+                      - "3"
+                      - http://127.0.0.1:7476/healthz/liveness
+                  initialDelaySeconds: 15
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - /usr/bin/curl
+                      - -fsS
+                      - -o
+                      - /dev/null
+                      - --max-time
+                      - "3"
+                      - http://127.0.0.1:7476/healthz/readiness
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Writable rootfs REQUIRED, and root uid REQUIRED (live reason
+              # from the image entrypoint): as root it creates uid/gid 568 in
+              # /etc/{passwd,group} when missing, chowns /config, then drops
+              # via su-exec. A read-only rootfs breaks the user creation, and a
+              # non-root uid makes the entrypoint skip PUID/PGID entirely.
+              # Caps are exactly what that path needs: CHOWN/DAC_OVERRIDE/
+              # FOWNER for the chown, SETUID/SETGID for su-exec. Drop ALL else.
+              readOnlyRootFilesystem: false
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+                drop: ["ALL"]
+            resources:
+              # S4: conservative first pass (small tier), tuned from
+              # VictoriaMetrics after a week of real load. Pequeno tier per
+              # docs/conventions/hardware-limits.md: 100m = 1.25% of the
+              # workload CPU budget, 256Mi <1% of the RAM budget.
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 1000m
+                memory: 1Gi
+
+    # Stable in-cluster endpoint. NO ingress/route keys in the values: Gateway
+    # API owns exposure (networking/route-http.yaml, internal gateway only).
+    service:
+      main:
+        controller: qui
+        type: ClusterIP
+        ports:
+          http:
+            port: 7476
+            protocol: TCP
+
+    persistence:
+      # /config is qui's whole state: config.toml, qui.db + WAL/SHM, the
+      # tracker-icon cache and its own backup snapshots (<dataDir>/backups,
+      # which is the default because dataDir defaults to the config dir).
+      # S8: Longhorn covers ALL of it — qui's native snapshots COMPLEMENT this,
+      # they do not replace it. config.toml and qui.db must restore TOGETHER:
+      # config.toml supplies the sessionSecret that decrypts the DB contents.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        annotations:
+          # ADR-098: survives `helm uninstall` of the release.
+          helm.sh/resource-policy: keep
+        # app-template 5.3.0 knob is `labels` (applied to the provisioned PVC);
+        # `extraPvcLabels` is a native-chart key and fails the schema here.
+        # Enrolls the claim in the `qui` RecurringJob group (storage/recurring-jobs.yaml),
+        # never the `default` group (longhorn-recurring-jobs.md).
+        labels:
+          recurring-job-group.longhorn.io/qui: enabled
+        globalMounts:
+          - path: /config
+      # DEFERRED (documented, not an omission): qBit's `qbittorrent-data` PVC is
+      # NOT mounted here yet. Mounting it at `existingClaim: qbittorrent-data`
+      # with `globalMounts: [{path: /data}]` (SINGLE mount — the three-subPath
+      # shape returns EXDEV on link(2) and defeats the hardlinks *arr imports
+      # rely on; D2 Option A, #389) is what enables Local Filesystem Access,
+      # and it grants qui write/delete reach over the media volume. That is a
+      # separate authorization, not implied by this deploy: one edit once
+      # decided, and the dir layout (torrents/complete, torrents/incomplete,
+      # media) already exists under that mount thanks to qBit's init-data-dirs.
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        # Matches the container above: the entrypoint needs uid 0 to establish
+        # the 568 identity and fix /config ownership on every start (which also
+        # repairs ownership drift after a Longhorn restore).
+        runAsNonRoot: false
+        runAsUser: 0
+        runAsGroup: 0
+        # Group ownership for the PVC; OnRootMismatch keeps restarts cheap
+        # (the entrypoint already reconciles the tree itself).
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault

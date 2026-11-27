@@ -1,0 +1,28 @@
+# PanSofía state pipeline — arr-stack as state producer
+
+Status: Active — Date: 2026-11-20
+Lane: L2-L3 local
+Branch `feat/pansofia-state-pipeline`
+
+The arr-stack produces read-only P0/P1 state; host agents normalize it into snapshots and PKM note stubs. The PKM owns P3/P4 meaning. There is no reverse channel, no cluster service and no credential crossing.
+
+## Specs
+- **S1**: "si, abrilo y ejecutalo en el patron mas optimo, de punta a punta"
+- **S2**: "el airstack simplemente sirva como el productor de state y la prima materia es decir el porcentaje de mis películas y series vistas y todo el metadeira tracking que eso es posible eso simplemente crea un state que va a ser integrado al PKM de forma completamente decouped desacoplada y que permitirá ese learning workflow sin ningún acoplamiento que sea desventajoso en seguridad privacidad y anonimidad y obviamente en valor funcional y potencial de uso"
+- **S3**: "quiero tener toda la metadata posible scrapeable y o vendoreada por agentes para idealmente tener un aerodapping approach y una local knowledge base."
+
+## Tasks
+- T1 (S2,S3): source registry + deterministic state/manifest schema with `url + retrieved_at + sha256 + transform_version`; text-only, no raw dump in git — Route: implement
+- T2 (S1,S2): read-only Jellyfin snapshot connector with fake-server tests, derived `watched_ratio` labelled as derived, idempotent diff and no secret output — Route: implement
+- T3 (S2): PKM note-stub emitter using the vault's `# verificacion` contract; staging output only, no write to `~/pkm` without a scoped grant — Route: implement
+- T4 (S1,S2,S3): write `docs/conventions/pansofia-state-pipeline.md`, workload testing plan and run L2-L3 gates — Route: implement+verify
+- T5 (S1): commit, base-integrity check, push and open PR; no merge — Route: verify+deliver
+
+## Log
+- L1 (user, verbatim, 2026-11-20): "si, abrilo y ejecutalo en el patron mas optimo, de punta a punta"
+- L2 (user, verbatim, 2026-11-20): "el airstack simplemente sirva como el productor de state y la prima materia es decir el porcentaje de mis películas y series vistas y todo el metadeira tracking que eso es posible eso simplemente crea un state que va a ser integrado al PKM de forma completamente decouped desacoplada y que permitirá ese learning workflow sin ningún acoplamiento que sea desventajoso en seguridad privacidad y anonimidad y obviamente en valor funcional y potencial de uso"
+- L3 (user, verbatim, 2026-11-20): "quiero tener toda la metadata posible scrapeable y o vendoreada por agentes para idealmente tener un aerodapping approach y una local knowledge base."
+- L4 (2026-11-20, inherited evidence): PanSofía is the rector intent of `/home/aner/pkm` (`AGENTS.md:22-25`, glossary `:41-45`); the bridge declares `P0` identity, `P1` derivable cache, `P2` rented reception, `P3` human-only critique and `P4` own reception (`000 - objetivos/puente pansofia biblioteca.md:63-67`) and states "La biblioteca nunca lee el vault". Homelab SSOT `docs/conventions/metadata-enrichment.md` says enrichment is a decoupled operational flow, not a global service, and requires `manifest.jsonl` + `url + retrieved_at + sha256`. The vault note contract (`200 - memoria/SILO - pkm/contrato de nota.md`) requires `# verificacion` with `[x]` + named source or `[!]` + what is missing; no invented claims, no bulk migration.
+- L5 (scope boundary): implementation stays inside this homelab worktree. No write to `/home/aner/pkm` or `/home/aner/sysadmin` is authorized in this session; the emitter writes note stubs to a repo-local staging directory. A later scoped grant is required before placing a note in the vault. No live cluster, no Jellyfin real credentials, no secret values and no network scraping in tests.
+- L6 (2026-11-20, parent spot-check of writer A): `bash tests/scripts/test-pansofia-state-pipeline.sh` re-run locally → `RESULT: 0 failed, 26 passed`, exit 0; `python3 -m compileall -q src/pansofia_state_pipeline` → exit 0. Read `jellyfin.py`, `schema.py`, `registry.py` and `note.py`: exact `Authorization: MediaBrowser Token=<key>` header, key/user-id absent from stdout/stderr/artifacts and provenance URL, stable identity from source IDs only, `watched_ratio` carries `class: derived` plus formula/inputs, manifest has exactly `url + retrieved_at + sha256 + source + transform_version`, deny-list enforced, and `write_note()` refuses any staging path inside `/home/aner/pkm`. Parent added `.staging/` to `.gitignore` so generated stubs are never committed. S1-S3 are covered for the local slice; T4 gates and T5 delivery remain pending.
+- L7 (2026-11-20, writer B handoff and final parent gates): `docs/conventions/pansofia-state-pipeline.md` and `odd/pansofia-state-pipeline/testing-plan.md` were reviewed: one-way topology, P0-P4 ownership, no reverse channel, source allow/deny, raw-dump exclusion and `# verificacion` stub contract match the implementation. The plan initially recorded W1-W9 as not-run because its slice did not execute the harness; parent corrected §6 to record the later green run. Final local gates: harness `RESULT: 0 failed, 26 passed` exit 0; `python3 -m compileall -q` exit 0; `scripts/check-odd-plan.sh odd/tasks/pansofia-state-pipeline.md` PASS 1/FAIL 0 exit 0; `scripts/check-workload-plan.sh odd/pansofia-state-pipeline/testing-plan.md` PASS/FILLED exit 0; `mise exec -- scripts/validate-kustomize.sh` PASS 271/FAIL 0 exit 0; `mise exec -- scripts/validate-kubeconform.sh` 2330 valid / 0 invalid / 213 skipped, PASS 271 overlays exit 0; `git diff --check` exit 0. S1-S3 are covered by W1-W9; W10 (scoped vault note placement) and W11 (real Jellyfin read) remain `not-run` and require separate human grants. T5 delivery is parent-owned.

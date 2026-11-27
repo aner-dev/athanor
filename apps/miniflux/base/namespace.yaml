@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: miniflux
+  labels:
+    # Capability plane: zone is mandatory; internal gates HTTPRoute attachment.
+    athanor.io/network-zone: "apps"
+    athanor.io/gateway: internal
+    # Barman backup is wired (ADR-145): shared S3 CCNP needs this capability.
+    athanor.io/s3-client: "true"
+    # ccnp-metrics-target-ingress still gates scrape ingress on this label;
+    # pod/Service scrape-target labels select the target, they do not open it.
+    athanor.io/metrics-scrape: "true"
+    # trust-manager projects athanor-homelab-root-ca-bundle here for the
+    # pod-side OIDC TLS legs (ADR-070).
+    trust.athanor.io/root-ca: "true"
+    # Pod Security Standards admission.
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"

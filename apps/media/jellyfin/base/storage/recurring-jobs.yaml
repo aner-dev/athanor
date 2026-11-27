@@ -1,0 +1,54 @@
+# Jellyfin protection (single 5Gi `longhorn-strict-local` /config volume).
+#
+# Mold: apps/media/navidrome/base/storage/recurring-jobs.yaml +
+# docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
+# 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1; per-app group, never
+# `default`; the cluster defaultBackupStore s3://athanor-backups/longhorn needs
+# no per-job wiring).
+#
+# MEMBERSHIP: the existing navidrome claim proved Longhorn does NOT copy a PVC
+# label onto the Volume (measured 2026-11-13), so the PVC label in
+# helm-release.yaml is documentation and a handle — not coverage. Verify after
+# the first reconcile that the Volume carries the group label, and apply it
+# imperatively if it does not:
+#   kubectl label volumes.longhorn.io <volume> -n longhorn-system \
+#     recurring-job-group.longhorn.io/jellyfin=enabled
+# (resolve `<volume>` live from the claim — never hardcode across rebuilds).
+# Fleet census + repair: odd/tasks/longhorn-recurring-job-membership.md.
+#
+# WHAT THIS PROTECTS: jellyfin.db (libraries, items, users, API keys, resume
+# points, played state), config/*.xml, and the metadata/ cache. The video files
+# are producer-owned and re-acquirable (ADR-047); this job exists for the watch
+# state — which is the input of the Cine Harness vault stub (P4) and is not
+# derivable from the files at all. /cache is an emptyDir and is not covered,
+# by design (regenerable transcodes).
+#
+# NO class-wide recurringJobSelector: `longhorn-strict-local` is shared by the
+# whole fleet.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: jellyfin-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: jellyfin-daily-snapshot
+  groups:
+    - jellyfin
+  task: snapshot # fast local snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: jellyfin-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: jellyfin-weekly-backup
+  groups:
+    - jellyfin
+  task: backup # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

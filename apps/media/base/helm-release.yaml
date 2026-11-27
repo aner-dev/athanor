@@ -1,0 +1,169 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prowlarr
+  namespace: media
+spec:
+  targetNamespace: media
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template 5.3.0, chartless path per ADR-113) --
+  # ADR-113: a vendor chart wins when one exists. Prowlarr ships none — the
+  # upstream repo has no charts/ or Chart.yaml and the wiki documents Docker
+  # only — so app-template on the shared OCI pin is the vehicle. No chart
+  # source, no mirror entry.
+  # CRD class 3 (verified-absent): app-template ships no CRDs, so no
+  # install/upgrade crds keys (helmrelease-baseline decision table).
+  values:
+    global:
+      fullnameOverride: prowlarr
+
+    controllers:
+      prowlarr:
+        type: deployment
+        # One replica over a single RWO /config PVC (sqlite): Recreate, never
+        # RollingUpdate — a surge pod would deadlock on volume attach.
+        strategy: Recreate
+        annotations:
+          # Config lives in the PVC, credentials arrive through an
+          # ExternalSecret target once T5 lands; reload on change.
+          reloader.stakater.com/auto: "true"
+        # ADR-085 mechanism A (target mechanism on >=5.3.0): pins
+        # app.kubernetes.io/name to the semantic app name, which the CNP
+        # endpointSelector, the Service and any future scrape read.
+        extraSelectorLabels:
+          app.kubernetes.io/name: prowlarr
+
+        containers:
+          prowlarr:
+            image:
+              # LinuxServer.io is one of the two maintained third-party images
+              # (upstream ships none). Digest re-read from the tag manifest
+              # (crane, 2026-11-10): 2.7.0 -> 2.7.0.5723-ls167, amd64+arm64.
+              repository: lscr.io/linuxserver/prowlarr
+              tag: 2.7.0
+              digest: sha256:431d7efebcef466e56adaa40a7a2fa2b0e85159a037b8bf465eaadbf0cf5bedf
+            env:
+              # Shared media identity (plugins write 775/664 via UMASK 002).
+              - name: PUID
+                value: "568"
+              - name: PGID
+                value: "568"
+              - name: UMASK
+                value: "002"
+              - name: TZ
+                value: "America/Argentina/Buenos_Aires"
+            # Keyless endpoint: GET /ping is [AllowAnonymous] and returns 200
+            # {"status":"OK"} (500 when the DB or config cannot load). There is
+            # no root /health; /api/v1/health is API-keyed and must not appear
+            # in a probe spec. custom:true passes the raw spec through.
+            # exec via localhost (not httpGet): Prowlarr's HostFilteringMiddleware
+            # rejects the kubelet's Pod-IP Host header with 400 (measured
+            # 2026-11-12: Liveness/Readiness 400 x11, exec curl localhost 200).
+            # Both curl and wget exist in the LSIO image; curl -fs is the probe.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - /usr/bin/curl
+                      - -fs
+                      - http://localhost:9696/ping
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - /usr/bin/curl
+                      - -fs
+                      - http://localhost:9696/ping
+                  initialDelaySeconds: 15
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              # LSIO s6 preinit must start as root (live-proven 2026-11-10 on
+              # qbittorrent, same fatal `/run belongs to uid 0 instead of 568`;
+              # reproduced on prowlarr post-#388): s6 drops to PUID/PGID 568
+              # itself; fsGroup 568 keeps /config ownership. Container-scoped
+              # override only; the pod-level 568 identity below still holds.
+              readOnlyRootFilesystem: false # LSIO seeds /config on first boot
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                # drop ALL strips root of the uid/gid-switch caps, so s6
+                # cannot hand off to PUID/PGID 568 — add back exactly the
+                # caps it needs (qbittorrent mold), drop everything else.
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+                drop: ["ALL"]
+            resources:
+              # Small tier: one .NET indexer manager, idle most of the time.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 768Mi
+
+    # Stable in-cluster endpoint (Tailnet / kubectl port-forward only — NO
+    # ingress or route keys anywhere in this manifest; S6). Still no
+    # athanor.io/probe: blackbox label: Prowlarr has no HTTP health surface
+    # worth probing and no /metrics, so a blackbox target here would be dead
+    # configuration. The namespace-level athanor.io/metrics-scrape label is
+    # carried for the sibling qBit workload's probe, not for this Service.
+    service:
+      main:
+        controller: prowlarr
+        type: ClusterIP
+        ports:
+          http:
+            port: 9696
+            protocol: TCP
+
+    persistence:
+      # /config: sqlite DB, indexer set, sync level and the app-minted API key.
+      # Chart-managed PVC (qbittorrent precedent) on longhorn-strict-local,
+      # shielded from helm uninstall by keep, and enrolled in the prowlarr
+      # RecurringJob group (never `default`). The 1Gi size follows the closest
+      # precedent for a servarr-style config volume (headplane/atuin/
+      # forgejo-runner); growth is expansion, never shrink.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        labels:
+          recurring-job-group.longhorn.io/prowlarr: enabled
+        globalMounts:
+          - path: /config
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      # Pod-level identity (family invariant): shared group 568 + fsGroup so
+      # the config volume lands 775/664 under umask 002.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: Always
+        seccompProfile:
+          type: RuntimeDefault

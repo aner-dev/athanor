@@ -14,7 +14,7 @@ vocabulary values (`secrets`, `db`, `admin`, `metrics`, `backup`, `config`,
 
 ## Step 1 — Declare the shape (contract stanza)
 
-Add one payload per target `Secret` to `secrets/contract.yaml`:
+Add one payload per target `Secret` to `contracts/contract.yaml`:
 
 ```yaml
 - namespace: <ns>

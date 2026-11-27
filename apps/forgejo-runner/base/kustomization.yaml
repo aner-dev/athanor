@@ -8,6 +8,26 @@ resources:
   - security # CiliumNetworkPolicies (Security Admin Persona)
   - observability # VMScrapes & Alerts (Cluster Operator Persona)
 
+# Per-job CI metrics sampler (odd/tasks/ci-job-metrics.md T4.1). The script
+# stays a real file instead of an inline YAML blob so it can be compiled and
+# functionally exercised outside the cluster; the generator embeds it in the
+# SAME manifest set Flux reconciles.
+# disableNameSuffixHash: the HelmRelease persistence references the ConfigMap
+# by name, so the name must not move per build.
+# generatorOptions.namespace: `namespace` is a per-generator field, not a
+# generatorOptions one (kustomize 5.7.0 rejects it there). Resources in this
+# base carry their own metadata.namespace (see networking/cnp.yaml) and a
+# generated object has none of its own, so without it the ConfigMap lands
+# wherever the apply context points -- the ntfy 2026-10-18 incident was
+# exactly that shape (CrashLoopBackOff on an unmountable path).
+configMapGenerator:
+  - name: forgejo-runner-sampler
+    namespace: forgejo-runner
+    files:
+      - observability/sampler.py
+generatorOptions:
+  disableNameSuffixHash: true
+
 labels:
   - includeSelectors: false
     pairs:

@@ -77,3 +77,14 @@ rg -n 'io\.kubernetes\.pod\.namespace' --glob '*.yaml' apps/ infrastructure/ | g
 # Whitelist trace for a candidate key (example: must hit helm-release or auto-defaults)
 rg -n 'athanor\.io' infrastructure/controllers/core/networking/cilium/base/helm-release.yaml
 ```
+
+## Identity allowlist rule (2026-11-23)
+
+A key that exists on a pod is not automatically a Cilium identity label. Before
+authoring `fromEndpoints` / `toEndpoints`, read `cilium-config` `labels` and the
+source endpoint identity (`cilium endpoint get <id>`). A selector on an
+identity-invisible key compiles, validates and matches nothing under
+default-deny. If the namespace name is the only identity-visible discriminator,
+it may be used with a port-pinned rule, but the opposite side's egress must stay
+narrow. Prove the flow from the failing consumer with Hubble (`EGRESS ALLOWED`,
+`INGRESS ALLOWED`, `FORWARDED`); host TCP checks are not enough.

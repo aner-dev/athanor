@@ -1,0 +1,99 @@
+# Two referrers need to reach the Authelia Service from outside its namespace.
+#
+# 1. `allow-internal-gateway` — the Gateway → Service grant this cluster already
+#    uses for every routed workload (mold: apps/linkding/base/networking/
+#    reference-grant.yaml). The internal gateway's Envoy dials the Service, and
+#    Cilium checks the grant from the Gateway's side.
+#
+# 2. `allow-externalauth-routes` — the new case this ADR introduces: a protected
+#    route's `filters[].externalAuth.backendRef` points at the Authelia Service,
+#    and the CRD is explicit that a cross-namespace backendRef requires a
+#    ReferenceGrant *in the referent namespace*
+#    (infrastructure/crds/gateway-api/crds.yaml:8442-8449). The grant must name
+#    each consuming namespace — there are no wildcards in `from` — so a new
+#    protected route adds its namespace here, and that is a reviewable line, not
+#    an emergent permission.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-internal-gateway
+  namespace: authelia
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: kube-system
+  to:
+    - group: ""
+      kind: Service
+      name: authelia
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-externalauth-routes
+  namespace: authelia
+spec:
+  from:
+    # T4 pilots: OIDC-native apps that also keep a route-level identity check.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: grafana
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: forgejo
+    # T4 forward-auth pilot: read-only UI with no native login to lose.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: victoriametrics
+    # SSO pilot (hubble, flux-operator): each consuming namespace is named,
+    # no wildcards in `from`.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: kube-system
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: flux-system
+    # Longhorn console (T4): privileged surface, gated with two_factor. Named
+    # explicitly, same rule as every other consumer — no wildcards in `from`.
+    # Without this entry the route's ExternalAuth backendRef is refused with
+    # RefNotPermitted and the gateway answers 500 instead of redirecting.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: longhorn-system
+    # Homepage Fase 1 (feat/homelab-dashboard): forward-auth, sin login propio.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: dashboard
+    # T5: browser-only app UIs gated at the edge. `media` covers the *arr/qui
+    # family routes; `headplane` covers the headscale console. Named
+    # explicitly, no wildcards — a consumer that gains a filter adds its line.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: media
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: headplane
+    # Miniflux (feat/miniflux): internal RSS UI protected at the edge.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: miniflux
+    # DNS admin UI (T5): the blocky route lives in its own namespace.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: blocky
+    # Decloud fase 1: static tiles edge-gated. Radicale salió del filtro
+    # (fix/radicale-applogin): DAVx5/Thunderbird no hacen SSO, auth nativo
+    # htpasswd. La línea radicale vuelve si radicale gana OIDC.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: tiles
+    # ADR-140: Vaultwarden no longer uses the edge ExternalAuth backendRef;
+    # native OIDC uses the in-cluster issuer instead, so this consumer entry was
+    # removed. Re-add it only if a route here attaches an Authelia filter again.
+  to:
+    - group: ""
+      kind: Service
+      # Chart fullname: release `authelia` + chart `authelia` serves as
+      # `authelia-authelia` (bare `authelia` matched nothing → BackendNotFound).
+      name: authelia-authelia

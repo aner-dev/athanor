@@ -30,6 +30,26 @@ spec:
     automountServiceAccountToken: false
     enableServiceLinks: false
 
+    # T12 (S11) — the OIDC token/userinfo legs below dial `auth.athanor.local`
+    # over HTTPS, so THIS pod has to resolve that name to the in-cluster TLS
+    # bridge instead of the Gateway: Service `authelia-in-cluster-issuer` in
+    # namespace `authelia`, ClusterIP 10.43.250.10:443, leaf from
+    # `ClusterIssuer/openbao-pki-issuer`, forwarding to
+    # `authelia-authelia:9091` with `Host: auth.athanor.local` +
+    # `X-Forwarded-Proto: https`. Chart 13.2.7 exposes this as the TOP-LEVEL
+    # `hostAliases` value (`values.yaml:313-317`), which `templates/_pod.tpl`
+    # renders verbatim into the pod spec (`_pod.tpl:17-20`) — NOT
+    # `global.hostAliases`, which this chart has no key for. Only the pod's own
+    # name resolution is redirected; the browser still reaches
+    # `auth.athanor.local` through the Gateway.
+    # COUPLING: the ClusterIP is allocated by the Service; re-pin here if
+    # `authelia-in-cluster-issuer` is ever recreated (same class of pin as the
+    # Blocky/Forgejo ClusterIPs in the runner).
+    hostAliases:
+      - ip: "10.43.250.10"
+        hostnames:
+          - auth.athanor.local
+
     # Probes: real /api/health endpoints on the named `grafana` port.
     # Chart 13.2.7 defaults (templates/_pod.tpl renders top-level
     # livenessProbe/readinessProbe into the main container); pinned here
@@ -47,6 +67,7 @@ spec:
       timeoutSeconds: 30
       failureThreshold: 10
 
+    # Pequeño tier (docs/conventions/hardware-limits.md: 100m = 1.25% of 8000m, 256Mi = 0.89% of 28Gi).
     resources:
       requests:
         cpu: 100m
@@ -129,7 +150,7 @@ spec:
             editable: false
             # Live Service is the helm fullname with doubled prefix
             # (T6 live 2026-10-30: single-prefix name NXDOMAIN).
-            url: http://victorialogs-victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428
+            url: http://vlogs-server.victorialogs.svc.cluster.local:9428 # renamed via fullnameOverride (victorialogs shortname fix 2026-11-25)
           # T4 (traces leg, S3): VictoriaTraces primary via the documented
           # Jaeger Query Service path (/select/jaeger serves /api/* —
           # docs.victoriametrics.com/victoriatraces/querying, verified
@@ -206,6 +227,160 @@ spec:
                     {
                       "refId": "A",
                       "expr": "up",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                }
+              ]
+            }
+
+        simplex-relay:
+          json: |
+            {
+              "title": "Simplex relay (SMP + XFTP)",
+              "uid": "simplex-relay",
+              "tags": ["simplex", "relay", "synthetic"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Relay reachable (probe_success)",
+                  "description": "tcp_connect against the two VIP Services: smp on 5223, xftp on 8443. A drop here with the pod still Ready means the probe path broke, not the relay.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "probe_success{job=~\"blackbox-simplex-.*\"}",
+                      "legendFormat": "{{ job }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Probe round-trip (probe_duration_seconds)",
+                  "description": "The panel that catches a lying probe. A value in the tens of microseconds (~0.00007) is a local reject - policy drop or an unparseable target - never real reachability. A real TCP handshake over the tailnet lands in the milliseconds.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "probe_duration_seconds{job=~\"blackbox-simplex-.*\"}",
+                      "legendFormat": "{{ job }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Probe itself is being scraped (up)",
+                  "description": "Whether the blackbox probe job runs at all. Distinct from probe_success: a probe that never fires is a silent hole, and only up/absent can see it.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 0, "y": 8},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "up{job=~\"blackbox-simplex-.*\"}",
+                      "legendFormat": "{{ job }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Pods ready",
+                  "description": "kube-state-metrics readiness for the simplex namespace. The relay is stateless in the Deployment sense; a restart costs no identity because the fingerprint and the store live on the data claim.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 8, "y": 8},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "kube_pod_status_ready{namespace=\"simplex\",condition=\"true\"}",
+                      "legendFormat": "{{ pod }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Container restarts",
+                  "description": "A restart is harmless for identity, not for availability: every reconnect costs clients a session retry. A rising counter with probe_success at 1 is a workload to look at, not an outage.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 16, "y": 8},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "kube_pod_container_status_restarts_total{namespace=\"simplex\"}",
+                      "legendFormat": "{{ pod }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Memory working set (28.7 MB / 29.6 MB measured)",
+                  "description": "Both daemons are tiny: measured at 28.7 MB RSS for smp and 29.6 MB for xftp (docs/research/simplex-relay-workload-analysis.md). A working set an order of magnitude above that is a leak, not normal variation.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 7, "w": 12, "x": 0, "y": 14},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "container_memory_working_set_bytes{namespace=\"simplex\",container=~\"smp|xftp\"}",
+                      "legendFormat": "{{ container }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Firing alerts",
+                  "description": "SimplexRelayDown, SimplexRelayFlapping and the two synthetic probe rules. Proven in both directions on 2026-11-26: scaling smp to 0 fires SimplexRelayDown within 300s and restoring it resolves the alert by 360s.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 7, "w": 12, "x": 12, "y": 14},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "ALERTS{alertname=~\"Simplex.*|SyntheticSimplex.*\",alertstate=\"firing\"}",
+                      "legendFormat": "{{ alertname }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Synthetic probes blind (fleet context)",
+                  "description": "Fleet-wide census, recorded by the synthetic.coverage rule group. Measured 2026-11-26: 45 of 54 probe series read 0, every one with a microsecond duration - default-deny egress, not a dead endpoint. The relay's own two probes are in the healthy minority, which is what a working lane looks like on this plane.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 7, "w": 24, "x": 0, "y": 21},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "athanor:synthetic_probes_blind:count",
+                      "legendFormat": "blind",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "athanor:synthetic_probes_total:count",
+                      "legendFormat": "total",
                       "datasource": {"type": "prometheus", "uid": "${datasource}"}
                     }
                   ]
@@ -713,6 +888,1183 @@ spec:
               ]
             }
 
+        # Jev shadow router T3 collection curve (docs/conventions/ntfy-pipeline-decisions.md D1).
+        # The producer lives on the host and pushes these gauges via the
+        # VictoriaMetrics import API, all series labelled source="jev-shadow".
+        jev-shadow:
+          json: |
+            {
+              "title": "Jev shadow router (T3 collection)",
+              "uid": "jev-shadow",
+              "tags": [
+                "jev",
+                "shadow-router",
+                "host-agent"
+              ],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {
+                "from": "now-7d",
+                "to": "now"
+              },
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Pairs / decisions / actions (collection curve)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "jev_shadow_pairs_total",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "jev_shadow_decisions_total",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "jev_shadow_actions_total",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+        # Per-job CI metrics (odd/tasks/ci-job-metrics.md T4.4). Series come
+        # from the runner sidecar sampler over OTLP, so there is no scrape job
+        # and no exporter to point at. CPU-seconds are derived with
+        # integrate() over the cores gauge because a job container is
+        # short-lived: a cumulative counter would restart at zero and any
+        # increase() over it would be fiction.
+        ci-jobs:
+          json: |
+            {
+              "title": "CI jobs \u2014 per-job CPU and memory",
+              "uid": "ci-jobs",
+              "tags": ["ci", "forgejo", "jobs"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Jobs sampled now",
+                  "description": "Job containers the sampler is currently reading on the podman socket.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(forgejo_ci_sampler_jobs)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [{"color": "text", "value": null}]
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Sampler heartbeat",
+                  "description": "Red means the sidecar stopped pushing; the ForgejoCiSamplerSilent rule pages on the same series after 10m.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 8, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(forgejo_ci_sampler_heartbeat)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {"color": "red", "value": null},
+                          {"color": "green", "value": 1}
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "CPU cores per job (top 10)",
+                  "description": "Instantaneous cores, from the podman stats pre/post counter pair. A job that burns more than one core shows above 1.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 24, "x": 0, "y": 6},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(10, forgejo_ci_job_cpu_cores)",
+                      "legendFormat": "task {{ci_task_id}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 2,
+                        "showPoints": "never"
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Memory working set per job (top 10)",
+                  "description": "cgroup usage minus inactive file cache, so page cache does not masquerade as job memory.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 24, "x": 0, "y": 15},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(10, forgejo_ci_job_memory_working_set_bytes)",
+                      "legendFormat": "task {{ci_task_id}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "bytes",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 2,
+                        "showPoints": "never"
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "CPU-seconds per job (10m window)",
+                  "description": "integrate() over the cores gauge: the honest CPU-time of a short-lived job container, which a cumulative counter cannot express.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 24, "x": 0, "y": 24},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (ci_task_id) (integrate(forgejo_ci_job_cpu_cores[10m]))",
+                      "legendFormat": "task {{ci_task_id}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "s",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 2,
+                        "showPoints": "never"
+                      }
+                    },
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
+        # Gateway-Envoy upstream leg (odd/tasks/cilium-envoy-ejection.md T5, S8;
+        # extended 2026-11-12 with the timeout leg: odd/tasks/forgejo-observability.md T4).
+        # The five counters that name a stall, one panel each, with the exprs
+        # of alerts-rules/envoy-upstream-rules.yaml copied verbatim (only
+        # whitespace collapsed to one line: matcher, rate window and operator
+        # are the rule's own). Timescale stays 6h so the ~1-minute episode of
+        # 2026-11-11 stays visible; there is no measured baseline yet, so no
+        # panel carries a threshold line.
+        gateway-envoy-upstream:
+          json: |
+            {
+              "title": "Gateway Envoy upstream",
+              "uid": "gateway-envoy-upstream",
+              "tags": ["cilium", "envoy", "gateway", "upstream"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Refused requests \u2014 no healthy upstream",
+                  "description": "Answers: is the Gateway refusing requests because every endpoint in this cluster is unhealthy? cx_none_healthy counts requests Envoy refused, never connections it attempted. The expression keeps the rule's own '> 0' filter, so an empty panel means no refusal in the window \u2014 read it next to the heartbeat panel, never alone.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_none_healthy{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream 5xx \u2014 backend answered an error",
+                  "description": "Answers: is the backend behind this Gateway cluster answering 5xx? This is the upstream leg (what the backend returned to Envoy), not the downstream 5xx arm in cilium-rules.yaml.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_5xx{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream connect failures \u2014 SYN never completed",
+                  "description": "Answers: are Envoy's SYNs to the backend never completing? cx_connect_fail is the counter whose absence made the 2026-11-02 stall invisible; when it moves, the ladder is gateway-upstream-triage steps 3-6, not the app.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_connect_fail{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream reply timeouts \u2014 deadline missed",
+                  "description": "Answers: did the backend connect but answer too late? rq_timeout is the counter behind self-healing `connection timeout` episodes (the ~10s forgejo stalls). Needs the extended keep-list in scrape-envoy.yaml; an empty panel with a live heartbeat means no timeouts in the window.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 18},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_timeout{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream connect timeouts \u2014 SYN never established",
+                  "description": "Answers: are Envoy's connection attempts timing out before establishing? cx_connect_timeout names the connect-attempt leg, distinct from cx_connect_fail. Same keep-list dependency as the rq_timeout panel.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 18},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_connect_timeout{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "envoy metrics scrape heartbeat",
+                  "description": "Answers: is envoy metrics collection alive? Zero or an empty panel means every envoy_* panel above is blind by construction, not healthy \u2014 the CiliumEnvoyScrapeDown alert pages on this same series after 10m.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "up{job=\"cilium-envoy\"}",
+                      "legendFormat": "{{instance}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
+        # FQDN egress (odd/tasks/fqdn-egress-observability.md S1/S2): the L7
+        # path that fails silently. Labels are the ones the agent actually
+        # emits (`proxy_type` + `rule`, measured 2026-11-13) - not `type`.
+        # Panel 2 is the incident signature: selectors > 0 with identities at
+        # 0 means the cache drained; panel 1 stays flat at zero through it.
+        fqdn-egress:
+          json: |
+            {
+              "title": "FQDN egress (DNS proxy + canary)",
+              "uid": "fqdn-egress",
+              "tags": ["cilium", "fqdn", "egress", "dns"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "refresh": "1m",
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "FQDN proxy responses (rate)",
+                  "description": "Answers: is the FQDN proxy processing DNS responses at all? received is what the proxy saw, forwarded what it passed, denied what policy refused. All three flat at zero with selectors loaded is the missing-redirect signature - not health.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(rate(cilium_policy_l7_total{proxy_type=\"fqdn\",rule=\"received\"}[5m]))",
+                      "legendFormat": "received",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(rate(cilium_policy_l7_total{proxy_type=\"fqdn\",rule=\"forwarded\"}[5m]))",
+                      "legendFormat": "forwarded",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "sum(rate(cilium_policy_l7_total{proxy_type=\"fqdn\",rule=\"denied\"}[5m]))",
+                      "legendFormat": "denied",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "FQDN selectors vs fqdn identities",
+                  "description": "Answers: are the toFQDNs selectors still programmed while their identities disappear? Selectors above zero with identities at zero is the drained cache - the state that blackholes allowed FQDNs silently.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(cilium_fqdn_selectors)",
+                      "legendFormat": "selectors",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(cilium_identity_label_sources{source=\"fqdn\"})",
+                      "legendFormat": "fqdn identities",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Identity label sources by source",
+                  "description": "Answers: which identity sources carry the cache? fqdn is the one the egress policies depend on; a collapse across every source instead points at the ipcache, not at DNS.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (source) (cilium_identity_label_sources)",
+                      "legendFormat": "{{source}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Canary seconds since last success",
+                  "description": "Answers: does an allowed FQDN resolve and fetch end to end? The */5 CronJob runs getent + curl under its own CNP; no successful timestamp (or one older than 900s) is the end-to-end failure, and an empty panel means no canary is reporting at all.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "time() - kube_cronjob_status_last_successful_time{namespace=\"victoriametrics\",cronjob=\"fqdn-egress-canary\"}",
+                      "legendFormat": "seconds",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "s",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {"color": "green", "value": null},
+                          {"color": "red", "value": 900}
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+        node-host:
+          json: |
+            {
+              "title": "Node host - hardware level resources",
+              "uid": "node-host",
+              "tags": ["node", "hardware", "host", "node-exporter"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "refresh": "30s",
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "CPU busy",
+                  "description": "Answers: what share of total CPU time is non-idle across all cores?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Load (1m)",
+                  "description": "Answers: how many threads are runnable or waiting right now?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_load1",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Memory used",
+                  "description": "Answers: what share of RAM is not available to new work?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Uptime",
+                  "description": "Answers: how long ago did this node boot?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "time() - node_boot_time_seconds",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "s"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "CPU busy % (total)",
+                  "description": "Answers: is the busy share a spike or a sustained climb over 6h?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 6},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100",
+                      "legendFormat": "busy",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Load vs threads",
+                  "description": "Answers: does runnable pressure exceed the thread count of this 12-thread node?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 6},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_load1",
+                      "legendFormat": "load1",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "node_load5",
+                      "legendFormat": "load5",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "count(node_cpu_seconds_total{mode=\"idle\"})",
+                      "legendFormat": "threads",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Memory",
+                  "description": "Answers: is RAM growth used, cached, or leaking into swap pressure?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 15},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
+                      "legendFormat": "used",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "node_memory_Cached_bytes + node_memory_Buffers_bytes",
+                      "legendFormat": "cache+buffers",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "node_memory_MemAvailable_bytes",
+                      "legendFormat": "available",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "bytes"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Swap used",
+                  "description": "Answers: is the box paging at all (4.1G full swap was the ci-cache precedent)?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 15},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes",
+                      "legendFormat": "swap used",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "bytes"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Pressure stalls (PSI)",
+                  "description": "Answers: are tasks stalled waiting on CPU, memory, or IO right now?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 24},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "rate(node_pressure_cpu_waiting_seconds_total[5m])",
+                      "legendFormat": "cpu",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "rate(node_pressure_memory_waiting_seconds_total[5m])",
+                      "legendFormat": "memory",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "rate(node_pressure_io_waiting_seconds_total[5m])",
+                      "legendFormat": "io",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Processes by state",
+                  "description": "Answers: is the process table growing in running, sleeping, or zombie states?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 24},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_processes_state",
+                      "legendFormat": "{{state}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Disk free % by mountpoint",
+                  "description": "Answers: which real filesystem is closest to full (same expr family as the disk alert)?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 33},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 * node_filesystem_avail_bytes{fstype=~\"ext4|xfs|btrfs\"} / node_filesystem_size_bytes{fstype=~\"ext4|xfs|btrfs\"}",
+                      "legendFormat": "{{mountpoint}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Disk IO",
+                  "description": "Answers: is disk throughput reads, writes, or saturated io time?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 33},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(rate(node_disk_read_bytes_total[5m]))",
+                      "legendFormat": "read",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(rate(node_disk_written_bytes_total[5m]))",
+                      "legendFormat": "written",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "Bps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Network RX/TX",
+                  "description": "Answers: what is the host pushing through its physical interfaces (no lo, veth, cilium)?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 42},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(rate(node_network_receive_bytes_total{device!~\"lo|veth.*|cilium.*\"}[5m]))",
+                      "legendFormat": "rx",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|cilium.*\"}[5m]))",
+                      "legendFormat": "tx",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "Bps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Thermals (hwmon)",
+                  "description": "Answers: which sensor is hottest on the die right now?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 42},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_hwmon_temp_celsius",
+                      "legendFormat": "{{chip}} {{sensor}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "celsius"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Top pods by CPU (cAdvisor)",
+                  "description": "Answers: which 15 pods burn the most CPU across all 29 namespaces?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 51},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(15, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{job=\"kubelet-cadvisor\", container!=\"\"}[5m])))",
+                      "legendFormat": "{{namespace}}/{{pod}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Top pods by memory (cAdvisor)",
+                  "description": "Answers: which 15 pods hold the most working set across all 29 namespaces?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 51},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(15, sum by (namespace, pod) (container_memory_working_set_bytes{job=\"kubelet-cadvisor\", container!=\"\"}))",
+                      "legendFormat": "{{namespace}}/{{pod}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "bytes"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Host-plane guard (textfile)",
+                  "description": "Answers: is the cilium pre-mangle guard still reporting through the textfile collector?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 12, "x": 0, "y": 60},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "cilium_pre_mangle_guard_in_place",
+                      "legendFormat": "in place",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Filesystems reporting",
+                  "description": "Answers: how many real filesystems does node-exporter see?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 12, "x": 12, "y": 60},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "count(node_filesystem_avail_bytes{fstype=~\"ext4|xfs|btrfs\"})",
+                      "legendFormat": "filesystems",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
+        # Longhorn plane (odd/tasks/longhorn-plane-review.md T2, S2): the
+        # low-level volume-data view the Grafana seed lacked. Every expr below
+        # rides a series this repo can SHOW exists — the five families the
+        # `longhorn-rules` VMRule already evaluates (volume robustness, volume
+        # capacity/actual size, node storage capacity/available, backup-target
+        # availability, all at /metrics on `longhorn-backend`) plus `up` for the
+        # scrape heartbeat. Nothing here is a guessed series name: the rule file
+        # is the in-repo evidence, and docs/guides/grafana-dashboards.md rule 5
+        # forbids thresholds without a measured baseline, so no panel carries a
+        # red line (the alert rules own the firing).
+        #
+        # Volume STATE inventory (attached/detached), per-volume snapshot and
+        # backup age, and recurring-job group-membership drift are NOT panels:
+        # no verified series exists for them in Longhorn 1.12 /metrics (see the
+        # N/A block at the bottom of
+        # infrastructure/controllers/core/storage/longhorn/base/observability/rule.yaml,
+        # which also carries the one-shot read that would promote each). Those
+        # families stay watcher-sourced from scripts/check-longhorn-health.sh
+        # (ATTACHED-INVENTORY / SNAPSHOT-STALE / BACKUP-STALE / GROUP-DRIFT) and
+        # are named in this dashboard's description instead of being invented
+        # as PromQL that would evaluate empty forever and read as health.
+        longhorn-plane:
+          json: |
+            {
+              "title": "Longhorn plane \u2014 volumes, capacity, headroom",
+              "uid": "longhorn-plane",
+              "description": "Answers: what state are the Longhorn volumes in, how full is each one, and does the node still have scheduling headroom? Panels use ONLY series with in-repo evidence in the longhorn-rules VMRule (longhorn_volume_robustness, longhorn_volume_capacity_bytes, longhorn_volume_actual_size_bytes, longhorn_node_storage_capacity_bytes, longhorn_node_storage_available_bytes, longhorn_backup_target_available, all from longhorn-backend /metrics) plus `up` for the scrape heartbeat. WATCHER-SOURCED, deliberately NOT panels because Longhorn 1.12 exports no verified series for them: the volume-state inventory (attached vs detached), per-volume snapshot and backup freshness, and recurring-job group-membership drift. Those are covered by scripts/check-longhorn-health.sh (ATTACHED-INVENTORY, SNAPSHOT-STALE, BACKUP-STALE, GROUP-DRIFT) and the promotion read for each family is recorded in the N/A block of infrastructure/controllers/core/storage/longhorn/base/observability/rule.yaml. Do not add a panel for one of those families until that read returns series.",
+              "tags": ["longhorn", "storage", "volume"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-24h", "to": "now"},
+              "refresh": "1m",
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Volumes by robustness",
+                  "description": "Answers: how many volumes sit in each robustness class over time? longhorn_volume_robustness is 1 per volume for its CURRENT class, so a per-class sum is the fleet census; anything sitting in faulted above 0 is the LonghornVolumeFaulted state, and degraded the single-replica state. Only volumes that report are counted \u2014 see the heartbeat panel before reading a drop as volumes disappearing.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (robustness) (longhorn_volume_robustness)",
+                      "legendFormat": "{{robustness}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {"mode": "none"}
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Volumes reporting volume metrics",
+                  "description": "Answers: for how many volumes is the manager actually emitting? Read it against the watcher's volumes_total (its DETAIL line, straight from the Volume CRs): a lower count here is a COLLECTOR gap, not fewer volumes, and the LonghornVolumeMetricsAbsent absence arm pages on this same family after 10m.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 4, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "count(longhorn_volume_robustness)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Backup target available",
+                  "description": "Answers: can Longhorn reach the S3 backup target right now? 0 means backups cannot ship, so the offsite copy \u2014 the only one that survives this single disk \u2014 is not being written. LonghornBackupTargetStoreDown and the LonghornBackupTargetMetricsAbsent arm both ride this series.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 4, "x": 16, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "longhorn_backup_target_available",
+                      "legendFormat": "{{backup_target}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Node storage headroom (raw pair)",
+                  "description": "Answers: what share of the node disk does Longhorn still show as available? This is the raw available/capacity pair, NOT the replica-scheduling gate: replicas are scheduled against (maximum \u2212 reserved) \u2212 scheduled, which the watcher computes from the Node CR and reports as HEADROOM-LOW. Headroom ran out ~30GB before the 2026-11-13 faulted-volume incident while this ratio still looked comfortable \u2014 read it next to that verdict, never alone.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 4, "x": 20, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "longhorn_node_storage_available_bytes / clamp_min(longhorn_node_storage_capacity_bytes, 1)",
+                      "legendFormat": "{{node}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percentunit"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Per-volume actual usage vs capacity",
+                  "description": "Answers: which volume is closest to its own capacity? Same pair as LonghornVolumeStorageFillingUp (actual size / capacity). A volume missing from this panel is not empty \u2014 it is not reporting; cross-check the count panel and the heartbeat before concluding anything about it.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "longhorn_volume_actual_size_bytes / clamp_min(longhorn_volume_capacity_bytes, 1)",
+                      "legendFormat": "{{volume}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {"mode": "none"}
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "longhorn-backend scrape heartbeat",
+                  "description": "Answers: is the manager /metrics endpoint answering at all? Zero or an empty panel means every panel above is blind by construction, not healthy \u2014 LonghornManagerDown pages on this series, and the three absent() arms in longhorn.blindspot.alerts cover the other failure mode: the target stays green while a collector stops emitting.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "up{job=\"longhorn-backend\"}",
+                      "legendFormat": "{{instance}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
+    # OIDC client credential for identity_providers.oidc.clients[grafana] on
+    # Authelia. Env only — never inline in grafana.ini — so no material reaches
+    # git or the rendered ConfigMap (ADR-088). Grafana maps every
+    # GF_AUTH_GENERIC_OAUTH_* variable onto the [auth.generic_oauth] section.
+    envValueFrom:
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+        secretKeyRef:
+          name: grafana-secrets
+          key: client_secret
+
+    # T12 (S11): the bridge behind `hostAliases` presents a leaf from the
+    # internal PKI, so the container must trust it or every server-side OIDC
+    # call dies on `x509: certificate signed by unknown authority`. The
+    # namespace carries `trust.athanor.io/root-ca: "true"` (namespace.yaml),
+    # so trust-manager materialises Secret `athanor-homelab-root-ca-bundle`
+    # (key `ca.crt`) here (ADR-070). The image is distroless — no shell, no
+    # package manager — so the pod spec is the ONLY lever: Go reads
+    # SSL_CERT_FILE at process start. Chart keys used, verified against
+    # 13.2.7 `values.yaml`: `env` (:642, a plain map) and `extraSecretMounts`
+    # (:691-698; mount at `templates/_pod.tpl:1384-1389`, volume at
+    # `_pod.tpl:1704-1725`). The whole Secret is mounted as a DIRECTORY so the
+    # bundle's key stays the file name the path names — matching the retrofit
+    # every other labeled namespace uses
+    # (`/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt`).
+    env:
+      SSL_CERT_FILE: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+    extraSecretMounts:
+      - name: ca-bundle
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        secretName: athanor-homelab-root-ca-bundle
+        readOnly: true
+        defaultMode: 420
+
     grafana.ini:
       # Server identity for the internal Gateway route (S6/S7):
       # `domain` is the host Grafana expects (cookie scope, CSRF origin)
@@ -727,3 +2079,38 @@ spec:
         check_for_updates: false
       log:
         mode: console
+      # ADR-119 §8 step 2: native OIDC against the identity plane, with the
+      # native login left enabled (Grafana also has local admin) so the failure
+      # mode stays "log in the old way". All three legs are
+      # `https://auth.athanor.local` on purpose — the browser is redirected to
+      # the public auth_url, and the two server-side legs reach the SAME name
+      # through the in-cluster TLS bridge because `hostAliases` above points it
+      # at 10.43.250.10 inside this pod only.
+      #
+      # T12 (S11) — the server-side legs used to be plain HTTP against
+      # `authelia-authelia.authelia.svc.cluster.local:9091` and Authelia
+      # answered 400 at the token endpoint: `invalid X-Forwarded-Proto header
+      # value 'http'`. Authelia derives the OIDC issuer from
+      # X-Forwarded-Proto, so a plain-HTTP call advertises an issuer the client
+      # never registered and the exchange fails AFTER the browser leg already
+      # succeeded — the whole login breaks one hop after it looks like it
+      # worked. Measured on Forgejo in exactly this situation; the fix is the
+      # same shape Forgejo's OIDC client uses (TLS bridge + `hostAliases` +
+      # `SSL_CERT_FILE` at the trust-manager bundle).
+      auth.generic_oauth:
+        enabled: true
+        name: Authelia
+        allow_sign_up: true
+        client_id: grafana
+        scopes: openid profile email groups
+        auth_url: https://auth.athanor.local/api/oidc/authorization
+        token_url: https://auth.athanor.local/api/oidc/token
+        api_url: https://auth.athanor.local/api/oidc/userinfo
+        # The IdP answers `sub`, `preferred_username`, `name`, `email`, `groups`.
+        login_attribute_path: preferred_username
+        name_attribute_path: name
+        email_attribute_path: email
+        # No JMESPath role mapping exists to assert: keep the org role the user
+        # is assigned and never grant Grafana admin from a token claim.
+        skip_org_role_sync: true
+        allow_assign_grafana_admin: false

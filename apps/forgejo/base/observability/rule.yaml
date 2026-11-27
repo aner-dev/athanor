@@ -33,3 +33,4 @@ spec:
           annotations:
             summary: "Forgejo HTTP blackbox probe failed"
             description: "Synthetic HTTP health check via Blackbox Exporter for Forgejo has failed for more than 3m."
+

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+#MISE description="Run the pre-PR conformance checklist (fail-closed; INCOMPLETE, never PASS, without a declared cluster lane)"
+#
+# The pre-PR testing phase entrypoint. Contract: odd/tasks/testing-harness.md
+# S1/S2/S3 (the phase is mandatory before PR creation, the checklist is fixed,
+# every probe has an offline or k3d command and never promises green without a
+# cluster). Lane order: docs/conventions/verifier-registry.md § "Where the
+# testing contract runs".
+#
+# A thin wrapper on purpose: it owns no checklist, no probe and no cluster
+# probing. `scripts/check-testing-contract.sh` is the SSOT for what executes and
+# is fail-closed — a missing tool, a missing inventory or a probe that cannot run
+# is never a silent pass.
+#
+# Cluster access is DECLARED, never discovered, and this wrapper never declares
+# it: `CONFORMANCE_CLUSTER` passes through from the lane (default `none`, set by
+# the script). The wrapper sets no KUBECONFIG, reads no kubeconfig, performs zero
+# cluster reads and never looks for a cluster. Since T2 removed the global
+# `[env] KUBECONFIG` from mise.toml (odd/tasks/mise-cluster-target.md S2) nothing
+# injects a live kubeconfig here either: whatever the caller's shell exported
+# reaches the child scripts unchanged, which is what lets their target guards see
+# the lane instead of a mise-pinned prod kubeconfig. So this task declares no
+# target of its own and carries no `[tasks."testing:contract".env]` block — the
+# behavioural probes' targets belong to the child scripts, whose guards T3/S3
+# folds into one shared helper. Running it in a bare worktree
+# therefore yields INCOMPLETE (exit 2) — the honest verdict, not a pass. Only the
+# k3d step of the lane may export `CONFORMANCE_CLUSTER=k3d`, and post-merge live
+# testing may export `live`.
+#
+# Exit codes are the script's and propagate unchanged, so a lane step can branch
+# on them: 0 PASS | 1 FAIL | 2 INCOMPLETE | 3 usage (also `--help`).
+#
+# Arguments are forwarded verbatim, which mise requires after `--`:
+#   mise run testing:contract               # the lane's verdict, no args
+#   mise run testing:contract -- --help     # the runner's own usage text
+# (bare `mise run testing:contract --help` is mise's task help, not the runner's.)
+
+set -euo pipefail
+
+exec scripts/check-testing-contract.sh "$@"

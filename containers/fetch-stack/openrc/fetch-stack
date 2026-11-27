@@ -1,0 +1,50 @@
+#!/sbin/openrc-run
+# shellcheck shell=sh
+# OpenRC service for the operator fetch stack (Artix, no systemd).
+# Starts/stops the rootless podman containers as the operator user.
+# Quadlets (*.container) need systemd and are ignored on this host.
+#
+# Human install (root, once):
+#   doas cp openrc/fetch-stack /etc/init.d/fetch-stack \
+#     && doas chmod +x /etc/init.d/fetch-stack \
+#     && doas rc-update add fetch-stack default \
+#     && loginctl enable-linger aner
+# Lingering is required: rootless podman needs a user manager at boot.
+# Ordering: tailscaled must be up first — pasta snapshots host resolvers at
+# container start (2026-11-10 race: 1s gap → 10s DNS → CRW 500s).
+# Cron `@reboot podman start searxng crw` stays as fallback until then.
+
+# shellcheck disable=SC2034 # consumed by rc-service, not by this script
+description="Operator fetch stack: searxng (L3) + crw (L2 + search), rootless podman"
+
+# Account owning the rootless containers. Ports must match the quadlets
+# and smoke.sh (crw :3001 — :3000 is the forgejo port-forward; searxng :8080).
+FETCH_USER="aner"
+
+# Directory of this service file (set by OpenRC) — create.sh lives beside it.
+HERE="${RC_SERVICE_DIR:-/etc/init.d}"
+
+depend() {
+	need localmount net-online tailscaled
+	# NOTE (2026-11-11): no `after k3s` — with local's `after *` + k3s's
+	# `need local` it forms a local→fetch-stack→k3s→local cycle and OpenRC
+	# breaks k3s's `need local` (rc.log: `cannot start k3s as local
+	# would not start`). fetch-stack is rootless podman, needs no k3s.
+}
+
+start() {
+	ebegin "Starting fetch-stack (searxng, crw) as ${FETCH_USER}"
+	# create.sh is idempotent: it creates the bridge network and any missing
+	# container, then starts what is stopped. CRW needs CRW_SEARCH__SEARXNG_URL
+	# and both must share the network, so a bare `podman start` is not enough
+	# after a container is deleted.
+	su -s /bin/sh "${FETCH_USER}" -c \
+		"XDG_RUNTIME_DIR=/run/user/\$(id -u) \"$HERE/create.sh\""
+	eend $?
+}
+
+stop() {
+	ebegin "Stopping fetch-stack (searxng, crw)"
+	su -s /bin/sh "${FETCH_USER}" -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) /usr/bin/podman stop searxng crw'
+	eend $?
+}

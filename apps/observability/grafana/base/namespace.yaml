@@ -5,6 +5,14 @@ metadata:
   labels:
     # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
     athanor.io/network-zone: "observability"
+    # Internal CA trust (ADR-070, label-gated, T12/S11): trust-manager's
+    # Bundle `athanor-homelab-root-ca-bundle` targets namespaces carrying this
+    # label, so Secret `athanor-homelab-root-ca-bundle` (key `ca.crt`) appears
+    # here and the Grafana Deployment mounts it at
+    # /etc/trust-manager/bundles/athanor-homelab-root-ca for SSL_CERT_FILE.
+    # Needed because the OIDC token + userinfo legs dial the in-cluster TLS
+    # bridge (`auth.athanor.local` -> 10.43.250.10:443) over HTTPS.
+    trust.athanor.io/root-ca: "true"
     # --- 2. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"

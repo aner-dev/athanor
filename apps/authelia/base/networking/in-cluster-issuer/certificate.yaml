@@ -1,0 +1,59 @@
+# A copy of the internal issuance, restricted to the names this endpoint
+# answers. Mirror of the per-namespace precedent
+# (apps/observability/ntfy/production/security/certificate-ntfy-tls.yaml:27-52:
+# same ClusterIssuer, ECDSA P-256, 720h duration + 168h renewBefore) with two
+# deliberate reductions:
+#   * Three explicit dnsNames, not a wildcard: `auth.athanor.local` (the OIDC
+#     issuer) plus `forgejo.athanor.local` and `registry.athanor.local`, the
+#     two names the same bridge now serves for Forgejo's ROOT_URL Bearer realm
+#     (odd/tasks/forgejo-registry-in-cluster-bridge.md S1/S3, L2-L3). source-
+#     controller dials the advertised realm over TLS, so both names must be on
+#     the leaf certificate or the handshake fails before any HTTP is sent.
+#   * `server auth` only (no `client auth`): the proxy terminates TLS, it never
+#     authenticates as a client to anything. Issuer and key algorithm stay as
+#     they were — this is a SAN extension of the existing bridge, not a new PKI.
+# The ClusterIssuer's PKI role caps the issued lifetime at 720h; asking for more
+# re-issues forever and rolls the Deployment on every reconcile.
+#
+# No key material here, and none in git (S6): this document is only the
+# *request*; cert-manager writes the key + chain into Secret
+# `authelia-in-cluster-tls`, which the Deployment mounts read-only at /etc/tls.
+# Revert: delete this file + its kustomization.yaml entry.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: authelia-in-cluster-issuer-tls
+spec:
+  secretName: authelia-in-cluster-tls
+  commonName: "auth.athanor.local"
+  dnsNames:
+    - "auth.athanor.local"
+    # S1/S3: same bridge, no second Service or certificate. The ROOT_URL realm
+    # is advertised as https://forgejo.athanor.local, and the OCI registry name
+    # is consumed as registry.athanor.local; both resolve to this pod's IP.
+    - "forgejo.athanor.local"
+    - "registry.athanor.local"
+
+  duration: 720h
+  renewBefore: 168h
+
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-pki-issuer
+
+  secretTemplate:
+    # The namespace already carries reloader.stakater.com/auto: "true"
+    # (../namespace.yaml); the annotation is repeated on the Secret so the
+    # rollout pair is visible where the rotation happens rather than inferred
+    # from the namespace (ntfy precedent).
+    annotations:
+      reloader.stakater.com/auto: "true"
+
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+
+  usages:
+    - server auth

@@ -15,13 +15,13 @@ and the per-workload scrape objects under `apps/**` and
 | Active series ceiling | **50 000** | `vm_active_series` on VMSingle | `MetricsCardinalityCeiling` rule (warning, 15m) |
 | Retention | **3 months** | `retentionPeriod` on the VMSingle | the VMSingle itself |
 | Storage | 20Gi PVC, alert at **85%** | the VMSingle PVC | `MetricsStorageNearFull` rule (warning, 10m) |
-| Backup | daily 03:00, RPO **24h**, alert at **25h** | the `vm-backup-athanor` CronJob | `MetricsBackupStale` rule (critical, 15m) |
+| Backup | daily 03:00, RPO **24h**, alert at **25h** | the `vm-backup-athanor` CronJob | `MetricsBackupNeverSucceeded` / `MetricsBackupStale` / `MetricsBackupCronJobMissing` rules (critical, 15m) |
 
 The series ceiling is a **memory** budget, not a vanity metric: VMSingle
 keeps its index in RAM, and a 128Mi limit already OOM-killed it once
 (2026-10-10). More series means a bigger index means a shorter time to the
 next kill. 50 000 is the number this cluster can hold inside the budget
-the VMSingle manifest requests (512Mi request / 2Gi limit).
+the VMSingle manifest requests (1536Mi request / 3Gi limit).
 
 ## 2. Where the number comes from
 
@@ -89,7 +89,9 @@ A drop is a **reviewed change**, in this order:
 |---|---|---|---|
 | `MetricsCardinalityCeiling` | `vm_active_series > 50000` | warning | `plane-coverage-rule.yaml` |
 | `MetricsStorageNearFull` | `kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes > 0.85` | warning | `plane-coverage-rule.yaml` |
-| `MetricsBackupStale` | `time() - kube_cronjob_status_last_successful_time{...} > 90000` (+ absent arm) | critical | `plane-coverage-rule.yaml` |
+| `MetricsBackupNeverSucceeded` | `time() - kube_cronjob_created{...} > 90000` **unless** a `last_successful_time` series exists | critical | `plane-coverage-rule.yaml` |
+| `MetricsBackupStale` | `time() - kube_cronjob_status_last_successful_time{...} > 90000` — **no `absent()` arm**: absence is the previous rule's job | critical | `plane-coverage-rule.yaml` |
+| `MetricsBackupCronJobMissing` | `absent(kube_cronjob_created{...})` — deleting the CronJob must not mute the backup alerts | critical | `plane-coverage-rule.yaml` |
 | `KubeStateMetricsDown` | `up{job="kube-state-metrics"} == 0 or absent(...)` | critical | `platform-substrate-rule.yaml` |
 
 The storage and backup rules read kube-state-metrics series: while

@@ -23,27 +23,29 @@ operación real con fecha — probar un write muta, así que los writes no se
 
 ## Qué path usa cada operación
 
-Dos paths, sin tercero (`forgejo-token-lifecycle.md`):
+Dos paths, sin tercero (`forgejo-token-lifecycle.md`, ADR-111):
 
-- **(a) Humano con password vía API** (default para scopes nuevos):
-  `POST /users/:name/tokens` con Basic auth **de password** — un token como
-  password es rechazado por diseño (privilege-escalation block). El agente
-  nunca puede mintear por este path: recibe solo el valor como env var de
-  sesión. Uso: rotación 90 d de `renovate-bot` (T5), cualquier scope fuera
-  de la matriz pre-aprobada.
-- **(b) Mint server-side acotado** (fase discovery, con sunset): `kubectl
-  exec -n forgejo deploy/forgejo-forgejo -- forgejo admin user
-  generate-access-token -u <user> -t <name> --scopes "<allowlist>" --raw`.
-  Solo dentro de la matriz pre-aprobada (`read:repository`, `read:issue`,
-  `write:issue`); `write:repository` está explícitamente excluido (push con
-  identidad admin es demasiado blast radius para mint desatendido). El
-  `renovate-bot` necesita exactamente ese scope → cae fuera de (b):
-  orden humana explícita o nada.
+- **(a) Mint del agente vía admin API** (default desde 2026-11-05):
+  `POST /api/v1/admin/users/{username}/tokens`, autenticado con el admin PAT
+  de OpenBao y **sin** Basic auth (verificado en v17.0.1). Se hace con
+  `mise run host:mint`: `request` imprime account/scopes/purpose/plan de DELETE
+  y un nonce, el humano dice sí y el ack queda en el Log del plan, `mint`
+  mintea. El techo por cuenta vive en `scripts/host-mint.manifest` (denegado por
+  defecto; `write:repository` solo donde la línea lo lista, hoy
+  `forgejo_admin`). El DELETE es `mise run host:revoke -- --account <cuenta>
+  --id <id>`, con el id de la línea de auditoría.
+- **(b) Humano con password vía API** (excepción): `POST /users/:name/tokens`
+  con Basic auth **de password** — un token como password es rechazado por
+  diseño (privilege-escalation block). Uso: cualquier scope fuera de todo techo
+  del manifest.
 
-Regla operativa: si la operación muta código o settings
-(`write:repository`) → path (a) humano. Si es `write:issue` (labels,
-comments) dentro de discovery → (b) con audit. Todo lo demás read →
-credencial existente, sin mint.
+**Retirado 2026-11-05:** el mint server-side con `kubectl exec -n forgejo deploy/forgejo-forgejo -- forgejo admin user generate-access-token`. La ruta admin de arriba
+entrega la misma capacidad sin write al cluster, sin pod fijado, y con un id
+que un DELETE puede usar.
+
+Regla operativa: el techo del manifest decide, no el operador de turno. Un
+scope que hace falta y no está en el techo es una orden humana primero (y una
+línea del manifest después), nunca un `--scopes` más ancho por conveniencia.
 
 ## Changelog `tea` → `gt` (qué cambió para las operaciones con token)
 

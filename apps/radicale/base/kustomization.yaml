@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - helm-release.yaml
+  - security/external-secret.yaml
+  # security/external-secret.yaml stays OUT until the contract ceremony converges
+  # (record k8s/radicale/radicale missing → ESO never Ready → Secret absent →
+  # pod ContainerCreating). Ceremony slice adds it here. See README.
+  - networking/cnp.yaml
+  - networking/reference-grant.yaml
+  - networking/route-http.yaml
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: radicale
+      app.kubernetes.io/part-of: decloud-stack

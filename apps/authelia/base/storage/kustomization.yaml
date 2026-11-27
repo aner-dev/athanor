@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Pin-free overlay (NOT under base/'s namespace pin): base/ pins
+# `namespace: authelia`, which would rewrite these longhorn-system jobs into
+# `authelia`, where Longhorn ignores them (pin-escape rule in
+# docs/conventions/longhorn-recurring-jobs.md; mold:
+# apps/headplane/base/storage/kustomization.yaml). Wired from
+# apps/authelia/production/kustomization.yaml alongside ../base:
+#   - ../base/storage
+resources:
+  - ./recurring-jobs.yaml

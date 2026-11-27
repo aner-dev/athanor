@@ -57,35 +57,34 @@ jobs:
 
       - name: Classify diff (semaforo)
         id: semaforo
+        env:
+          FORGEJO_API_URL: http://10.43.122.247:3000/api/v1
+          FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
         run: |
           # SSOT: docs/conventions/ocr-review-activation.md.
-          # In-step classifier (git diff + case on prefixes) on purpose:
-          # on.pull_request.paths is buggy/unverified on this Forgejo.
-          # Shallow single-ref checkouts lack origin/<base>, so fetch it
-          # first (depth-50 covers the diff; same Forgejo route checkout
-          # already uses, no new egress).
+          # File list comes from the PR files API, not git: shallow
+          # single-ref checkouts cannot merge-base reliably (depth races
+          # on a fast-moving trunk), while the API answer is exact.
+          # Cap 100 files (paginate later if a pilot PR ever exceeds it).
+          # The git fetch stays: the review step itself runs `git diff -U3`
+          # for comment anchors and needs both sides present (same Forgejo
+          # route checkout already uses, no new egress).
           set -euo pipefail
           BASE_REF="${{ github.base_ref }}"
           if [ -z "$BASE_REF" ]; then BASE_REF="main"; fi
-          # Shallow single-ref checkouts lack origin/<base>. One deep fetch
-          # (not a deepen loop: back-to-back fetches race the shallow file
-          # on a fast-moving main) — depth 400 covers days of trunk movement.
           git fetch --no-tags --depth=400 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-          # The checkout is depth-1 with no parents: merge-base also needs
-          # the HEAD side deepened. Same depth, same route, explicit fail
-          # message (silent set -e deaths cost a full CI cycle to diagnose).
           PR_NUMBER="${{ github.event.pull_request.number }}"
           if [ -n "$PR_NUMBER" ]; then
-            git fetch --no-tags --depth=400 origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head" || {
-              echo "::error::ocr semaforo: could not deepen PR head (offline? auth stripped?)" >&2
-              exit 1
-            }
+            git fetch --no-tags --depth=400 origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head"
+            FILES="$(curl -sSf -H "Authorization: token ${FORGEJO_TOKEN}" "${FORGEJO_API_URL}/repos/${{ github.repository }}/pulls/${PR_NUMBER}/files?limit=100" | grep -o '"filename":"[^"]*"' | cut -d'"' -f4)"
+          else
+            FILES=""
           fi
-          git merge-base "origin/${BASE_REF}" HEAD >/dev/null || {
-            echo "::error::ocr semaforo: no merge base after deep fetch (base=$BASE_REF). Investigate, do not silently skip." >&2
-            exit 1
-          }
-          ./scripts/classify-ocr-review.sh --base "origin/$BASE_REF" --head HEAD > /tmp/semaforo.env
+          if [ -z "$FILES" ]; then
+            printf 'class=green\neffort=low\nreason=no-pr-context-or-empty\n' > /tmp/semaforo.env
+          else
+            printf '%s\n' "$FILES" | ./scripts/classify-ocr-review.sh --files - > /tmp/semaforo.env
+          fi
           cat /tmp/semaforo.env
           CLASS="$(grep '^class=' /tmp/semaforo.env | cut -d= -f2)"
           EFFORT="$(grep '^effort=' /tmp/semaforo.env | cut -d= -f2)"
@@ -123,7 +122,7 @@ jobs:
           # Backend: OCR_BOT_TOKEN + OCR_GATEWAY_KEY are repo action secrets
           # (operator-owned, human-set). Single model until the bake-off
           # names a winner; Go endpoint is OpenAI-protocol.
-          FORGEJO_API_URL: https://forgejo.athanor.local/api/v1
+          FORGEJO_API_URL: http://10.43.122.247:3000/api/v1
           FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
           OCR_BOT_LOGIN: ocr-bot
           OCR_LLM_MODEL: glm-5.3-flash

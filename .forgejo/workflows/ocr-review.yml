@@ -20,7 +20,9 @@ on:
     types: [created]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.issue.number || github.ref }}
+  # Same idiom as pr-gate (2026-11-27: the github.issue.number variant
+  # produced zero runs — suspected creation-time expression failure).
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # No `permissions:` block on purpose: Forgejo ignores it and emits a caveat
@@ -80,7 +82,10 @@ jobs:
 
       - name: Green — record skip, no LLM call
         if: steps.semaforo.outputs.class == 'green'
-        run: echo "::notice::ocr review skipped (green: docs/tests/locks-only or review:skip). No tokens spent."
+        # Block scalar on purpose: an inline echo with colons broke
+        # Forgejo's workflow parser (server: mapping values, line 83).
+        run: |
+          echo '::notice::ocr review skipped (green: docs/tests/locks-only or review:skip). No tokens spent.'
 
       - name: Yellow/red — ocr review (SIGNAL)
         if: steps.semaforo.outputs.class != 'green'

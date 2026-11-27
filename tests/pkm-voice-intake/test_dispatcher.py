@@ -163,7 +163,10 @@ def prompt_for(record: dict[str, Any]) -> str:
     return (
         "Integrate this voice capture using the PKM vault harness: "
         f"{record['stub_ref']}. Follow AGENTS.md, evidence rules and private raw policy; "
-        f"raw source: {record['raw_ref']}."
+        f"raw source: {record['raw_ref']}. "
+        "Standing scoped grant (lane pkm-voice-intake, operator-approved): create or "
+        "modify markdown notes under 001 - captura/ only; anything else needs "
+        "explicit human approval."
     )
 
 
@@ -289,6 +292,60 @@ def test_session_artifact_marks_event_dispatched(tmp_path: Path) -> None:
     assert artifact.is_file()
     state = json.loads(harness.state.read_text(encoding="utf-8"))
     assert state["dispatched_ids"] == [ID_ONE]
+
+
+def test_artifact_outside_approved_roots_retains_event(tmp_path: Path) -> None:
+    # The artifact lands inside the watched capture tree but outside the
+    # custom-approved roots: retained for explicit human approval.
+    harness = Harness(tmp_path)
+    stub_rel = f"001 - captura/voice-inbox/{ID_ONE}.md"
+    stub = harness.pkm_root / stub_rel
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text("# stub\n", encoding="utf-8")
+    harness.add_event(identifier=ID_ONE, stub_ref=stub_rel)
+    artifact = stub.parent / "note.md"
+    env = harness.environment()
+    env["PKM_VOICE_TEST_ARTIFACT"] = str(artifact)
+
+    result = subprocess.run(
+        harness.command() + ["--approved-roots", "notes"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert result.returncode != 0, result.stderr
+    assert "status=outside_allowlist" in result.stderr
+    assert artifact.is_file()
+    if harness.state.exists():
+        state = json.loads(harness.state.read_text(encoding="utf-8"))
+        assert state["dispatched_ids"] == []
+
+
+def test_custom_approved_roots_are_honored(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    stub_rel = "notes/inbox.md"
+    stub = harness.pkm_root / stub_rel
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text("# stub\n", encoding="utf-8")
+    harness.add_event(identifier=ID_ONE, stub_ref=stub_rel)
+    artifact = stub.parent / "note.md"
+    env = harness.environment()
+    env["PKM_VOICE_TEST_ARTIFACT"] = str(artifact)
+
+    result = subprocess.run(
+        harness.command() + ["--approved-roots", "notes"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert artifact.is_file()
 
 
 def test_failed_pi_exit_leaves_event_undispatched(tmp_path: Path) -> None:

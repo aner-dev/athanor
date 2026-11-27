@@ -31,11 +31,21 @@ STATE_VERSION = 1
 
 PROMPT_TEMPLATE = (
     "Integrate this voice capture using the PKM vault harness: {stub_ref}. "
-    "Follow AGENTS.md, evidence rules and private raw policy; raw source: {raw_ref}."
+    "Follow AGENTS.md, evidence rules and private raw policy; raw source: {raw_ref}. "
+    "Standing scoped grant (lane pkm-voice-intake, operator-approved): create or "
+    "modify markdown notes under 001 - captura/ only; anything else needs "
+    "explicit human approval."
 )
 
 # Pi reads its credential through auth.json's !command. No token variable is
 # needed, so the child gets an allowlisted environment instead of os.environ.
+# Standing scoped grant (lane pkm-voice-intake, operator-approved):
+# sessions may create or modify markdown notes under these pkm-root-relative
+# roots only. Raw audio, vault outside the roots, and deletions are never
+# covered: anything else is retained for explicit human approval.
+APPROVED_ROOTS_DEFAULT = ("001 - captura",)
+
+
 CHILD_ENV_KEYS = (
     "HOME",
     "PATH",
@@ -223,18 +233,18 @@ def launch_pi(*, pi_bin: str, pkm_root: Path, identifier: str, prompt: str) -> i
     return completed.returncode
 
 
-def _dir_snapshot(directory: Path) -> dict[str, tuple[int, int]] | None:
+def _dir_snapshot(
+    pkm_root: Path, directory: Path
+) -> dict[str, tuple[int, int]] | None:
     """Fingerprint every file under a directory, recursively.
 
     Returns None when the directory cannot be read: the caller then skips
     verification instead of treating an unreadable root as proof of
-    nothing-happened. Keys are repo-style relative paths so renames and
-    moves inside the tree count as change.
+    nothing-happened. Keys are pkm-root-relative so they compare directly
+    against the approved-roots allowlist.
     """
     try:
-        files = sorted(
-            f for f in directory.rglob("*") if f.is_file()
-        )
+        files = sorted(f for f in directory.rglob("*") if f.is_file())
     except OSError:
         return None
     snapshot: dict[str, tuple[int, int]] = {}
@@ -243,11 +253,23 @@ def _dir_snapshot(directory: Path) -> dict[str, tuple[int, int]] | None:
             stat = entry.stat()
         except OSError:
             continue
-        snapshot[str(entry.relative_to(directory))] = (
-            stat.st_mtime_ns,
-            stat.st_size,
-        )
+        try:
+            key = str(entry.relative_to(pkm_root))
+        except ValueError:
+            key = entry.name
+        snapshot[key] = (stat.st_mtime_ns, stat.st_size)
     return snapshot
+
+
+def _is_under(relpath: str, approved_roots: tuple) -> bool:
+    """True when a snapshot-relative path falls inside an approved root."""
+    for root in approved_roots:
+        root = root.strip().strip("/")
+        if not root or root == ".":
+            return True
+        if relpath == root or relpath.startswith(root + "/"):
+            return True
+    return False
 
 
 def _watch_dir(pkm_root: Path, stub_ref: str) -> Path | None:
@@ -274,6 +296,7 @@ def process_events(
     state: State,
     state_path: Path,
     pkm_root: Path,
+    approved_roots: tuple = APPROVED_ROOTS_DEFAULT,
     pi_bin: str | None,
     dry_run: bool,
 ) -> bool:
@@ -376,7 +399,11 @@ def process_events(
             assert pi_bin is not None
             prompt = PROMPT_TEMPLATE.format(stub_ref=stub_ref, raw_ref=raw_ref)
             watch_dir = _watch_dir(pkm_root, stub_ref)
-            before = _dir_snapshot(watch_dir) if watch_dir is not None else None
+            before = (
+                _dir_snapshot(pkm_root, watch_dir)
+                if watch_dir is not None
+                else None
+            )
             exit_code = launch_pi(
                 pi_bin=pi_bin,
                 pkm_root=pkm_root,
@@ -388,7 +415,7 @@ def process_events(
                 log_line(identifier, "failed", exit_code=exit_code)
                 return False
             after = (
-                _dir_snapshot(watch_dir)
+                _dir_snapshot(pkm_root, watch_dir)
                 if watch_dir is not None
                 else None
             )
@@ -397,6 +424,22 @@ def process_events(
                 # retain the event instead of recording a phantom dispatch.
                 log_line(identifier, "no_artifact", exit_code=exit_code)
                 return False
+            if before is not None:
+                changed = [
+                    path
+                    for path in after
+                    if path not in before or after[path] != before[path]
+                ]
+                outside = [
+                    path
+                    for path in changed
+                    if not _is_under(path, approved_roots)
+                ]
+                if outside:
+                    # Artifact outside the standing grant: retain for explicit
+                    # human approval instead of blessing it as dispatched.
+                    log_line(identifier, "outside_allowlist", path=outside[0])
+                    return False
 
             state.mark(identifier)
             state.offset = line_end
@@ -435,6 +478,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="print planned session id and stub_ref only; never launch or write",
+    )
+    parser.add_argument(
+        "--approved-roots",
+        dest="approved_roots",
+        metavar="DIR",
+        nargs="+",
+        default=list(APPROVED_ROOTS_DEFAULT),
+        help=(
+            "pkm-root-relative dirs a session may create or modify "
+            "(standing scoped grant; default: %(default)s). "
+            "Artifacts outside these roots retain the event for explicit "
+            "human approval."
+        ),
     )
     return parser
 
@@ -480,6 +536,7 @@ def main(argv: list[str] | None = None) -> int:
                         state_path=state_path,
                         pkm_root=pkm_root,
                         pi_bin=pi_bin,
+                    approved_roots=tuple(args.approved_roots),
                         dry_run=False,
                     )
                     if not ok and args.loop is None:

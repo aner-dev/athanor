@@ -292,12 +292,16 @@ fetch_notifications() {
   # shellcheck disable=SC2064
   trap "rm -f '${headers}' '${payload}'" RETURN
 
-  gh api --include "/notifications?all=false" >"${headers}" 2>"${payload}" \
+  gh api --include "/notifications?all=false" >"${headers}" 2>&1 \
     || die 1 "gh api /notifications failed (see the Notifications API scope rule in the standard)"
 
   # C3 expiry check: a classic PAT carries an expiry header. Missing header
   # is a warning, not a failure — the poll itself may still be valid.
-  if grep -qi '^expires-at:' "${headers}"; then
+  # GitHub's documented name is github-authentication-token-expiration;
+  # expires-at is kept as a fallback because older harness docs cite it.
+  if grep -qi '^github-authentication-token-expiration:' "${headers}"; then
+    printf '# token-expiry: %s\n' "$(grep -i '^github-authentication-token-expiration:' "${headers}" | head -n 1 | tr -d '\r')" >&2
+  elif grep -qi '^expires-at:' "${headers}"; then
     printf '# token-expiry: %s\n' "$(grep -i '^expires-at:' "${headers}" | head -n 1 | tr -d '\r')" >&2
   else
     printf '# token-expiry: no expiry header in the response\n' >&2
@@ -309,7 +313,10 @@ fetch_notifications() {
 
   # The `since` bound is passed as a jq argument, never interpolated into
   # the filter program.
-  local fields='[(.id|tostring), .updated_at, (.reason // ""), (.subject // ""), (.repository.full_name // ""), (.url // "")] | @tsv'
+  # .subject is an OBJECT ({title,url,type}): @tsv needs the title string.
+  # .subject.url is an API URL; Click wants the human URL (same path shape
+  # for issues, pulls and discussions).
+  local fields='[(.id|tostring), .updated_at, (.reason // ""), (.subject.title // ""), (.repository.full_name // ""), ((.subject.url // "") | sub("^https://api\\.github\\.com/repos/"; "https://github.com/"))] | @tsv'
   local filter
   if [[ -n "${since}" ]]; then
     filter=".[] | select(.updated_at > \$since) | ${fields}"
@@ -629,7 +636,13 @@ main() {
         shift ;;
     esac
   done
-  set -- "${rest[@]:-}"
+  # Empty rest must expand to zero words: "${rest[@]:-}" yields one empty
+  # argument, which every subcommand then rejects as an unknown option.
+  if ((${#rest[@]} > 0)); then
+    set -- "${rest[@]}"
+  else
+    set --
+  fi
 
   # Agent-first: with no --credential the subcommand decides (see
   # default_credential_class). Nothing here can wander into the keyring by

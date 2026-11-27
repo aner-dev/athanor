@@ -54,8 +54,8 @@ and the harness materialises it for the child process, so no `gh` command
 reads the Secret Service and no access dialog appears:
 
 ```sh
-mise run gh:notify:poll -- --credential c3
-mise run gh:notify:push -- --credential c3
+mise run gh:notify:poll
+mise run gh:notify:push
 ```
 
 The record is `secret/data/host/agent/gh`, property
@@ -74,7 +74,7 @@ back to the keyring.
 ## Poll it
 
 ```sh
-mise run gh:notify:poll -- --credential c3
+mise run gh:notify:poll
 ```
 
 or directly:
@@ -101,7 +101,7 @@ Options:
 ## Push to ntfy
 
 ```sh
-NTFY_URL=https://ntfy.sh/<long-random-topic> mise run gh:notify:push -- --credential c3
+NTFY_URL=https://ntfy.sh/<long-random-topic> mise run gh:notify:push
 ```
 
 Each NEW thread becomes one ntfy message on that topic: `Title` is the
@@ -178,7 +178,7 @@ this skill.
 | 403 from `gh api notifications` | the token is fine-grained (`github_pat_`); use a classic PAT with `notifications` scope (C3) |
 | 401 | the env var name is wrong, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
 | `gh-harness: refusing to run: an env token ... human profile` | the poll was started on the human profile; use `GH_CONFIG_DIR=~/.config/gh-agent` |
-| a KeePassXC dialog appears during a poll | the poll bypassed the harness and `gh` fell back to the keyring. Re-run it as `mise run gh:notify:poll -- --credential c3` |
+| a KeePassXC dialog appears during a poll | the poll bypassed the harness and `gh` fell back to the keyring. Re-run it as `mise run gh:notify:poll` |
 | `notify-push requires NTFY_URL` | the topic URL is missing — a run with nowhere to push would fail silently; export it in the crontab |
 | `ntfy POST failed for thread <id>` | the thread is already marked as seen and is NOT retried; the stderr line is the alert |
 | no output, no error | every thread was already seen — check the state file, and use `--since` to widen the window |

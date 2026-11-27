@@ -68,6 +68,34 @@ Measured on the actual host on 2026-11-26 (`odd/tasks/host-device-bridge-choice.
 | Go toolchain | 1.27.4 present | `kcd`'s AUR build costs no toolchain install |
 | Syncthing | `syncthing` + `syncthing-openrc` **already installed** | Folder sync is not greenfield; the gap is the discontinued Android client, not the host |
 
+### These findings are host state, not engine properties — and the host is being replaced
+
+This record was measured on **Artix + OpenRC + i3/X11**. The host is scheduled to move to **Arch +
+systemd + Hyprland/Wayland**. The distinction matters, because half of what follows is about the host
+and will change, and the other half is about KDE Connect and will not:
+
+| Finding | Kind | After the migration |
+|---|---|---|
+| Marginal closure (18 packages ≈63 MiB), telephony weight | **engine** | unchanged |
+| Own heap 8.8 vs 8.5 MiB; gap is reclaimable Qt6/KF6 mapping | **engine** | unchanged |
+| 33 plugins; org maintenance; protocol ownership | **engine** | unchanged |
+| Clipboard via `xclip`; input via `xdotool` | **host state** | becomes `wl-clipboard` (`wl-copy`/`wl-paste`) and `ydotool`/`wtype` |
+| Tray via XEmbed under `polybar` | **host state** | becomes waybar + SNI (`kstatusnotifieritem` already ships) |
+| kcd has **no supervisor** (systemd user units under OpenRC) | **host state** | **disappears**: kcd's shipped units start working |
+| No Flatpak host, so Valent is unreachable | **host state** | **disappears**: Flatpak becomes available, Valent becomes a candidate again |
+| kcd's clipboard path assumed Wayland (`wl-copy`) and so did not apply | **host state** | **disappears**: on Hyprland the `wl-copy` path is the correct one |
+
+**Therefore the kcd verdict must be re-tested, not inherited.** Three of the four reasons kcd was
+deferred are host-state and evaporate on Arch: it gains a supervisor, it gains the correct clipboard
+path, and Valent re-enters the field. What remains as an engine-level argument for KDE Connect is
+institutional durability and protocol ownership; what remains against it is 3.2× the PSS. Whether that
+trade still favours KDE Connect after the migration is an **open question this ADR does not settle**,
+and it says so instead of pretending the snapshot is permanent.
+
+One thing that survives the migration for free: the device keypair lives in `~/.config/kdeconnect/`, so
+a migration that preserves `/home` preserves the pairing. Deleting that directory forces a re-pair
+ceremony on every device — record it as a migration step, not a detail.
+
 ### Why kcd is the right thing to put on the bench next to KDE Connect
 
 `kcd` is a headless Go implementation of the KDE Connect protocol (v8) and pairs with the
@@ -251,6 +279,37 @@ anti-invention rule.
    device-local (`~/.config/kdeconnect/`, `~/.config/kcd/cert.pem`), generated on first
    start. They are a device's identity, not a provisioned secret, and ADR-111's
    provisioning path is deliberately not extended to them.
+
+## Deployment vehicle
+
+**Verdict: host configuration, decoupled from the cluster. Not a workload.**
+
+The criterion is `docs/conventions/host-plane-vs-cluster.md`; this section is its worked example.
+KDE Connect needs four things a pod cannot have — the user's session bus (`org.kde.kdeconnect.service`
+is D-Bus activated), a display server socket, per-user audio (`pulseaudio-qt`), and input injection
+(`libxtst`, `libfakekey`, `libei`, `libevdev` for the mousepad and remote-keyboard plugins). LAN
+discovery is UDP broadcast, which does not cross a pod netns. Giving a pod all of that means mounting
+host sockets plus `hostNetwork`, which produces a host process wearing a cluster identity — worse than
+a host service, not better.
+
+The ordering argument is decisive and independent of the rest: a pod's lifecycle belongs to the
+kubelet, while this daemon's belongs to **whether a human is logged in**. Kubernetes cannot express
+"start after an interactive login on a machine the pod does not own".
+
+It would also buy nothing here: single node means no scheduling, scaling or failover benefit, and the
+only gain (declarative packaging) is paid for with an activation contract this daemon cannot satisfy —
+it serves **no HTTP route**, so there is no route to declare and no CNP peer to describe.
+
+Where it goes instead:
+
+| Artefact | Home |
+|---|---|
+| Packages, unit, autostart, dotfiles | chezmoi (`~/.local/share/chezmoi/`) |
+| Host-plane plan and host ADR | `~/sysadmin/odd/tasks/kdeconnect-host-integration.md`, `~/sysadmin/docs/adr/018-kdeconnect-host-integration.md` |
+| Device identity (`certificate.pem`, `privateKey.pem`) | `~/.config/kdeconnect/`, mode 600 — never Git, never OpenBao (ADR-111) |
+| This decision and the criterion | this repo |
+
+Referenced by path, never copied: the host configuration will move before this record does.
 
 ## Consequences
 

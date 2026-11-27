@@ -330,6 +330,13 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** observable only through `false clean` evidence or a GATE that can fail; the mitigation is mechanical (counts, checks with a real failure mode), not more prose, because the rule was already prose. Closest established external concepts are instruction-following reliability, "lost in the middle", and context rot — none of them names the self-concealing output.
 - **Flagged ambiguity:** `proposed` because no fixed industry term exists for this; promote to `confirmed` only once it is used in a review verdict, not merely in doctrine.
 
+### pairing — confirmed
+
+- **Definition:** the mutually-confirmed exchange of device identities that creates a durable, **unscoped** trust relationship between two endpoints, after which those endpoints authenticate each other by *pinned identity* rather than by a credential per action. The human confirmation happens once, on both sides; revocation is an explicit unpair from either side.
+- **Avoid:** "login", "link", "connect" (unqualified). Each names something else: login is authentication per session, link is a URL-level association, connect is transport reachability. None of them implies a durable capability grant.
+- **Relations:** distinct from `preauth key` (Tailscale/headscale: a single-use enrolment token that *creates* a node, not a mutual trust), from `SSH host key trust` (TOFU on one key, no human confirmation on both sides), from `OIDC client` (delegated authorization with scopes), and from `token` (a per-action credential, scoped and revocable). Canonical use in this homelab: the device-integration bridge (ADR-156), where **pairing is a sudo-like capability grant** — permanent, unscoped, and bounded only by which plugins are enabled on each side.
+- **Flagged ambiguity:** "pairing" is overloaded across at least four transports with different trust models — Bluetooth (link keys), Tailscale (preauth + node keys), SSH/Forgejo (key trust), and KDE Connect (mutual certificate pinning). Always qualify as `<transport> pairing`, and state what a paired peer is allowed to do, because the word says nothing about scope.
+
 ## Rejected terms
 
 | Term | Reason | Date |

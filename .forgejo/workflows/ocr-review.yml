@@ -82,7 +82,10 @@ jobs:
 
       - name: Green — record skip, no LLM call
         if: steps.semaforo.outputs.class == 'green'
-        run: echo "::notice::ocr review skipped (green: docs/tests/locks-only or review:skip). No tokens spent."
+        # Block scalar on purpose: an inline echo with colons broke
+        # Forgejo's workflow parser (server: mapping values, line 83).
+        run: |
+          echo '::notice::ocr review skipped (green: docs/tests/locks-only or review:skip). No tokens spent.'
 
       - name: Yellow/red — ocr review (SIGNAL)
         if: steps.semaforo.outputs.class != 'green'

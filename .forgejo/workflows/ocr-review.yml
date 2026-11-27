@@ -41,13 +41,19 @@ jobs:
       - name: Checkout head for classification
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
         with:
-          persist-credentials: false
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
 
       - name: Checkout head (retry on infra flake)
         if: failure()
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
         with:
-          persist-credentials: false
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
 
       - name: Classify diff (semaforo)
         id: semaforo

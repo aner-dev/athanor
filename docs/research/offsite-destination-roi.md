@@ -107,10 +107,10 @@ custody. That argument holds where a destination is a *class home*. Here it fail
 technical reasons, and none of them is a matter of taste.
 
 1. **`crypt` is the only workable shape, and Cryptomator is not a shape at all.** rclone has no
-   Cryptomator vault backend — its remote list contains no vault-format reader (<https://rclone.org/overview/>,
-   read 2026-11-27: zero occurrences of "Cryptomator"), so to the transport a Cryptomator vault
-   is a tree of opaque encrypted blobs. The only transfer is then a blind `copy` with nothing
-   comparable at rung 1 — which is the coverage lie
+   Cryptomator vault backend — its remote list contains no vault-format reader
+   (<https://rclone.org/overview/>, read 2026-11-27: zero occurrences of "Cryptomator"), so to the
+   transport a Cryptomator vault is a tree of opaque encrypted blobs. The only transfer is then a
+   blind `copy` with nothing comparable at rung 1 — which is the coverage lie
    `docs/research/cloud-provider-protocol-matrix.md` §4 item 1 forbids reporting as a PASS. A
    destination that can only be written blind fails **T7**
    (`docs/conventions/cloud-storage-transport.md:51`) before it is priced.
@@ -126,7 +126,8 @@ technical reasons, and none of them is a matter of taste.
    *"Crypt stores modification times using the underlying remote"* (<https://rclone.org/crypt/>).
    What the provider keeps regardless of blob opacity is object count, size distribution,
    mtimes, upload cadence, source IPs, account identity and the access graph. The legal reach
-   question is about the **account**, not the blob: ADR-154 `:57-58` records exactly that for an
+   question is about the **account**, not the blob: ADR-154
+   (`docs/adr/154-backblaze-b2-as-offsite-destination.md:57-58`) records exactly that for an
    accepted destination — *"the controller is a US company, so CLOUD Act reach applies wherever
    the bucket sits"* — which is why that ADR calls its EU region a posture choice and names the
    credential and the producer's own encryption as the controls that actually bind. All three

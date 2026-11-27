@@ -701,6 +701,8 @@ spec:
         keys:
           key_id: keyID
           app_key: appKey
+          rustfs_access_key: rustfsAccessKey
+          rustfs_secret_key: rustfsSecretKey
       properties:
         - name: key_id
           generator: human-ceremony
@@ -710,6 +712,14 @@ spec:
           generator: human-ceremony
           rotationClass: external
           rotationOwner: operator
+        - name: rustfs_access_key
+          generator: external:OFFSITE_MIRROR_S3_ACCESS_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+        - name: rustfs_secret_key
+          generator: external:OFFSITE_MIRROR_S3_SECRET_KEY
+          rotationClass: external
+          rotationOwner: rustfs
       consumers:
         - "apps/backup/offsite-mirror/base/external-secret.yaml (ExternalSecret offsite-mirror-backup)"
         - "apps/backup/offsite-mirror/base/cronjob.yaml (RCLONE_CONFIG_ATHANOR_B2_ACCOUNT / _KEY)"

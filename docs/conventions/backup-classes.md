@@ -140,9 +140,11 @@ photograph is the master/recovery key. So:
 - the proof of the offsite leg is a **decryption drill** (open one object on a fresh device
   with only the key material from the air-gapped copy), not an object listing.
 
-**What this page must not assert.** Only the owner's statement that the tier is 10 GB free
-forever is recorded here; plan limits, retention and terms change and must be confirmed at
-signup. The offsite-destination research already measured a vendor advertising a 10 GB free
+**What this page must not assert.** The owner's statement that the tier is 10 GB free forever
+was the starting point, not the record: the vendor's own terms were read on 2026-11-27
+(10 GiB, 1 replica, 12-month inactivity deletion, export mirrors deletions — §8 U2). Plan
+limits and terms still change, so the §6 rule stands: a design that depends on a free tier
+needs a paid escalation path. The offsite-destination research already measured a vendor advertising a 10 GB free
 tier that its own pricing FAQ contradicts (IDrive e2, 2026-11-26), which is the general
 reason: a free tier is a policy, not a contract, and a design that *depends* on one needs a
 paid escalation path that costs cents rather than a rebuild.
@@ -257,8 +259,20 @@ Recorded so no reader mistakes this page for a measurement of everything:
    C1), but which prefix belongs to C1, C4 and C5 is read from the writing workload rather
    than measured per class. Every ceiling above therefore uses the total as an upper bound.
    Closing it is a census task, not a docs task.
-2. **U2 — the hosted Ente plan's actual terms.** Only the owner's statement (10 GB, free
-   forever) is recorded; ceilings, retention and export terms must be confirmed at signup.
+2. **U2 — the hosted Ente plan's terms (partly closed, 2026-11-27).** The vendor's own terms
+   were read and replace "confirm at signup" for the free plan: **10 GB forever, quoted in
+   GiB** (so ≈ **10.7 GB** decimal — *larger* than the nominal 10 GB the §6 arithmetic treats
+   as a vendor tier holding 9.31 GiB, which stays the conservative case); **1 replica** on the
+   free plan against 3 on a paid plan; and **account deletion after 12 months of inactivity**,
+   announced by warning emails. Two consequences are operational, not documentary.
+   (i) **A sign-in cadence belongs in the runbook.** A tier that deletes an inactive account
+   after a year is a retention policy this page has to read as such: a silo that is only ever
+   *written* by a nightly job, never *used* by a human login, is the exact shape it deletes.
+   (ii) **Export mirrors deletions** — the silo is not append-only, so a photograph deleted on
+   one side does not survive as history on the other. That is another mechanism enforcing
+   B12: the two silos are not mirrors, and a delete is real in the silo where it happened.
+   Still open: plan-transfer and paid-escalation terms (what a 10 GB ceiling at 100 GB of
+   library actually costs, and what an over-quota free account does to writes).
 3. **U3 — the host-plane keystore and host paths (C4, C2) have no measured size.** ADR-111's
    host lane is the owner; until it lands, its offsite leg is declared and unimplemented.
 4. **U4 — RomM's `irreplaceable` sub-class is an open conflict** (ADR-131 §6.1): the census

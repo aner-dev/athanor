@@ -8,7 +8,7 @@ it depends on failure domains.
 
 This page is the reference for choosing a destination. Every price is a vendor page read
 on 2026-11-25/26; EUR→USD conversions are the researcher's at ≈1.08 and marked. **No
-promotional first-year price is used in any curve.** Five open uncertainties are stated
+promotional first-year price is used in any curve.** Ten open uncertainties are stated
 in §10 rather than smoothed over.
 
 Related: [ADR-047](../adr/047-rustfs-s3-buckets-naming-convention.md) (bucket taxonomy and
@@ -261,6 +261,51 @@ not a skill — a skill loads by description match and cannot detect silence.
 4. **Infomaniak's object lock / append-only is undocumented**; do not assume it, and its
    jurisdiction (CH, FADP) is the only one here that is neither US nor EU.
 5. **EUR→USD ≈ 1.08** and **CHF→USD ≈ 1.10** are assumptions, not sources.
+6. **Infomaniak Ceph Object Storage is a new product, and the Swiss-Backup verdict does not
+   transfer.** §2 prices *Swiss Backup* — an agent-based backup product whose CGU grants "90
+   days free" and no permanent tier. Infomaniak now also sells **Ceph-based Object Storage**,
+   which post-dates this survey and is a different product with a different contract: **trial
+   credit only** (no permanent free tier either), **Keystone** identity with **no per-user
+   differentiation** (so no scoped write-without-delete credential — T3's capability layer is
+   unavailable), object lock only as a **compliance** feature, and roughly
+   **EUR 11.70/TB/mo** on a **secondary** source. Nothing in §2's Swiss-Backup row carries
+   over. It stays out of the ladder until the price is primary-sourced and the identity model
+   is confirmed — at EUR 11.70/TB it is nearly double B2's $6.95/TB regardless.
+7. **Mega S4 is a B2-class *paid* alternative, not a free tier.** S4 is MEGA's S3-compatible
+   object product: `s3` backend, **IAM with explicit-deny** (so T3's capability layer *is*
+   available, unlike everything in item 9), **EUR 3.50/TB/mo** — cheaper per TB than B2 — but
+   its entry plan **Pro Flexi** carries a **EUR 15/mo floor**, i.e. ≈**27×** this cluster's
+   ≈$6.70/yr bill, and there is **no free tier**. It is also **not zero-knowledge**: S4 is
+   plain object storage, unlike MEGA's end-to-end-encrypted consumer products, so the
+   "vendor holds ciphertext" property this page relies on for Ente does not apply here. A
+   volume play, irrelevant below several TB.
+8. **Internxt's paid Object Storage subscription is unresearched.** The wave-2 pass read
+   Internxt's *Drive* free tier only. The S3-compatible object product has separate pricing
+   and was not priced, so none of item 9's Internxt lines may be read as covering it.
+9. **Wave-2 free tiers, read 2026-11-27 and one line each.** The protocol-level detail behind
+   each row (which rung of T7 the backend can actually deliver, and whether any scoped
+   credential exists) is now in `docs/research/cloud-provider-protocol-matrix.md`.
+
+   | Candidate | Ceiling | Why it is not the destination |
+   | --- | --- | --- |
+   | **Koofr** | 10 GB forever | a **2-year inactivity deletion** and **app passwords that act as the full account** (T3 fails); its hash is also self-contradictory in rclone's docs |
+   | **pCloud** | 2 GB, unlockable to 10 GB | **Swiss law** (neither US nor EU), **no free end-to-end encryption** — Crypto is paid *and* unsupported by rclone (issue 4053) — and account credentials only |
+   | **MEGA** | **20 GB** | the only ceiling that would cover the 11.3 GB unit, but **no hashes and no modtimes** (T7 rung 1 is impossible), **login blocking under heavy use**, and a full-account password credential; jurisdiction (HU or Delaware) follows the signup channel |
+   | **Proton Drive** | 5 GB | **Tier4 experimental** backend, account-password auth |
+   | **Internxt** | 1 GB | **no hashes, no modtimes**, and rclone itself sits behind the paid Ultimate plan (help-centre article, 2026-01) |
+   | **Dropbox** | 2 GB, US | delete is **inseparable from `files.content.write`**, so no write-without-delete credential exists (T3 fails) |
+
+10. **Wave-2 verdict: the free-tier shelf is exhausted — no candidate survives the C1/C5 bar.**
+    The bar is the shared object-store unit the offsite-mandatory classes draw on
+    (`docs/conventions/backup-classes.md` §6: one bucket, **10.5 GiB = 11.3 GB**, which C1, C4
+    and C5 all write into). Two independent reasons fail every candidate: (a) **every free
+    tier mints a full-account credential**, so T3 — append-only as a capability — fails; and
+    (b) the **minimum legal sharding unit is that one bucket** (B6), whose 11.3 GB **exceeds
+    every ceiling in the set except MEGA's 20 GB**, and MEGA fails T3 (account password) *and*
+    T7 (nothing to compare at rung 1, with login throttling on top). The §7 conclusion is
+    therefore confirmed rather than revisited: **paid cents on B2 remain the answer**. Stacking
+    free tiers would buy a mint, a rotation path, a remote definition, a freshness alert and a
+    silent-stop failure mode *per provider*, to displace a bill of ≈$6.70/yr.
 
 ## References
 

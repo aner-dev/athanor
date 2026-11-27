@@ -195,12 +195,18 @@ with no reader is the same defect as a lane with no alert.
 | --- | --- | --- | --- |
 | **Cloudflare R2** | `type = s3`, `provider = Cloudflare`, `region = auto` | S3 API, no egress fee | `region = auto` is mandatory: a real region name is rejected. Server-side copy works. Free tier is small, so §5 arithmetic decides what fits. |
 | **Backblaze B2** | native `type = b2` | B2 native API | A delete **hides** the version instead of destroying it; `--b2-hard-delete` (*"Permanently delete files on remote removal, otherwise hide files"*) is what turns a delete into destruction. Hiding costs stored bytes, so a delete that "freed" space did not. `rclone cleanup` is what empties those hidden versions — and it is refused (T11). |
-| **Hetzner Storage Box** | `type = sftp`, port **23** | SFTP (subsystem over SSH) | **No S3 endpoint and no server-side copy**, so every move is a download+upload through the client, and `copy` between two prefixes on the same box costs the full byte count twice. Port 23 is the Storage Box's SSH port; the default 22 does not answer. |
+| **Hetzner Storage Box** | `type = sftp`, port **23** | SFTP (subsystem over SSH) | **No S3 endpoint and no server-side copy**, so every move is a download+upload through the client, and `copy` between two prefixes on the same box costs the full byte count twice. Port 23 is the Storage Box's SSH port; the default 22 does not answer. **Hashes are conditional on the server, not on the protocol**: rclone computes a sum by running the remote's command, and the box's port-23 shell whitelists `md5sum`/`sha1sum`/`sha256sum`/`sha512sum` (rclone forum topic 54013), so T7's rung 1 is available *here* — while a plain OpenSSH SFTP host without those commands reports no hash at all and rung 1 silently degrades to a size comparison. There is no WORM on this backend at any layer: append-only is the forced-command ceremony, and confinement is a directory chroot (`docs/research/cloud-provider-protocol-matrix.md` §3.3). |
 
 **Hetzner Object Storage is a different product**, not another name for the
 Storage Box: it is S3-compatible and speaks the `s3` backend. A plan that says
 "Hetzner" without naming which of the two is untestable — one has an S3 endpoint
 and server-side copy, the other has neither. Name the product in every remote.
+
+The three rows above are the *supported* set (T9), not the whole remote space. Which
+other `rclone` backends can supply a rung-1 hash, a provider lock, or a
+write-without-delete credential is measured per protocol in
+`docs/research/cloud-provider-protocol-matrix.md`; a destination outside these three
+is a T9 amendment, never an improvisation.
 
 ## 8. Freshness, and what is missing
 

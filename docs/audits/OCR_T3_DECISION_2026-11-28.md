@@ -28,4 +28,4 @@ LLM + 2-slot runner queue, ~$0.014 total for 11 reviews, M projected 1–2 h/mo)
 - Lows stay in summary; the phone (ntfy) is redundant, never the source of truth.
 - 90d `ocr-bot` PAT rotation stays human-owned.
 
-Record the decision + date in `odd/tasks/ocr-signal-pilot.md` when taken.
+Decisión tomada 2026-11-28 (delegada por el humano): OPCIÓN 1 — keep SIGNAL. Registrada en L27 del plan. Revisión a N=30 o trimestral.

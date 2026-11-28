@@ -6,6 +6,11 @@
 #   Incident classes: NEW-CRITICAL, NEW-HIGH, NEW-MEDIUM — one review id
 #   unseen in the state file. Lows stay silent by design (they already live
 #   in the review summary) and green skips post no review at all.
+#   Plus NEW-EMPTY-REVIEW: ocr ran on a yellow/red PR but selected 0 files
+#   ("no items were selected") — an expected review went missing. The PR
+#   file list is re-classified locally; green stays silent, yellow/red page
+#   medium. Legit-negative "0 findings across N selected" reviews never
+#   trigger this (something WAS reviewed).
 #   WHAT IT NEVER DOES: mutate, auto-fix, close, label, merge — report only.
 #   The fix happens in an agent session with human authorization, never here.
 #
@@ -127,6 +132,21 @@ scan_review() { # $1=pr $2=review-id $3=review-body
     echo "ERROR: comments unreachable for PR #$pr review $rev."; exit 2
   fi
   must_be_array "$cjson" "comments for PR #$pr review $rev"
+  # Empty-review guard: ocr ran but selected nothing. "0 findings across N
+  # selected" is a legit negative and stays silent; "no items were
+  # selected" on a yellow/red PR means an expected review went missing.
+  if printf '%s' "$body" | grep -qiE 'no items (were )?selected'; then
+    if ! grep -qE -- "^${pr}:${rev}:" "$TMP_KEYS" 2>/dev/null; then
+      if ! fjson="$(forgeh api "/repos/$REPO_SLUG/pulls/$pr/files?limit=100")"; then
+        echo "ERROR: file list unreachable for PR #$pr."; exit 2
+      fi
+      must_be_array "$fjson" "file list for PR #$pr"
+      fclass="$(printf '%s' "$fjson" | "$JQ_BIN" -r '.[]?.filename // empty' | "$REPO_ROOT/scripts/classify-ocr-review.sh" --files - 2>/dev/null | grep '^class=' | cut -d= -f2 || true)"
+      if [[ -n "$fclass" && "$fclass" != "green" ]]; then
+        record "$pr" "$rev" "medium" "(pipeline)" "empty-review" "ocr selected 0 files on class=$fclass"
+      fi
+    fi
+  fi
   while IFS=$'\t' read -r cpath cbody; do
     [ -n "$cbody" ] || continue
     [[ "$cbody" == *'**['* ]] || continue

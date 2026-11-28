@@ -238,7 +238,7 @@ spec:
                 - "debian-slim:docker://forgejo.athanor.local/athanor/ci/debian-runner@sha256:db03dacebe6d71bf4d70e49a0bdd4a915e5847e161e2df816570bd7d5065d7bc"
                 # ocr-slim: ocr v1.14.4 + glue (tools/ocr-forgejo/Dockerfile), pilot lane.
                 # First live use is a post-merge PR (label lands with this lane).
-                - "ocr-slim:docker://forgejo.athanor.local/athanor/ci/ocr-forgejo@sha256:6bfa3b8f97a5191751cbba81ef549aed3d387d660579767519f3357caebbf73d"
+                - "ocr-slim:docker://forgejo.athanor.local/athanor/ci/ocr-forgejo@sha256:0d69620ee6773b72cc3aece2a2f76ba613695029a4532b27a59cc26c187aae48"
                 - "wolfi-base:docker://forgejo.athanor.local/athanor/ci/wolfi-base@sha256:10b4d2f998d05003b57748e857ebbaadad49647d3e67588666688882090bd3e6"
                 - "gpu-latest:docker://forgejo.athanor.local/athanor/ci/gpu-runner@<digest>"
 

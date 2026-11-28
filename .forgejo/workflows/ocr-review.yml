@@ -141,5 +141,8 @@ jobs:
           # Value is metadata (PR-scoped), not a credential.
           OCR_LLM_EXTRA_HEADERS: x-opencode-session=athanor-ocr-${{ github.event.pull_request.number || github.run_id }}
           OCR_CONCURRENCY: 1
+          # Fail-open severity routing: low findings go to the PR summary,
+          # critical/high/medium stay inline. Never drops a finding.
+          OCR_ROUTE_SEVERITY_BELOW: low
           OCR_EXTRA_ARGS: --effort ${{ steps.semaforo.outputs.effort }}
         run: ocr-forgejo-review

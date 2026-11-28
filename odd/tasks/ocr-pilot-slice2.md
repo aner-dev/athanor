@@ -22,3 +22,5 @@ Time-boxed: llevar el piloto de 3 datapoints a 10 y cerrar la deuda registrada e
 ## Log
 
 - L1 (2026-11-28): S1 + S2 + S3 como autorización y diseño del slice. Estado heredado: D1 #1068 (review 10, 0 findings, 9663 tok, 9s), D2 #1076 (review 13, 2 findings, fail-open probado, 23058 tok, 19s, L25 asentado), D3 #1074 (abierto, review 11, 1 inline high, 14545 tok, 11s). L2+L3 falla también en el PR docs #1075 (run 1883): baseline, no lo causan las sondas.
+
+- L2 (2026-11-28): slice ejecutado punta a punta. Adoptados sin duplicar: L25 huérfano (cherry-pick 7824f7076) y D3 (#1074, review 11). 6 sondas abiertas (#1078-#1083) + PR deuda #1077; 7 runs ocr success; reviews leídos por job NAME; 7 PRs cerrados unmerged. Deuda cerrada: measurements creado, semáforo corregido (/ocr muerto, triggers reales, files-API), L2+L3 dictaminado baseline (run 1883 en PR docs #1075 también falla). Pendiente humano: veredicto finding por finding + merge #1077 + limpia de lanes.

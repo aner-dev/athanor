@@ -34,11 +34,12 @@ Sin T3 hasta N=10.
 | D9 G1 | #1077 | 1888 | green (docs deuda) | skip, sin llamada LLM, sin review | 0 | — | $0 | verde no gasta |
 | D10 G2 | #1083 | 1900 | green (odd scratch) | skip, sin llamada LLM, sin review | 0 | — | $0 | verde no gasta |
 
-Veredicto S5 con N=10: **P provisoria 8/8 accionables a inspección** (D2:2, D3:1, R2:1, Y1:3, Y2:1; cero falsos positivos observados; D1/R1/Y3 negativos correctos) — CONFIRMADO por humano 2026-11-28 finding por finding; **R p95 ≈ 50s << +10min** (máx 50s + cola de runner 2-slot: el costo real es la cola, no el modelo); **costo total ≈ $0.006 reales por 10 reviews** (ruido); **M sigue en proyección 1–2 h/mo**. | D12 #1095 | run 1936 | yellow (guía+T3+status, 1 .sh real) | 0 items — ocr computó diff vacío (causa no determinada: hipótesis checkout shallow sin parents para el three-dot; el clasificador dijo yellow y el job corrió) | 0 | 0s | $0 | post-slice: cierra el gap en el watcher (lane actual): empty-review en no-verde pagina medium |
+Veredicto S5 con N=10: **P provisoria 8/8 accionables a inspección** (D2:2, D3:1, R2:1, Y1:3, Y2:1; cero falsos positivos observados; D1/R1/Y3 negativos correctos) — CONFIRMADO por humano 2026-11-28 finding por finding; **R p95 ≈ 50s << +10min** (máx 50s + cola de runner 2-slot: el costo real es la cola, no el modelo); **costo total ≈ $0.006 reales por 10 reviews** (ruido); **M sigue en proyección 1–2 h/mo**.
 
 El piloto gana continuación en los tres ejes; T3 (GATE-or-kill) necesita decisión + token separados.
 
 | D11 #1090 | ocr-run | yellow (watcher real, 6 archivos) | 8: 6 inline (3 high/2 med/1 sec-med) + 2 lows a summary — TODOS accionables, los 8 implementados en #1092 | 228197 (177826/50371/108288, 61%) | 4m45s | ~$0.008 | post-slice: el piloto se auto-revisa; review más grande y más barata por token cacheado |
+| D12 #1095 | run 1936 | yellow (guía+T3+status, 1 .sh real) | 0 items — ocr computó diff vacío (causa no determinada: hipótesis checkout shallow sin parents para el three-dot; el clasificador dijo yellow y el job corrió) | 0 | 0s | $0 | post-slice: cierra el gap en el watcher (lane actual): empty-review en no-verde pagina medium |
 
 Deuda pendiente (no bloquea el slice): el header de `.forgejo/workflows/ocr-review.yml`
 todavía documenta triggers `/ocr` — tocarlo vuelve amarillo al PR que lo lleve;

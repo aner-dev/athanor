@@ -84,6 +84,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [gods-eye-view-tiles-anonymity-audit](gods-eye-view-tiles-anonymity-audit.md) | 2026-11-28 · God's Eye View vs tiles.athanor.local: veredicto no-anónimo por arquitectura, tabla R1-R7, metadata aunque sea keyless, y decisión de mantener tiles sin integrar GEV |
 | [ente-deployment-decisions](ente-deployment-decisions.md) | 2026-11-24 · Chart-vehicle trade-off matrix + every remaining Ente deployment point with evidence, owner, gate and PROVISIONAL/UNDECIDED status; app-template selected in ADR-149 |
 | [rabby-vendored-context](rabby-vendored-context.md) | 2026-11-24 · Curated Rabby/Ravi context: phone custody, copy/QR and receiver semantics, Base IDs, OWS wallet-name boundary, source pointers and explicit unknowns |
 | [manga-metadata-enrichment](manga-metadata-enrichment.md) | 2026-11-24 · Veredicto: tracking e identidad no necesitan texto de capítulo; MangaDex como candidato P0, orden de adaptadores [!], esquema P0/P1 propuesto y fases sin escritura en Komga ni P3/P4 |

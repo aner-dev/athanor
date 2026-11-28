@@ -78,7 +78,8 @@ Lane: none — docs and one ADR. No manifest, no PVC, no cluster mutation, so no
   configured; `smp-server-store.log` was last written 2026-11-27T20:11:45Z. No `simplex` mention
   found in the Velero schedules searched
   (`infrastructure/controllers/extended/storage/velero/base/schedules/`), which is exactly what T1
-  must confirm or refute with the full schedule list.- L5 (findings this lane produced, 2026-11-27):
+  must confirm or refute with the full schedule list.
+- L5 (findings this lane produced, 2026-11-27):
   - **No backup coverage at all.** Four PVCs, zero schedules, zero Longhorn jobs in their group, zero
     snapshots. Highest severity is not the gap but the asymmetry: `xftp-config` holds the pinned identity on a
     `Delete`-reclaim distributed volume with no keep policy, so a single prune re-onboards every client.
@@ -94,6 +95,7 @@ Lane: none — docs and one ADR. No manifest, no PVC, no cluster mutation, so no
   (`gga-guardian.md`, `ocr-ui-visual-feedback.md`, `ernie-*.md`, `gods-eye-*.md`), and `check-doc-links` matches
   paths rather than intent, so a two-part citation had to be rewritten to full repo-relative paths before it went
   green. `check-odd-plan.sh` PASS for this plan. `check-base-integrity.sh --base forgejo/main --all` PASS.
+- L7 (handoff envelopes, 2026-11-27): T1 → `odd/simplex-relay-hardening/handoff/t1-backup-audit.md`; T2 → `odd/simplex-relay-hardening/handoff/t2-exposure-risk.md`; T3 → `odd/simplex-relay-hardening/handoff/t3-adr.md`; T4 → `odd/simplex-relay-hardening/handoff/t4-transcript.md`; T5 → `odd/simplex-relay-hardening/handoff/t5-pipeline-map.md`; T6 → `odd/simplex-relay-hardening/handoff/t6-checks.md`.
 - L4 (transcription method, 2026-11-27): `fetch_content` on the YouTube URL fails without a Google
   session or `GEMINI_API_KEY`. The working pipeline is `yt-dlp` with an explicit player client,
   because the default client hits the `n challenge`:
@@ -101,3 +103,9 @@ Lane: none — docs and one ADR. No manifest, no PVC, no cluster mutation, so no
   then strip VTT headers, timestamps and the duplicated rolling caption lines. 27.7 KiB of VTT
   reduces to 2,743 words of usable text. A second language request returned HTTP 429, so the pipeline
   fetches one language per run.
+- L8 (slice boundary and delivery shape, 2026-11-27): the lane is ~2,100 authored lines across five
+commits, past the ~400-line review slice. Delivery stays `single-pr` as declared in the header, because the
+artefacts are four documents that only make sense read together and none of them changes a manifest; the slice
+boundaries are named here so a reviewer can read one file at a time:
+`50b88ab05` backup audit · `c05366cf8` exposure audit · `c7bcd9cad` privacy analysis · `37c1cbcf0` pipeline map ·
+`4f5df1afb` ADR-157 + both INDEX files.

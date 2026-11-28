@@ -85,6 +85,19 @@ and they exec the child CLI with the credential in its environment.
   command. The export dies with the process that owns it; it is never written
   to a file, never added to a shell rc, never passed through argv, and
   `~/.vault-token` stays forbidden.
+- **Never pipe the unlock eval.** `eval "$(mise run bao:auth)" | tail` runs
+  the eval in a pipeline subshell and the export dies with it — the next
+  command sees `BAO_TOKEN` unset and the failure looks like a harness or
+  D-Bus defect (measured 2026-11-28: two identical failures, fixed by running
+  the eval bare). Verify presence with `[ -n "${BAO_TOKEN:-}" ]`, never by
+  printing a value or its length.
+- **The cache is uid-scoped, not process-scoped.** `$XDG_RUNTIME_DIR` belongs
+  to uid 1000, so a human `mise run cluster:bao-session` in their own
+  terminal mints the 6h child into the same file every agent process reads.
+  When the agent shell cannot surface the KeePassXC prompt, that one human
+  mint replaces every agent retry. Diagnose first with
+  `scripts/bao-session.sh status` (shapes only: absent/expired/expiring/
+  untrusted) instead of re-running the unlock.
 - **`bao:auth` is on-demand only.** It is never sourced ambiently (`_.source`,
   shell rc, direnv): the root token must not be present in every shell.
 - **The session cache is the one bounded carry-over, and it is read-only.**

@@ -64,6 +64,15 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   `GITEA_CLI_USER` pinned. Env-only, exactly one credential in play, no
   keyring fallback: a missing record refuses instead of degrading. The
   keyring slot stays with the human login.
+- **Scope selection: the default token creates, the seed token administrates.**
+  Own-account `repo create` needs `write:repository` (Forgejo v17
+  `POST /user/repos`), which the default `forgejo_admin_token` carries —
+  `write:admin` is only for `/admin/*` routes (creating under another user or
+  org) and is selected per-command with
+  `GT_AGENT_TOKEN_PROPERTY=forgejo_agent_seed_token` (measured 2026-11-28:
+  asking for the seed property by default caused two wasted unlock rounds).
+  The sibling `gh` agent token is issue-filer scoped and cannot
+  `createRepository` at all — GitHub repo creation stays human.
 - **Never print a credential, and never ask gt to print one.**
   `gt auth token` prints the access token — never call it, never wrap it.
   `gt auth status [--verify]` shows accounts and validity (names only), but it

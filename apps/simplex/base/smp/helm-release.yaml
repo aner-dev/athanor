@@ -216,16 +216,24 @@ spec:
     # Init:CrashLoopBackOff while the mounts themselves look fine. Two claims
     # cost one extra object and delete the whole failure class.
     persistence:
-      # Config + both certificates + the CA certificate. Irreplaceable together
-      # with the fingerprint: losing it means re-onboarding every client.
-      # No `keep` annotation here — the data claim below owns retention, and a
-      # kept config volume is exactly the CA residue the verifier flagged.
+      # Config + both certificates + the fingerprint every client pins, and the
+      # server's own key. Irreplaceable together with the fingerprint: losing it
+      # means re-onboarding every client — which is exactly why it carries `keep`.
+      #
+      # The previous revision declined `keep` here on the grounds that "a kept config
+      # volume is exactly the CA residue the verifier flagged". That premise was
+      # measured false (`docs/research/simplex-relay-backup-audit.md`, T1, 2026-11-27):
+      # the volume holds `ca.crt` and `ca.srl`, never `ca.key` — the CA private key was
+      # removed by the ceremony and lives in the OpenBao host plane. What remains is the
+      # identity a client pins, so retaining it is the point rather than the risk.
       config:
         enabled: true
         type: persistentVolumeClaim
         storageClass: longhorn-strict-local
         accessMode: ReadWriteOnce
         size: 1Gi
+        annotations:
+          helm.sh/resource-policy: keep
         globalMounts:
           - path: /etc/opt/simplex
       # The append-only store log: every queue of every contact. longhorn-strict-local

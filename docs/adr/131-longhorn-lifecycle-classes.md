@@ -176,6 +176,10 @@ are `spec.size`/`status.actualSize`.
 | `pvc-81e01195` | media/qbittorrent-data | media-retain | `qbittorrent` | 60 GiB / 86 MiB | `renewable` | snapshot only (already enrolled; app pair currently also S3 — see consequences) |
 | `pvc-cbd295ff` | media/romm-data | strict-local | `romm` | 5 GiB / 147 MiB | `renewable` | snapshot only (already enrolled; app pair currently also S3) |
 | `pvc-97b7c072` | media/romm-db-data | strict-local | `romm` | 2 GiB / 132 MiB | `renewable` | snapshot only (already enrolled; app pair currently also S3) |
+| `pvc-1a56d095` | simplex/smp-config | strict-local | `irreplaceable` | 1 GiB / 44 KiB | `irreplaceable` | snapshot + S3 |
+| `pvc-84e74e78` | simplex/smp-data | strict-local | `irreplaceable` | 5 GiB / 1.7 MiB | `irreplaceable` | snapshot + S3 |
+| `pvc-cc225d36` | simplex/xftp-config | distributed | `irreplaceable` | 1 GiB / 40 KiB | `irreplaceable` | snapshot + S3 |
+| `pvc-8ea1812a` | simplex/xftp-data | distributed | `renewable` | 5 GiB / 3.4 MiB | `renewable` | snapshot only |
 | `pvc-f5347932` | openbao/data-openbao-openbao-0 (stale rev) | — | — | 15 GiB / 0 B | `queue-or-ephemeral` | none — DO NOT LABEL |
 | `pvc-1160a701` | openbao/data-openbao-openbao-0 (stale rev) | — | — | 15 GiB / 308 MiB | `queue-or-ephemeral` | none — DO NOT LABEL |
 | `pvc-63286395` | openbao/data-openbao-openbao-0 (stale rev) | — | — | 15 GiB / 356 MiB | `queue-or-ephemeral` | none — DO NOT LABEL |

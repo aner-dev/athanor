@@ -36,3 +36,12 @@ spec:
         yet, and ADR-082 records that the `token` key does not match the
         HelmRelease `secretContents` shape.
       tracking: odd/tasks/external-secrets-payload-contract.md
+
+    - id: kube-system/athanor-public-wildcard-tls
+      kind: unknown-manifest
+      reason: >-
+        Cloudflare Origin cert/key (15-yr dashboard-issued) projected from
+        k8s/cloudflare/origin-cert; contract-apply refuses cross-namespace
+        path k8s/cloudflare/... under namespace kube-system, needs TLS Origin
+        mold or validator relaxation.
+      tracking: PR 1031 fix/rustfs-longhorn-migration

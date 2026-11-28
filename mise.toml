@@ -315,6 +315,10 @@ file = "mise/tasks/system/gh-notify-poll"
 description = "Poll GitHub notifications and push each new one to the ntfy topic"
 file = "mise/tasks/system/gh-notify-push"
 
+[tasks."upstream:threads"]
+description = "Report-only watcher: watched upstream threads (Forgejo issues/PRs + GitHub notifications) → ntfy"
+file = "mise/tasks/system/upstream-threads"
+
 [tasks."gh:agent"]
 description = "Run a gh command with the agent credential materialized from OpenBao"
 file = "mise/tasks/system/gh-agent"

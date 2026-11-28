@@ -1,0 +1,85 @@
+# upstream-threads — weekly watch for watched upstream threads (Report-only).
+#
+# WHAT IT WATCHES: the threads in scripts/upstream-threads.watch — Forgejo
+# issues/PRs (explicit numbers + every open issue/PR authored by
+# forgejo_admin) and GitHub (the notifications lane, plus the explicit
+# discussion rows). One ntfy message per transition: updated_at, comment count
+# or state (e.g. "PR #1031 state open -> merged"). It never comments, labels,
+# closes or subscribes on either upstream — the human decides
+# (docs/conventions/watcher-scripts.md).
+#
+# WHY NOT IN-CLUSTER: these are conversations outside the cluster, and the
+# watcher itself must not depend on the Gateway or the Flux pipeline it sits
+# next to. Nothing here is a cluster-health signal, so the alert-path rule is
+# satisfied by construction: the push goes from the workstation straight to an
+# EXTERNAL ntfy topic.
+#
+# TOPICS — one per source (watcher-scripts.md rule 6):
+#   NTFY_URL           GitHub lane, pattern https://ntfy.sh/homelab-upstream-github-<random>
+#   NTFY_URL_FORGEJO   Forgejo lane, pattern https://ntfy.sh/homelab-upstream-forgejo-<random>
+# Both sit on the EXTERNAL RELAY plane (ntfy.sh, no auth, non-sensitive payloads:
+# public thread titles + URLs), where the standard's owner ruling makes the name
+# a ROTATABLE IDENTIFIER rather than a capability — so an agent may mint it,
+# unlike the self-hosted broker plane (watcher-scripts.md §Topic rotation, split
+# by plane). The VALUES never appear in this file or in the installed entry: the
+# entry carries the PATH of a 0600 runtime file on this host.
+#
+# ENDPOINTS FILE — ${XDG_STATE_HOME:-~/.local/state}/upstream-threads.env, 0600.
+# Mint with redirection only (nothing reaches stdout, the transcript, or git):
+#   state="${XDG_STATE_HOME:-$HOME/.local/state}"
+#   ( umask 077
+#     openssl rand -hex 16 > "$state/upstream-threads.github.topic.new"
+#     printf 'NTFY_URL=https://ntfy.sh/homelab-upstream-github-%s\n' \
+#       "$(cat "$state/upstream-threads.github.topic.new")" \
+#       > "$state/upstream-threads.env"
+#     openssl rand -hex 16 > "$state/upstream-threads.forgejo.topic.new"
+#     printf 'NTFY_URL_FORGEJO=https://ntfy.sh/homelab-upstream-forgejo-%s\n' \
+#       "$(cat "$state/upstream-threads.forgejo.topic.new")" \
+#       >> "$state/upstream-threads.env"
+#   )
+#   chmod 600 "$state/upstream-threads.env"
+# Verify WITHOUT echoing an endpoint — status code and shape only, because the
+# publish response body echoes the topic:
+#   stat -c '%a' "$state/upstream-threads.env"                                # 600
+#   grep -c '^NTFY_URL' "$state/upstream-threads.env"                        # 2
+#   ( . "$state/upstream-threads.env"
+#     curl -sS -o /dev/null -w '%{http_code}\n' -d test "$NTFY_URL" )         # 200
+# The human subscribes on-device from their own `cat` of that file and confirms
+# delivery there; the agent never prints it. Rotation is re-mint + resubscribe
+# (cheap, intentional — that is why an agent may mint here at all).
+#
+# CREDENTIALS: the Forgejo lane reads the Forgejo credential through
+# scripts/gt-harness.sh (OpenBao, never the keyring) and the GitHub lane reuses
+# the C3 token through scripts/gh-harness.sh. Both accept a live
+# `mise run cluster:bao-session` child (6h TTL, file under $XDG_RUNTIME_DIR) in
+# place of BAO_TOKEN, so a run without a session reports exit 2 ("state could
+# not be determined") instead of pretending upstream is quiet. WEEKLY CADENCE IS
+# DELIBERATE: it is the cheapest schedule that outlives one 6h session window;
+# run it by hand (`mise run upstream:threads`) when a session is not up.
+#
+# INSTALL — this file is the versioned TEMPLATE and carries no topic values
+# (do NOT paste the line; install the file). The entry sources its endpoints
+# from the 0600 runtime file above, so a re-mint needs no cron reinstall:
+#   doas install -m 644 scripts/cron/upstream-threads.cron /etc/cron.d/upstream-threads
+# That install is a HUMAN doas step (root-side install prompts for a password
+# on this host). `set -a` in the entry is load-bearing — without it the sourced
+# variables are not exported to the script, and the script's own NTFY_URL guards
+# are what fail loud (exit 2) if the file is missing; that is why the line does
+# not gate on the file's existence.
+# The user-crontab form drops the `aner` user field; take the line from this
+# file instead of re-typing it (a wrapped paste becomes two dead entries —
+# measured 2026-11-06), after a backup:
+#   crontab -l > "$HOME/.local/state/crontab.bak.$(date -u +%Y%m%dT%H%M%SZ)"
+#   { crontab -l
+#     sed -n '/^0 11 /s/^\([^ ]\+ [^ ]\+ [^ ]\+ [^ ]\+ [^ ]\+\) aner /\1 /p' \
+#       scripts/cron/upstream-threads.cron
+#   } | crontab -
+#   crontab -l | grep -c 'check-upstream-threads.sh --cron'   # expect 1
+#
+# This watcher SUPERSEDES a standalone gh-notify-push cron entry: both share the
+# gh-notify dedupe state, so whichever runs first consumes the notification and
+# the other topic stays silent. Retire the old entry when installing this one.
+#
+# Log destination: /home/aner/.local/state/upstream-threads.log (empty on green
+# weeks by construction; transitions and errors are the only content).
+0 11 * * 1 aner sh -c 'set -a; f="${XDG_STATE_HOME:-$HOME/.local/state}/upstream-threads.env"; if [ -r "$f" ]; then . "$f"; else echo "ERROR: endpoints file not readable: $f" >&2; fi; exec /home/aner/workspaces/homelab/scripts/check-upstream-threads.sh --cron' >> /home/aner/.local/state/upstream-threads.log 2>&1

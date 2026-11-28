@@ -74,6 +74,48 @@ Observed run on 2026-11-24 after the storage-convergence merge: `fail=0 warn=2`;
 - An earlier `headplane` drill proved the same pattern with `hp_persist.db` (65536 bytes, `integrity ok`) after the Velero controller was restarted.
 - Scratch objects were deleted after each drill; no application data was overwritten.
 
+## The offsite leg's restore drill (B2 + rclone crypt)
+
+This is the drill `docs/conventions/backup-classes.md` **B9** requires and
+`docs/conventions/cloud-storage-transport.md` T13/T14 make possible: **decrypt
+one object from B2 on a fresh device, using only the air-gapped copy of the
+passphrase.** It is a GATE for the offsite leg (not for Velero): a ciphertext
+copy whose key has never opened an object is a copy nobody has proven, and a
+wrong paper copy fails at exactly the moment the cluster is gone.
+
+**Run it at the flip, quarterly, and after any key change.** The quarterly slot
+aligns with rung 2's budget — one object, not the prefix
+(`docs/conventions/cloud-storage-transport.md` §9.2).
+
+| Stage | On the fresh device | Expected |
+| --- | --- | --- |
+| 1 — isolation | a machine that has never held the cluster's `rclone.conf`, OpenBao token or SSH key; the air-gapped copy in hand, nothing typed from a transcript | no credential from the cluster is present |
+| 2 — binary | install the pinned rclone (`rclone version` prints the build the mirror runs, 1.76.0) | a version, not a package manager's latest |
+| 3 — key, locally | `read -s "PW?passphrase: "; printf '%s' "$PW" \| rclone obscure -` — obscure the paper copy **on this device**, never fetch the obscured value from OpenBao | an obscured value in this shell only (`unset PW`) |
+| 4 — destination | configure the `crypt` remote **and** the `b2` remote from `RCLONE_CONFIG_*` variables (T10): `REMOTE=<b2 remote>:<bucket>`, `FILENAME_ENCRYPTION=standard`, `DIRECTORY_NAME_ENCRYPTION=false`, `PASSWORD=<stage 3>`; the B2 credential is one with `readFiles` — the human-held pruner key, since the cluster's mirror key is not exported | `rclone listremotes` shows both; no config file is written |
+| 5 — key opens the bucket | through the wrapper if the repo is present (`scripts/cloud-transport.sh lsf <crypt>:/ --dirs-only`), `<crypt>:<date>/` | the dated prefixes list, and the names **decrypt** — a wrong passphrase fails here, loudly, instead of at restore time |
+| 6 — one object, read back | `scripts/cloud-transport.sh copy <crypt>:<date>/<one object> /tmp/drill/` (a human read-only read; if the device has no repo, say so in the record and use `rclone copy` read-only) | the object lands at its plaintext name and size |
+| 7 — the object opens | `<plaintext name>` actually opens: `gzip -t`, `file`, `sqlite3 … .tables`, or the dump's own tool — **not** "it exists and is the right size" | the content verdict, in one line |
+
+Record on the drill line: date, device (not a hostname that identifies the
+cluster), the object's plaintext path, its ciphertext and plaintext sizes, the
+stage-7 verdict, and "key: air-gapped copy". **Never record the passphrase, its
+obscured form, or the B2 key.**
+
+What it does not prove: that the whole prefix restores, or that every producer's
+key is still held (a Kopia restore additionally needs the Kopia password —
+double encryption means two keys, `docs/conventions/cloud-storage-transport.md`
+§9.1). A full-prefix restore is a separate drill under `backup-lanes.md` R5.
+
+Failure fingerprints, and none of them is ambiguous:
+
+| Symptom | Meaning |
+| --- | --- |
+| `Failed to decrypt` on every name | the paper copy is wrong, or `password2` was set on the remote and is not in the copy |
+| names decrypt, one object fails to open | the provider mangled that object — read the rung-2 result for that prefix before assuming the key |
+| `401`/`403` from B2 | the credential, not the key: the drill is testing the wrong thing and must be restarted |
+| the prefix lists but is empty | the mirror wrote nothing under that date; a failed run, not a bad key |
+
 ## Next step
 
 The host/root cause is still open: the node reboots almost daily in the 11:00–12:00Z window, which is why the cron moved to 14:30 as a GitOps mitigation (`odd/tasks/velero-daily-schedule-reliability.md`). Durable close needs host journal/timer evidence, seven consecutive Completed scheduled Backups, and zero Failed CRs in the harness window — the 22 historical Failed CRs must age out of the 30-day TTL or the check must be narrowed by an explicit follow-up; never delete them to hide the signal. The maintenance warning is a separate lane (`odd/tasks/velero-kopia-maintenance-job.md`) and must also be closed before `warn=0`. Then rerun with `--strict`; only that result should be reported as “everything done”.

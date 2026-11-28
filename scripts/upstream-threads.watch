@@ -1,0 +1,35 @@
+# scripts/upstream-threads.watch — the committed watched list for
+# scripts/check-upstream-threads.sh (report-only watcher; see that script's
+# header and docs/conventions/watcher-scripts.md).
+#
+# One row per watched thread, whitespace-separated:
+#
+#   <source>  <repo>                       <thread>   <note...>
+#
+# source   forgejo  -> Forgejo Issues API through the agent credential path
+#          github   -> explicit GitHub thread (GraphQL fallback; the
+#                      notifications lane in the same run covers subscribed
+#                      threads independently)
+# thread   a number     the issue / PR / discussion number
+#          `authored`   (forgejo only) sweep every OPEN issue/PR created by
+#                       $UPSTREAM_FORGEJO_AUTHOR, so a reply on anything the
+#                       human opened is caught without listing it
+#
+# Removing a row stops the watch; the thread keeps its last-seen entry in the
+# state file until it drops out (no state file in the repo, ever).
+# Do NOT add a thread you cannot act on: every allowed row is one alert class.
+
+# --- Forgejo (forgejo_admin/athanor) ---------------------------------------
+forgejo   forgejo_admin/athanor   933      issue
+forgejo   forgejo_admin/athanor   809      issue
+forgejo   forgejo_admin/athanor   399      issue
+forgejo   forgejo_admin/athanor   1031     PR — reports state changes (merged/closed)
+forgejo   forgejo_admin/athanor   authored open issues/PRs authored by forgejo_admin
+
+# --- GitHub ----------------------------------------------------------------
+# ente/ente#15022 is a DISCUSSION. The notifications lane only reports a thread
+# the account is subscribed to AND that is still unread, and subscription state
+# is not readable from here — so this row is listed explicitly instead of
+# relying on it. Both lanes may report the same activity if the account is in
+# fact subscribed; drop this row (or the subscription) to silence one.
+github    ente/ente               15022    discussion

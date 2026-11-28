@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Report-only watcher: watched upstream threads (Forgejo issues/PRs + GitHub notifications) → ntfy"
+#MISE alias="upstream:threads"
+#
+# Runs scripts/check-upstream-threads.sh — the report-only watcher for the
+# threads listed in scripts/upstream-threads.watch plus the GitHub
+# notifications lane. It never mutates anything, on the upstreams or in the
+# cluster; it pushes one ntfy message per transition to an EXTERNAL topic and
+# keeps its last-seen state under $XDG_STATE_HOME.
+#
+#   mise run upstream:threads                     # verbose human report
+#   mise run upstream:threads -- --cron           # quiet: transitions/errors only
+#   NTFY_URL=... NTFY_URL_FORGEJO=... mise run upstream:threads -- --cron
+#
+# The Forgejo lane reads its credential through scripts/gt-harness.sh (OpenBao,
+# never the keyring), so it needs `eval "$(mise run bao:auth)"` or a live
+# `mise run cluster:bao-session` child. The GitHub lane reuses the C3 token
+# through scripts/gh-harness.sh the same way.
+#
+# Normative source: docs/conventions/watcher-scripts.md;
+# authoring checklist: .agents/skills/watcher-author/SKILL.md.
+
+set -euo pipefail
+
+exec scripts/check-upstream-threads.sh "$@"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="OCR MCP-less status: watcher heartbeat + live ocr-bot reviews on open PRs"
+#MISE description="OCR status: watcher heartbeat + live ocr-bot reviews on open PRs"
 #MISE alias="ocr:status"
 #
 # Responde "che, cómo va OCR" sin tocar el teléfono: heartbeat del watcher

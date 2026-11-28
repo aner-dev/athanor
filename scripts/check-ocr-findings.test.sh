@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # eval strings defer $ expansion on purpose
 # check-ocr-findings.test.sh — stubbed test for the ocr-findings watcher.
 # No live dependency: fake gt/curl on PATH, STATE_FILE in a temp dir.
 # Proves: transition pushes once, steady state is silent, new review pushes
@@ -104,5 +105,44 @@ check 'unreachable gt exits 2' \
   'OCR_GT=/bin/false $S --cron >/dev/null 2>&1; [[ $? -eq 2 ]]'
 check "missing NTFY_URL exits 2" \
   "{ NTFY_URL= $S --cron >/dev/null 2>&1; [[ \$? -eq 2 ]]; }"
+
+
+# Scenario 4: PR 11 vs PR 111 — anchored dedup must not cross-match.
+cat > "$T/bin/gt" <<'EOF2'
+#!/usr/bin/env bash
+if [[ "$1" == "pr" && "$2" == "list" ]]; then
+  printf '11\tprobe eleven\n111\tprobe one-eleven\n'
+elif [[ "$1" == "pr" && "$2" == "view" ]]; then
+  printf 'title:\tprobe\n'
+elif [[ "$1" == "api" ]]; then
+  printf '[{"id":5,"user":{"login":"ocr-bot"},"body":"<!-- open-code-review --> - **[bug · high]** `x.sh`:1 — hola."}]'
+else
+  printf '[]'
+fi
+EOF2
+chmod +x "$T/bin/gt"
+export OCR_FINDINGS_STATE_FILE="$T/state2"
+printf '11:4:medium:x.sh:0\n' > "$OCR_FINDINGS_STATE_FILE"
+
+check "PR 111 review 5 pages despite PR 11 prefix" \
+  ' resolved=0
+    out=$($S --cron 2>&1); rc=$?
+    [[ $rc -eq 0 ]] && grep -q "ocr high: PR #111" "$T/pushes.log" && resolved=1
+    [[ $resolved -eq 1 ]]'
+# Scenario 5: non-array payload with exit 0 must exit 2, never quiet.
+cat > "$T/bin/gt" <<'EOF2'
+#!/usr/bin/env bash
+if [[ "$1" == "pr" && "$2" == "list" ]]; then
+  printf '11\tprobe eleven\n'
+elif [[ "$1" == "api" ]]; then
+  printf '<html>proxy error</html>'
+else
+  printf '[]'
+fi
+EOF2
+chmod +x "$T/bin/gt"
+
+check "non-array payload exits 2" \
+  '{ OCR_GT="$T/bin/gt" $S --cron >/dev/null 2>&1; [[ $? -eq 2 ]]; }'
 
 if [[ "$fail" -eq 0 ]]; then echo "ALL TESTS PASS"; else echo "TESTS FAILED"; exit 1; fi

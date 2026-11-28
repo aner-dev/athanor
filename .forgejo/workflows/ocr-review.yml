@@ -104,6 +104,21 @@ jobs:
         run: |
           echo '::notice::ocr review skipped (green: docs/tests/locks-only or review:skip). No tokens spent.'
 
+      - name: LLM connectivity diagnostic (masked, report-only)
+        if: steps.semaforo.outputs.class != 'green'
+        continue-on-error: true
+        env:
+          OCR_LLM_MODEL: glm-5.3-flash
+          OCR_LLM_URL: https://opencode.ai/inference/go/openai/v1
+          OCR_LLM_TOKEN: ${{ secrets.OCR_GATEWAY_KEY }}
+          OCR_LLM_PROTOCOL: openai
+          OCR_USE_ANTHROPIC: "false"
+          OCR_LLM_EXTRA_HEADERS: x-opencode-session=athanor-ocr-${{ github.event.pull_request.number || github.run_id }}
+        run: |
+          # Authorized diagnostic (human 2026-11-27): surface the REAL provider
+          # error. `ocr llm test` prints HTTP status + body with no token echoed.
+          ocr llm test 2>&1 | sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1***redacted***/g'
+
       - name: Yellow/red — ocr review (SIGNAL)
         if: steps.semaforo.outputs.class != 'green'
         # PROMOTION CONDITION (T3): N>=10 pilot PRs with P>=0.5 actionable and

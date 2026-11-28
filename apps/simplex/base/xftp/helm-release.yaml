@@ -187,14 +187,24 @@ spec:
       # TWO claims, no subPath — same defect class as smp: a subPath on a fresh
       # PVC is created root:root by the kubelet and the uid-1000 daemon cannot
       # write into it.
-      # Config + certificates. No `keep`: the chunk claim owns retention, and a
-      # kept config volume is CA residue.
+      # Config + certificates + the fingerprint a client pins, and the server's own
+      # key. Retained for the same reason as smp's: losing `fingerprint` makes the
+      # relay indistinguishable from a new one and every client must re-onboard.
+      #
+      # The previous revision declined `keep` here because "a kept config volume is CA
+      # residue". Measured false (`docs/research/simplex-relay-backup-audit.md`, T1,
+      # 2026-11-27): the volume holds `ca.crt` and `ca.srl`, never `ca.key`. The audit
+      # ranked this volume the single highest-severity item in the namespace precisely
+      # because of that asymmetry — `longhorn-distributed` with `Delete` reclaim and no
+      # keep meant one prune separated the deployment from an unrecoverable re-onboarding.
       config:
         enabled: true
         type: persistentVolumeClaim
         storageClass: longhorn-distributed
         accessMode: ReadWriteOnce
         size: 1Gi
+        annotations:
+          helm.sh/resource-policy: keep
         globalMounts:
           - path: /etc/opt/simplex-xftp
       # File chunks are transient by design (48 h retention, sender can

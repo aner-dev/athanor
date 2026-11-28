@@ -6,14 +6,15 @@ promotion of any row to enforced behavior needs trial evidence + a plan-log entr
 ## Why not every PR
 
 This repo produces many PRs per agentic session against a 2-slot runner, and
-one ocr review costs 5–30 minutes wall-clock plus dozens of completions. A
-blanket per-PR review collapses the queue and taxes every worktree for diffs
-that cannot benefit (docs moves, lockfiles, version bumps). Doist measured
-the same failure at 4,500 reviews/mo ($10k/mo peak) and fixed it by
-classifying first: whole classes skip, the rest get depth × model by class
-(−30% to $1.46/review). Our default trigger set already skips per-push
-(`opened, reopened, ready_for_review` + `/ocr` only) — the semáforo extends
-that instinct to depth.
+one ocr review costs seconds-to-minutes of LLM time plus queue on the
+2-slot runner, plus dozens of completions. A blanket per-PR review
+collapses the queue and taxes every worktree for diffs that cannot benefit
+(docs moves, lockfiles, version bumps). Doist measured the same failure at
+4,500 reviews/mo ($10k/mo peak) and fixed it by classifying first: whole
+classes skip, the rest get depth × model by class (−30% to $1.46/review).
+Our default trigger set already skips per-push (`opened, synchronize,
+reopened` only — no per-push, no `/ocr`) — the semáforo extends that
+instinct to depth.
 
 Position: GGA pre-commit stays the always-on cheap layer; ocr is the
 expensive layer and must be aimed. Risk raises depth; nothing lowers it
@@ -32,14 +33,17 @@ Size is a tiebreaker only.
 
 ## Dimensions (exactly three)
 
-1. **Event/command** — `opened` gets the classified default; `/ocr` forces
-   light on any PR; `/ocr full` forces deep (extends the existing retrigger
-   parser, already bypasses dedupe — the human override, no new infra).
-2. **Risk class from changed paths** — computed in-step via
-   `git diff --name-only origin/$BASE...$HEAD` + a `case` on prefixes,
-   emitted as a step output. Deliberately not `on.pull_request.paths:`
-   (buggy/unverified on this Forgejo) and not a classifier service (Doist
-   minus the service).
+1. **Event/command** — `opened` / `synchronize` / `reopened` get the
+   classified default; `review:deep` / `review:skip` labels recolor;
+   `workflow_dispatch` is the manual path (no PR context → green).
+   `/ocr` comment retrigger is DEAD on this Forgejo: `issue_comment:` in
+   `on:` silently disables ALL event matching (L23, proven by bisect) —
+   do not re-add it.
+2. **Risk class from changed paths** — file list comes from the PR files
+   API (exact; shallow single-ref checkouts cannot merge-base reliably),
+   classified by `scripts/classify-ocr-review.sh`, emitted as a step
+   output. Deliberately not `on.pull_request.paths:` (buggy/unverified on
+   this Forgejo) and not a classifier service (Doist minus the service).
 3. **Explicit label override** — `review:deep` / `review:skip` recolors any
    PR; labels are the only UI the author needs.
 

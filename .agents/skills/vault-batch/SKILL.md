@@ -92,6 +92,10 @@ Notes that matter:
 ## Anti-patterns (each costs pop-ups or leaks)
 
 - N tool calls each starting with their own lookup → N prompts. Regroup.
+- Piping the unlock eval (`eval "$(mise run bao:auth)" | tail`) → the export
+  dies in the pipeline subshell and the next command sees `BAO_TOKEN` unset,
+  which reads exactly like a harness/D-Bus defect. Run the eval bare in the
+  same call that consumes it (measured 2026-11-28).
 - `mise run bao:auth` bare on a terminal and copying the output → the root
   token lands in a transcript = rotation event. `eval` it or don't run it.
 - `bao kv get -mount=secret <full-api-path>` → 403 preflight on CLI ≥2.7.1.

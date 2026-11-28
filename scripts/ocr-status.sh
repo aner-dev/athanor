@@ -62,4 +62,24 @@ else
   echo "(vacío)"
 fi
 echo ""
+echo "== revisión T (cada 30 días, mínimo 5 datapoints nuevos) =="
+T_BASE="2026-11-28"; T_N0=11
+now_s=$(date +%s); base_s=$(date -d "$T_BASE" +%s)
+elapsed=$(( (now_s - base_s) / 86400 ))
+MEAS="$REPO_ROOT/docs/audits/OCR_PILOT_MEASUREMENTS.md"
+if [[ -f "$MEAS" ]]; then
+  n_total=$(grep -cE '^\| D[0-9]+' "$MEAS" || true)
+else
+  n_total=$T_N0
+fi
+n_new=$(( n_total - T_N0 ))
+echo "base $T_BASE (N=$T_N0) — hoy día +$elapsed, N=$n_total ($n_new nuevos)"
+if [[ "$elapsed" -ge 30 && "$n_new" -ge 5 ]]; then
+  echo "TOCA REVISAR: ventana cumplida con muestra suficiente."
+elif [[ "$elapsed" -ge 30 ]]; then
+  echo "ventana cumplida pero faltan $(( 5 - n_new )) datapoints: rueda al mes siguiente."
+else
+  echo "faltan $(( 30 - elapsed )) días (y 5 nuevos mínimo)."
+fi
+echo ""
 echo "Detalle: skill ocr-review + docs/guides/ocr-human-guide.md"

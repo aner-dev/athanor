@@ -171,6 +171,26 @@ spec:
               # to behave. Regex: ESC followed by a CSI sequence.
               statements:
                 - replace_pattern(body, "\\x1b\\[[0-9;]*[a-zA-Z]", "")
+                # Never ship a credential. `smp-server` prints its server address at
+                # start, and that address embeds the queue-creation password:
+                # `smp://<cert-fingerprint>:<queue-password>@<host>`. Measured
+                # 2026-11-27: five rows in the store carried that password, one per
+                # daemon start (`docs/research/simplex-relay-public-exposure-risk.md`,
+                # T2 of `odd/tasks/simplex-relay-hardening.md`).
+                #
+                # The rule matches the SHAPE of the secret — 64 hex characters between
+                # `:` and `@` — and replaces only that span, so the fingerprint and the
+                # host stay readable, which is what an operator needs to onboard a
+                # client. The raw line is still available with `kubectl logs`, which is
+                # where a credential belongs: an interactive read, not a store with a
+                # retention policy.
+                #
+                # Deliberately capture-free: a replacement template with `$1` depends on
+                # Go's ReplaceAllString semantics surviving the collector's own config
+                # expansion, and a literal replacement does not. If the daemon ever
+                # changes the password shape, this silently stops matching — so the
+                # check is by effect (inject an address, read it back), not by inspection.
+                - replace_pattern(body, ":([0-9a-fA-F]{64})@", ":REDACTED@")
         batch: {}
         # T3 (traces leg, S2): aggressive head-based sampling from day one —
         # 10% keeps every backend affordable (the Jaeger-Badger >5GiB lesson

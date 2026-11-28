@@ -60,3 +60,14 @@ Two preconditions before any pilot job runs: the Go-key credential path
 (single-home-key doctrine) and the runner leaving its trunk-wide `conmon`
 red (every job on every PR incl. `main` fails at container start as of
 2026-11-27 — baseline, not signal).
+
+## Measured pilot datapoint (2026-11-28, PR #1068, run 1876)
+
+Predicted vs observed: the research projected cents per PR ($0.010–0.020
+Go-effective at 334K–743K tokens) and warned of 15–30 min worst case.
+Observed on a comment-only yellow diff: **9,663 tokens** (8,286 in /
+1,377 out / 3,136 cached, 38% input hit), **9 s**, **~$0.0002**. The
+Break-even formula in S5 of the feature doc was written for a full-size PR;
+this datapoint is a *floor*, not the mean. Need N>=10 mixed diffs before the
+GATE-or-kill decision (T3). Note the model returned 0 findings on a benign
+2-line comment — precision/recall still unmeasured; only plumbing is proven.

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="OCR MCP-less status: watcher heartbeat + live ocr-bot reviews on open PRs"
+#MISE alias="ocr:status"
+#
+# Responde "che, cómo va OCR" sin tocar el teléfono: heartbeat del watcher
+# (state file + última corrida), reviews vivas de ocr-bot en PRs abiertos y
+# findings pendientes de dictamen humano. Read-only, nunca publica.
+#
+#   mise run ocr:status
+#
+# Fuente de verdad: workstation (state + Forgejo en vivo). El push a ntfy es
+# redundante; ningún agente lo necesita para responder.
+
+set -euo pipefail
+
+exec scripts/ocr-status.sh "$@"

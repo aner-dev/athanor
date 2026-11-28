@@ -51,3 +51,13 @@ P=1.0 (8/8 accionables, confirmado por vos), latencia p95 ≈ 50s de LLM + cola 
 - **¿Ruteo o censura?** Ruteo: probado con 3 lows sembrados (0 inline, 3 en summary) y con un medium no-anclable que igual quedó visible.
 - **¿El modelo cita nuestra doctrina?** Sí: una review citó el TIL del false-clean, AGENTS.md y `kinds/cluster.md` sin que nadie se lo pida.
 - **¿Rojo sin findings?** Pasa (diff solo-`.md` en path rojo): el clasificador dice rojo pero ocr no tiene qué revisar. Registrado como matiz, no como falla.
+
+## "Che, ¿cómo va OCR?" (sin teléfono)
+
+Cualquier agente responde con `mise run ocr:status`: heartbeat del watcher,
+reviews vivas de ocr-bot en PRs abiertos y findings pendientes de tu
+dictamen. Fuente de verdad: la workstation (state + Forgejo en vivo). El
+push a ntfy es redundante; ningún agente lo necesita para responder. El
+carril lector del broker (`mise run ntfy:agent -- poll`, identidad
+`agent-reader`) ve los 4 tópicos internos, pero ocr pushea a un tópico
+externo — por eso el estado vive acá y no en ntfy interno.

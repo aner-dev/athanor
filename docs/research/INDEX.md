@@ -64,6 +64,15 @@ Live trackers (ephemeral, retire with the worktrees): `odd/tasks/gateway-envoy-r
 Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 (same-signature precedents).
 
+## Incident chain: morning DNS blackout + HAProxy CrashLoop (2026-11-28)
+
+Read in timeline order. Verdict: a ~10 min cluster DNS blackout (single-replica CoreDNS recreated 08:58) crashed every workload that dies at boot without its dependency — HAProxy worst (fatal DNS at startup, 33 restarts). Fixed at the victim level (resolvers + init-addr, PR #1099); the systemic fragility (1 replica, no boot retry) is proposed, not changed. Engram topic: `haproxy-dns-crashloop-2026-11-28`.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-28 | [postmortem-2026-11-28-haproxy-dns-crashloop](postmortem-2026-11-28-haproxy-dns-crashloop.md) | **Start here**: timeline, 4-hypothesis ladder, fix, cluster-wide restart sweep, observability gap, declared unknowns |
+| 2026-11-28 | [TIL haproxy-dns-startup](../til/2026-11-28-haproxy-dns-startup.md) | One-idea version: every HAProxy `server` hostname needs `resolvers` + `init-addr last,libc,none`; `nameserver` takes a literal IP only |
+
 ## Incident chain: pod→proxy L7 hand-off (2026-11-13 → 2026-11-15)
 
 | Doc | About |

@@ -144,6 +144,26 @@ honest verdict and not a defect. Governed instead by ADR-003/013 and the host cr
   channel for people who will install it, and use a widely adopted app for everyone else. This
   matches `docs/til/2026-11-26-transport-per-job.md`: choose the transport per job.
 
+### 5.6 The pipeline as a whole, graded the same way
+
+Every layer we run, and what it contributes against the source's threats. "Custody" is ours; the
+LINDDUN property is the one it improves or worsens.
+
+| Layer | Component | What it is | LINDDUN property |
+|---|---|---|---|
+| Transport, store-and-forward | SimpleX SMP at `192.168.100.246` | our relay; holds every queue | **linkability-service ↑** (no provider to compromise), **custody ↑ (E0)** |
+| File transport | SimpleX XFTP at `192.168.100.247` | our relay; 48 h retention, 5 GB quota | same, for bytes |
+| Client | SimpleX phone profile + linked desktop | control-remote pair, same LAN | unchanged; the desktop adds no anonymity and no surface |
+| Push | ntfy (`athanor-*`) | alerts and one-line text to the phone | detectability **unchanged**; it is a named service, reachable only on the tailnet |
+| Reachability | headscale tailnet | the path friends would use | detectability **worse than public SimpleX**: one endpoint, one operator |
+| Identity | Authelia | SSO for web UIs | out of the messaging path entirely |
+| Clipboard and files, PC↔phone | KDE Connect (ADR-156) | host-plane bridge, no server | **not a messaging transport**; the source's model does not apply |
+| Not deployed | Matrix (audited, never deployed), Session (client-only) | — | Matrix: "good for communities, not private chats"; Session: ties with Signal, no self-hosted transport |
+
+The map's honest reading: **two layers improve custody, one worsens metadata mixing, and none
+changes anonymity.** That is the shape of what we built, and it is why §5.2 says the claim must stay
+narrow.
+
 ### 5.5 What not to copy from the source
 
 It scores **providers**. Three of its axes lose meaning when you are the provider: "service" becomes

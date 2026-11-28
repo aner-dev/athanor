@@ -102,9 +102,67 @@ learns message contents, which are end-to-end encrypted by the client.
 | Rotate | Procedure | Client impact |
 | --- | --- | --- |
 | Server certificate | restore `ca.key` into `/etc/opt/simplex`, run `smp-server cert` (it reads the host from the ini; check `smp-server cert --help` for the flag set before relying on it), delete the key again, restart | none — the pinned CA is unchanged |
-| Queue password | edit `smp-server.ini` on the volume, restart | existing queues keep working; only new queue creation uses the new value. The shared address string changes. **Unverified upstream behaviour** — confirm it on the first rotation rather than trusting this row |
+| Queue password | §6.1 below — it is a two-surface change, not an ini edit | existing queues keep working; only new queue creation uses the new value. The shared address string changes. **Unverified upstream behaviour** — confirm it on the first rotation rather than trusting this row |
 | CA | `init` on a fresh volume | **full re-onboarding** on every device; treat as an incident |
 | Image version | the Renovate lane, with the L2/L3 check pair before arming | none expected; verify with a round-trip |
+
+### 6.1 The queue password is a two-surface rotation
+
+The password gates queue creation (`[AUTH] create_password` and `[AUTH] new_queues` in
+`smp-server.ini`). It is the only admission control on the relay, and it is embedded in the address
+string every client stores: `smp://<cert-fingerprint>:<create-password>@<host>`.
+
+**Two surfaces hold it, and touching one alone fails in opposite directions:**
+
+| Surface | If you change only this | Why |
+| --- | --- | --- |
+| OpenBao `queue_password` | **nothing happens** | the live value is the one baked into the ini at `init`; converging the secret does not rewrite it (`contracts/contract.yaml`, `rotationClass: manual`) |
+| The ini on the volume | **a future re-init resurrects the old value** | `init` regenerates the ini from `SMP_QUEUE_PASSWORD`; OpenBao would still hold the leaked string |
+
+So the order is fixed: **OpenBao first, then the ini, then restart.** Never the reverse.
+
+**Before starting**, record these three, because they are the only way to tell a clean rotation
+from one that silently broke messaging:
+
+1. the current fingerprint (`smp-server` start banner, or `/etc/opt/simplex/fingerprint`) — it must be
+   **unchanged** afterwards, or something re-initialised and every client is stranded;
+2. the current queue count (`STORE: … queues: N` in the log) — it must not drop;
+3. one working conversation on a client, so "still works" has a subject.
+
+**Sequence**
+
+1. **Back up the ini inside the volume**: `cp /etc/opt/simplex/smp-server.ini
+   /etc/opt/simplex/smp-server.ini.bak.<UTC timestamp>`. This is the rollback, and it is the step
+   people skip.
+2. **Rotate the OpenBao field** through the contract (`docs/conventions/external-secrets-contract.md`,
+   `mise run bao:converge` after editing FORMA). One `mise run bao:auth` unlock per shell covers the
+   whole step. The value is never printed, never passed in `argv` and never echoed — a value in
+   `argv` is visible to `ps` and lands in shell history.
+3. **Patch the ini in place**, reading the new value into the process from stdin rather than the
+   command line, then restarting the ExternalSecret-backed pod is **not** enough: the init guard sees
+   complete state and exits, so it will not rewrite the ini for you. Verify the file changed by
+   comparing a hash of the field, not by printing it.
+4. **Restart** (`kubectl -n simplex rollout restart deploy/smp`). This is a **dark window** on the VIP:
+   the Service is `Recreate` with one replica, so 443 and 5223 go down together. Announce it.
+5. **Verify by effect, in this order** — a pod that restarted proves nothing:
+   - the fingerprint in the new banner equals the one recorded before;
+   - an **existing** conversation still fetches and sends (this is the unverified behaviour in the
+     table above, and the reason the rollback exists);
+   - a **new** queue is created from a client using the **new** address;
+   - `queues: N` is not lower than the recorded baseline;
+   - the store shows no plaintext credential for the new value (the collector redaction covers it —
+     confirm by querying the shape, never the value).
+6. **Update every client** with the new address string. Until this is done those clients can still
+   read their existing queues but cannot create new ones; a phone that is never updated becomes a
+   client that cannot start a new contact.
+
+**Rollback**: restore `smp-server.ini.bak.<timestamp>` and restart. The old address works again, so a
+failed rotation costs one dark window and nothing else — **provided step 1 ran**.
+
+**What this costs, so the decision is not made blind**: one dark window, and every client re-pasted.
+That is why the right moment is a restart that was going to happen anyway (an image bump, a config
+change), not a fresh one.
+
 
 ## 7. Failure modes that look like something else
 

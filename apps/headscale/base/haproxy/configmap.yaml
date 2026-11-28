@@ -33,12 +33,34 @@ data:
         bind :443 ssl crt /etc/haproxy/certs/vpn.pem
         default_backend headscale_plain
 
+    # Cluster DNS for backend runtime re-resolution. Without a `resolvers`
+    # section a hostname that fails to resolve at startup is fatal
+    # (observed 2026-11-28: `could not resolve address 'headscale'` ->
+    # `Failed to initialize server(s) addr.` -> exit 1 -> CrashLoop with
+    # 33 restarts). `init-addr last,libc,none` lets the worker start even
+    # when DNS is transiently down; the runtime resolver then retries.
+    # NOTE: `nameserver` takes a literal IP only (a hostname is rejected
+    # at parse time); 10.43.0.10 is the kube-dns ClusterIP, verified live
+    # via pod /etc/resolv.conf and `kubectl -n kube-system get svc kube-dns`.
+    resolvers kubedns
+        nameserver kube 10.43.0.10:53
+        resolve_retries 3
+        timeout resolve 1s
+        timeout retry 1s
+        hold valid 10s
+        hold nx 10s
+        hold timeout 10s
+        hold refused 10s
+        hold other 10s
+
     backend headscale_plain
         mode tcp
         # Plain HTTP/TCP inside the cluster; headscale owns :8080 and keeps
         # gRPC :50443 plaintext for the operator. No TLS, no L7 rules, no
-        # PROXY protocol.
-        server headscale headscale:8080 check inter 5s rise 2 fall 3
+        # PROXY protocol. FQDN + resolvers + init-addr: a transient DNS miss
+        # at startup marks the server DOWN and retries instead of killing
+        # the worker (exit 1 CrashLoop).
+        server headscale headscale.headscale-system.svc.cluster.local:8080 check inter 5s rise 2 fall 3 resolvers kubedns init-addr last,libc,none resolve-prefer ipv4
 
     # HTTP admin listener, separate from the TCP data path. Kubelet liveness
     # and readiness probe /stats here; :8404 is not published on the Service.

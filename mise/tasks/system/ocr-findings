@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Report-only watcher: new ocr-bot critical/high/medium findings → ntfy"
+#MISE alias="ocr:findings"
+#
+# Runs scripts/check-ocr-findings.sh — the report-only watcher for ocr-bot
+# reviews on open PRs. One ntfy push per new review carrying critical, high
+# or medium findings (lows stay silent by design); never mutates anything.
+#
+#   mise run ocr:findings                       # verbose human report, never publishes
+#   mise run ocr:findings -- --cron             # quiet: transitions/errors only
+#   NTFY_URL=https://ntfy.sh/<topic> mise run ocr:findings -- --cron
+#
+# The Forgejo lane reads its credential through scripts/gt-harness.sh
+# (OpenBao session cache, never the keyring), so it needs a live
+# `mise run cluster:bao-session` child; without one it exits 2 instead of
+# pretending upstream is quiet.
+#
+# Normative source: docs/conventions/watcher-scripts.md;
+# authoring checklist: .agents/skills/watcher-author/SKILL.md.
+
+set -euo pipefail
+
+exec scripts/check-ocr-findings.sh "$@"

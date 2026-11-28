@@ -44,7 +44,9 @@ Riesgo manda sobre tamaño: un edit de 5 líneas a una CNP pesa más que mover 4
 
 ## Números del piloto (N=10, 2026-11-28)
 
-P=1.0 (8/8 accionables, confirmado por vos), latencia p95 ≈ 50s de LLM + cola del runner de 2 slots (la cola manda, no el modelo), ~$0.006 reales por 10 reviews, mantenimiento proyectado 1–2 h/mo. GATE-or-kill (T3) sigue fuera de alcance hasta tu decisión.
+P=1.0 (8/8 accionables, confirmado por vos), latencia p95 ≈ 50s de LLM + cola del runner de 2 slots (la cola manda, no el modelo), ~$0.006 reales por 10 reviews, mantenimiento proyectado 1–2 h/mo. GATE-or-kill (T3) decidido: keep SIGNAL, con revisión cada 30 días
+(mínimo 5 datapoints nuevos o rueda al mes siguiente). Lo dispara
+cualquiera con `mise run ocr:status`.
 
 ## Preguntas que ya resolvimos
 

@@ -28,4 +28,12 @@ LLM + 2-slot runner queue, ~$0.014 total for 11 reviews, M projected 1–2 h/mo)
 - Lows stay in summary; the phone (ntfy) is redundant, never the source of truth.
 - 90d `ocr-bot` PAT rotation stays human-owned.
 
-Decisión tomada 2026-11-28 (delegada por el humano): OPCIÓN 1 — keep SIGNAL. Registrada en L27 del plan. Revisión a N=30 o trimestral.
+Decisión tomada 2026-11-28 (delegada por el humano): OPCIÓN 1 — keep SIGNAL. Registrada en L27 del plan.
+
+## Cadencia de revisión (decidida 2026-11-28, también delegada)
+Cada 30 días, con mínimo 5 datapoints nuevos; si no hay 5, rueda al mes
+siguiente. Por qué no N=30 puro: en este repo se llena en días con ráfagas
+(las 8 sondas del slice 2 salieron en una tarde) y mediría sesgo, no deriva.
+Por qué no trimestral: el upstream saca ~2 releases/semana y el catálogo Go
+rota precios/modelos por mes; la deriva que importa es temporal.
+`mise run ocr:status` muestra los días transcurridos y el N acumulado.

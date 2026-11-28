@@ -96,6 +96,18 @@ learns message contents, which are end-to-end encrypted by the client.
 - **Restore drill**: restore the PVC into a scratch namespace, start the daemon there, and
   confirm queue count is non-zero in the start log (`notifications stored: …, queues: …`).
   A restore that only shows `Bound` is not a restore.
+  **Executed 2026-11-28 on `smp-config`** (the volume that holds the pinned identity):
+  `VolumeSnapshot` → PVC from that data source → mount → compare the restored `fingerprint`
+  against the live one. Result: **matched byte for byte**, so a lost volume no longer means
+  re-onboarding every client. Drill artefacts (pod, PVC, snapshot) were deleted afterwards.
+  Two traps this cost, both worth knowing before the next drill:
+  - A `VolumeSnapshot` must live in the **same namespace as the PVC restored from it**; a
+    snapshot in `simplex` cannot provision a claim in another namespace, and the provisioner
+    reports it as `volumesnapshots… "<name>" not found` — which reads like a missing snapshot,
+    not a namespace mismatch.
+  - A drill pod in `simplex` must satisfy `restricted` PSS (`runAsNonRoot`, `drop: [ALL]`,
+    `seccompProfile`), or the API server refuses the pod and the PVC then sits in
+    `Pending` waiting for a consumer that will never come.
 
 ## 6. Rotation
 

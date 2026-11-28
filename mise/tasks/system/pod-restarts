@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Report-only watcher: pod restart transitions (crashloop/churn/absolute) → ntfy"
+#MISE alias="pod:restarts"
+#
+# Runs scripts/check-pod-restarts.sh — the report-only watcher over
+# `kubectl get pods -A`. Three incident classes: NEW-CRASHLOOP, HIGH-CHURN
+# (restart delta >= 3), HIGH-ABSOLUTE (>= 30 restarts first sighting).
+# One ntfy push per newly-alerting pod, metadata only; never mutates a pod.
+#
+#   mise run pod:restarts                       # verbose human report, never publishes
+#   mise run pod:restarts -- --cron             # quiet: transitions/errors only
+#   NTFY_URL=https://ntfy.sh/<topic> mise run pod:restarts -- --cron
+#
+# Kubectl reads need a working kubeconfig on the workstation; without one the
+# script exits 2 instead of pretending the cluster is quiet. Scheduled runs
+# source NTFY_URL from a 0600 runtime env file (see scripts/cron/pod-restart-watch.cron).
+#
+# Normative source: docs/conventions/watcher-scripts.md;
+# authoring checklist: .agents/skills/watcher-author/SKILL.md.
+
+set -euo pipefail
+
+exec scripts/check-pod-restarts.sh "$@"

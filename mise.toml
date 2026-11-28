@@ -323,6 +323,10 @@ file = "mise/tasks/system/upstream-threads"
 description = "Report-only watcher: new ocr-bot critical/high/medium findings → ntfy"
 file = "mise/tasks/system/ocr-findings"
 
+[tasks."pod:restarts"]
+description = "Report-only watcher: pod restart transitions (crashloop/churn/absolute) → ntfy"
+file = "mise/tasks/system/pod-restarts"
+
 [tasks."ocr:status"]
 description = "OCR status: watcher heartbeat + live ocr-bot reviews on open PRs"
 file = "mise/tasks/system/ocr-status"

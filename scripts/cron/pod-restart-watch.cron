@@ -1,0 +1,55 @@
+# pod-restart-watch — weekly report-only watch for pod restart transitions.
+#
+# WHAT IT WATCHES: `kubectl get pods -A -o json` from the workstation.
+# Three incident classes, one ntfy message per newly-alerting pod:
+#   NEW-CRASHLOOP  pod currently in CrashLoopBackOff waiting state (priority 4);
+#   HIGH-CHURN     total restartCount grew by >= 3 since the last recorded run;
+#   HIGH-ABSOLUTE  pod at >= 30 total restarts seen for the first time.
+# Message body is metadata only (namespace/pod, restart counts, last terminated
+# reason/exit). Nothing is ever restarted, patched or deleted — the human
+# decides (docs/conventions/watcher-scripts.md).
+#
+# WHY NOT IN-CLUSTER: this watches cluster health, so an in-cluster sink behind
+# the Gateway would be silenced by the very failure being reported. The push
+# goes from the workstation straight to an EXTERNAL ntfy topic; the in-cluster
+# ntfy stays the sink for in-cluster events. The two planes do not cross.
+#
+# TOPICS — one per source (watcher-scripts.md rule 6):
+#   NTFY_URL  pattern https://ntfy.sh/homelab-pod-restarts-<random>
+# External relay plane (ntfy.sh, no auth, metadata-only payloads): the name is
+# a rotatable identifier, not a MATERIAL capability. This template carries the
+# PATH of the runtime env file only; the value is never in the repo or in the
+# installed cron entry. No topic is minted by this change — minting/subscribing
+# is a separate human-authorized step.
+#
+# ENDPOINTS FILE — ${XDG_STATE_HOME:-~/.local/state}/pod-restart-watch.env, 0600.
+# Mint shape (run only when authorized; redirection keeps the value out of the
+# transcript and git), then subscribe on-device from a human `cat`:
+#   state="${XDG_STATE_HOME:-$HOME/.local/state}"
+#   ( umask 077
+#     openssl rand -hex 16 > "$state/pod-restart-watch.topic.new"
+#     printf 'NTFY_URL=https://ntfy.sh/homelab-pod-restarts-%s\n' \
+#       "$(cat "$state/pod-restart-watch.topic.new")" \
+#       > "$state/pod-restart-watch.env"
+#   )
+#   chmod 600 "$state/pod-restart-watch.env"
+# Verify WITHOUT echoing an endpoint (publish responses echo the topic):
+#   stat -c '%a' "$state/pod-restart-watch.env"                              # 600
+#   grep -c '^NTFY_URL=https://ntfy.sh/homelab-pod-restarts-' "$state/pod-restart-watch.env"  # 1
+#   ( . "$state/pod-restart-watch.env"
+#     curl -sS -o /dev/null -w '%{http_code}\n' -d test "$NTFY_URL" )         # 200
+# Rotation is re-mint + resubscribe; no cron reinstall needed.
+#
+# INSTALL — this file is the versioned TEMPLATE (no values, do NOT paste the
+# line; install the file). It runs against the LONG-LIVED checkout, never a
+# worktree:
+#   doas install -m 644 scripts/cron/pod-restart-watch.cron /etc/cron.d/pod-restart-watch
+# That install is a human doas step. `set -a` in the entry is load-bearing:
+# without it the sourced NTFY_URL is not exported to the script, whose own
+# endpoint guard fails loud (exit 2) if the file is missing — that is why the
+# line does not gate on the file's existence. The user-crontab form drops the
+# `aner` user field; take the line from this file instead of re-typing it.
+#
+# Log destination: /home/aner/.local/state/pod-restart-watch.log (empty on green
+# weeks by construction; transitions and errors are the only content).
+0 11 * * 1 aner sh -c 'set -a; f="${XDG_STATE_HOME:-$HOME/.local/state}/pod-restart-watch.env"; if [ -r "$f" ]; then . "$f"; else echo "ERROR: endpoints file not readable: $f" >&2; fi; exec /home/aner/workspaces/homelab/scripts/check-pod-restarts.sh --cron' >> /home/aner/.local/state/pod-restart-watch.log 2>&1

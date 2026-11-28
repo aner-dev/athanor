@@ -46,6 +46,17 @@ data:
       # Do not advertise the nginx build to callers.
       server_tokens off;
 
+      # Cluster DNS for runtime-only upstream resolution. A literal hostname
+      # in `proxy_pass` is resolved once at startup and a miss is fatal
+      # (`[emerg] host not found in upstream`, observed 2026-11-28 during a
+      # ~10 min DNS blackout → 50 restarts). With `resolver` + a variable in
+      # `proxy_pass`, startup never resolves and each request re-resolves.
+      # NOTE: `resolver` takes a literal IP only; 10.43.0.10 is the kube-dns
+      # ClusterIP (same value as the HAProxy front, see
+      # apps/headscale/base/haproxy/configmap.yaml).
+      resolver 10.43.0.10 valid=10s ipv6=off;
+      resolver_timeout 5s;
+
       proxy_connect_timeout 5s;
       proxy_read_timeout    30s;
       proxy_send_timeout    30s;
@@ -67,7 +78,11 @@ data:
         # the token exchange later (S2), and the upstream is the identity plane,
         # not an arbitrary origin.
         location / {
-          proxy_pass http://authelia-authelia.authelia.svc.cluster.local:9091;
+          # Variable forces runtime resolution via `resolver` above: a DNS
+          # miss at startup no longer kills the worker, it 502s until DNS
+          # answers (probe is TCP on :8443, so the pod stays Ready).
+          set $authelia_upstream authelia-authelia.authelia.svc.cluster.local:9091;
+          proxy_pass http://$authelia_upstream;
           proxy_http_version 1.1;
 
           # The two headers the issuer depends on — fixed values, never
@@ -100,7 +115,9 @@ data:
         ssl_session_timeout 10m;
 
         location / {
-          proxy_pass http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000;
+          # Same runtime-resolution pattern as the issuer block above.
+          set $forgejo_upstream forgejo-forgejo-http.forgejo.svc.cluster.local:3000;
+          proxy_pass http://$forgejo_upstream;
           proxy_http_version 1.1;
 
           proxy_set_header Host              forgejo.athanor.local;
@@ -127,7 +144,9 @@ data:
         ssl_session_timeout 10m;
 
         location / {
-          proxy_pass http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000;
+          # Same runtime-resolution pattern as the issuer block above.
+          set $forgejo_upstream forgejo-forgejo-http.forgejo.svc.cluster.local:3000;
+          proxy_pass http://$forgejo_upstream;
           proxy_http_version 1.1;
 
           proxy_set_header Host              registry.athanor.local;

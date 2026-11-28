@@ -145,4 +145,53 @@ chmod +x "$T/bin/gt"
 check "non-array payload exits 2" \
   '{ OCR_GT="$T/bin/gt" $S --cron >/dev/null 2>&1; [[ $? -eq 2 ]]; }'
 
+
+# Scenario 6: empty review ("no items selected") on a yellow PR pages medium.
+cat > "$T/bin/gt" <<'EOF2'
+#!/usr/bin/env bash
+if [[ "$1" == "pr" && "$2" == "list" ]]; then
+  printf '200\tprobe empty yellow\n'
+elif [[ "$1" == "pr" && "$2" == "view" ]]; then
+  printf 'title:\tprobe empty yellow\n'
+elif [[ "$1" == "api" && "$2" == *"/files"* ]]; then
+  printf '[{"filename":"scripts/x.sh"}]'
+elif [[ "$1" == "api" && "$2" == *"/comments" ]]; then
+  printf '[]'
+elif [[ "$1" == "api" ]]; then
+  printf '[{"id":70,"user":{"login":"ocr-bot"},"body":"<!-- open-code-review --> Review skipped: no items were selected."}]'
+else
+  printf '[]'
+fi
+EOF2
+chmod +x "$T/bin/gt"
+export OCR_FINDINGS_STATE_FILE="$T/state3"
+
+check "empty yellow review pages medium" \
+  '$S --cron >/dev/null 2>&1; grep -q "ocr medium: PR #200" "$T/pushes.log"'
+
+# Scenario 7: empty review on an all-green PR stays silent.
+cat > "$T/bin/gt" <<'EOF2'
+#!/usr/bin/env bash
+if [[ "$1" == "pr" && "$2" == "list" ]]; then
+  printf '201\tprobe empty green\n'
+elif [[ "$1" == "pr" && "$2" == "view" ]]; then
+  printf 'title:\tprobe empty green\n'
+elif [[ "$1" == "api" && "$2" == *"/files"* ]]; then
+  printf '[{"filename":"docs/y.md"}]'
+elif [[ "$1" == "api" && "$2" == *"/comments" ]]; then
+  printf '[]'
+elif [[ "$1" == "api" ]]; then
+  printf '[{"id":71,"user":{"login":"ocr-bot"},"body":"<!-- open-code-review --> Review skipped: no items were selected."}]'
+else
+  printf '[]'
+fi
+EOF2
+chmod +x "$T/bin/gt"
+export OCR_FINDINGS_STATE_FILE="$T/state4"
+# shellcheck disable=SC2034 # consumed inside deferred-expansion eval below
+n7=$(wc -l < "$T/pushes.log")
+
+check "empty green review stays silent" \
+  '$S --cron >/dev/null 2>&1; [[ $(wc -l < "$T/pushes.log") -eq $n7 ]]'
+
 if [[ "$fail" -eq 0 ]]; then echo "ALL TESTS PASS"; else echo "TESTS FAILED"; exit 1; fi

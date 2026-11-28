@@ -158,6 +158,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-06-public-tunnel-vs-private-tailnet-lanes.md
 - 2026-11-09-ci-cache-ephemeral-cpu-spikes.md
 - 2026-11-09-fan-noise-led-to-ci-observability.md
+- 2026-11-09-skill-registry-refreshed-noise.md
 - 2026-11-11-flac-archive-vs-listen.md
 - 2026-11-12-policy-deny-icmp-vs-no-route.md
 - 2026-11-13-accept-local-b0-refuted.md

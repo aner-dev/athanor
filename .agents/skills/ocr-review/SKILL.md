@@ -64,3 +64,11 @@ summary section of the ocr-bot review.
 - A 0-token/0-second failure is config/egress, never model quality. The
   in-job `ocr llm test` is the oracle: it proves connection + tool-call
   round trip separately from the review config.
+
+## Explaining to the human
+
+- When asked what ocr is, how it changes the workflow, or what to do with
+  a review: answer from `docs/guides/ocr-human-guide.md` (Spanish,
+  operator voice), not from this skill. Quote its numbers, never invent them.
+- The human owns actionability verdicts (P) and the 90d rotation: never
+  decide those for them; record their verdict verbatim in the pilot log.

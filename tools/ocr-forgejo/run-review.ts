@@ -222,19 +222,20 @@ async function configureOcr(ctx: PrContext): Promise<void> {
   if (!model) throw new Error("OCR_LLM_MODEL is required");
   if (!token) throw new Error("OCR_LLM_TOKEN is required");
 
+  // ocr v1.14+ resolves endpoints via `provider` + `custom_providers.<name>`
+  // (protocol-scoped). The legacy flat `llm.url` is interpreted as an
+  // Anthropic endpoint and gets `/v1/messages` appended — a 404 on any
+  // OpenAI-compatible gateway. Write the provider-scoped config instead.
+  const provider = "job-gateway";
   const settings: [string, string][] = [
-    ["llm.model", model],
-    ["llm.auth_token", token],
+    ["provider", provider],
+    ["model", model],
+    [`providers.${provider}.api_key`, token],
   ];
-  if (process.env.OCR_LLM_URL) settings.push(["llm.url", process.env.OCR_LLM_URL]);
-
-  // Anthropic and OpenAI-compatible endpoints differ in protocol, and ocr has no
-  // safe default here — the upstream examples force an explicit choice too.
-  // An explicit OCR_LLM_PROTOCOL wins, so don't also write use_anthropic and
-  // leave the two disagreeing.
-  if (!process.env.OCR_LLM_PROTOCOL) {
-    settings.push(["llm.use_anthropic", process.env.OCR_USE_ANTHROPIC ?? "true"]);
-  }
+  if (process.env.OCR_LLM_URL) settings.push([`providers.${provider}.url`, process.env.OCR_LLM_URL]);
+  const protocol = process.env.OCR_LLM_PROTOCOL
+    || (process.env.OCR_USE_ANTHROPIC === "false" ? "openai" : "anthropic");
+  settings.push([`providers.${provider}.protocol`, protocol]);
 
   // Vendor-specific request-body fields — provider routing, reasoning effort,
   // and the OpenRouter session id that ties one review's many calls together.

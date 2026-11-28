@@ -121,6 +121,10 @@ jobs:
           OCR_LLM_TOKEN: ${{ secrets.OCR_GATEWAY_KEY }}
           OCR_LLM_PROTOCOL: openai
           OCR_USE_ANTHROPIC: "false"
+          # OpenCode Go requires x-opencode-session on EVERY request (400
+          # MissingSessionID otherwise — measured via ocr llm test 2026-11-27).
+          # Value is metadata (PR-scoped), not a credential.
+          OCR_LLM_EXTRA_HEADERS: x-opencode-session=athanor-ocr-${{ github.event.pull_request.number || github.run_id }}
           OCR_CONCURRENCY: 1
           OCR_EXTRA_ARGS: --effort ${{ steps.semaforo.outputs.effort }}
         run: ocr-forgejo-review

@@ -61,3 +61,16 @@ ResolutionScale = 2
 Card1Type = "Shared"
 # `~` se expande al home que recibe el applier (`--home`), no al del shell.
 Directory = "~/.config/duckstation/memcards"
+
+# Input (T2): placeholder, NO clave gestionada. El applier ignora esta tabla.
+# El device map con VID/PID y nodos medidos lo produce T1; acá sólo se nombra
+# el rol y se marca `unmeasured` hasta que exista esa prueba de host.
+[input]
+status = "unmeasured"
+device_map = "upstream:planned/config/arr-stack/input/host-devices.toml"
+
+[input.controller_1]
+status = "unmeasured"
+device_map = "upstream:planned/config/arr-stack/input/host-devices.toml"
+device_id = "unmeasured"
+evdev_node = "unmeasured"

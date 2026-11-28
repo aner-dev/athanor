@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_POLICY = "config/arr-stack/romarr/source-allowlist.json"
+DEFAULT_VERIFIER_REF = "sdrl_dats.verify_file"
+DEFAULT_MANIFEST_REF = "manifest.jsonl"
 
 # Modelo cerrado de clases: ambas clases Magnet/Torrenting existen siempre,
 # aunque la política las tenga deshabilitadas.
@@ -52,6 +54,27 @@ class SelectionError(Exception):
 
 class DisabledClass(Exception):
     """La clase existe en el modelo pero no está habilitada para el título."""
+
+
+class CandidateError(ValueError):
+    """Referencia de identidad o manifiesto inválida para un candidato."""
+
+
+@dataclass(frozen=True)
+class SourceCandidate:
+    """Candidato para el escritor: identidad DAT, nunca categoría de índice.
+
+    No contiene endpoints, proveedores ni bytes: transporta la clase de fuente
+    permitida por el operador y las referencias con que el escritor verificará
+    la identidad y registrará el resultado.
+    """
+
+    title: str
+    platform: str
+    source_class: str
+    dat_id: str
+    verifier_ref: str
+    manifest_ref: str
 
 
 @dataclass(frozen=True)
@@ -201,6 +224,43 @@ def build_report(policy: Policy, title: str, source_class: str | None) -> dict:
             )
         report["selected_class"] = source_class
     return report
+
+
+def build_candidate(
+    policy: Policy,
+    title: str,
+    source_class: str,
+    *,
+    dat_id: str,
+    verifier_ref: str = DEFAULT_VERIFIER_REF,
+    manifest_ref: str = DEFAULT_MANIFEST_REF,
+) -> SourceCandidate:
+    """Devuelve un candidato inmutable; no imprime, escribe, consulta ni descarga.
+
+    La identidad es del DAT (`dat_id`). No existe parámetro de categoría:
+    las categorías Newznab/Torznab no identifican bytes. La política del
+    operador decide qué clase puede producir un candidato.
+    """
+    if not isinstance(source_class, str) or not source_class:
+        raise CandidateError("source_class debe ser texto no vacío")
+    for name, value in (
+        ("dat_id", dat_id),
+        ("verifier_ref", verifier_ref),
+        ("manifest_ref", manifest_ref),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            raise CandidateError(f"{name} debe ser texto no vacío")
+
+    report = build_report(policy, title, source_class)
+    entry = policy.titles[title]
+    return SourceCandidate(
+        title=entry.title,
+        platform=entry.platform,
+        source_class=report["selected_class"],
+        dat_id=dat_id,
+        verifier_ref=verifier_ref,
+        manifest_ref=manifest_ref,
+    )
 
 
 def render_text(report: dict) -> str:

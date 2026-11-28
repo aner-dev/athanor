@@ -363,7 +363,13 @@ class Engine:
                 raise ManifestInconsistent(
                     f"rom-acquire add no registró {artifact.path.name} en {incoming / MANIFEST_NAME}"
                 )
-        artifact.path = Path(record["relpath"])
+        # The manifest stores library-relative relpaths (portable across
+        # restores); the engine works with filesystem paths, so resolve
+        # relative entries against the library dir. Legacy absolute lines
+        # keep verifying untouched.
+        relpath = Path(record["relpath"])
+        artifact.path = (relpath if relpath.is_absolute()
+                         else (incoming / relpath).resolve())
         artifact.sha256 = record["sha256"]
         artifact.size = record["size"]
         return artifact

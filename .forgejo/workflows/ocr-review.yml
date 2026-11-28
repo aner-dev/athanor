@@ -1,0 +1,148 @@
+# OCR review — semáforo-gated SIGNAL reviewer (pilot).
+#
+# Convention: docs/conventions/ocr-review-activation.md (proposed).
+# Feature doc: odd/tasks/ocr-signal-pilot.md.
+#
+# Shape: single job on the shared runner. Default triggers deliberately skip
+# per-push (opened/reopened + /ocr commands only). Green class exits before
+# any LLM call. SIGNAL: the review step carries continue-on-error so findings
+# never block a merge (GATE-or-kill is T3, out of scope).
+#
+# Backend lands with T1c/T1d: OCR_BOT_TOKEN + Go-key action secrets and the
+# ocr-forgejo job image (runner label + digest). Until then this workflow is
+# wired but dry: classify runs, review posts nothing without backend.
+name: OCR review (SIGNAL pilot)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+concurrency:
+  # Same idiom as pr-gate (2026-11-27: the github.issue.number variant
+  # produced zero runs — suspected creation-time expression failure).
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# No `permissions:` block on purpose: Forgejo ignores it and emits a caveat
+# on every run (pr-gate.yaml documents the same rule).
+
+jobs:
+  review:
+    name: OCR semaforo review (SIGNAL — never blocks)
+    # Author-class skip precedent: renovate-style bot traffic never reviews.
+    if: github.actor != 'renovate-bot'
+    # Label lands with this lane (runner helm-release); first live use is a
+    # post-merge PR. Image carries bash+git+node so checkout/classify run here.
+    runs-on: ocr-slim
+    timeout-minutes: 30
+    steps:
+      - name: Checkout head for classification
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
+        with:
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
+
+      - name: Checkout head (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
+        with:
+          # persist-credentials stays true: the classifier fetches origin/<base>
+          # with the short-lived JOB token after checkout strips its own
+          # header. Same token checkout already used; no new secret.
+          persist-credentials: true
+
+      - name: Classify diff (semaforo)
+        id: semaforo
+        env:
+          FORGEJO_API_URL: http://10.43.122.247:3000/api/v1
+          FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
+        run: |
+          # SSOT: docs/conventions/ocr-review-activation.md.
+          # File list comes from the PR files API, not git: shallow
+          # single-ref checkouts cannot merge-base reliably (depth races
+          # on a fast-moving trunk), while the API answer is exact.
+          # Cap 100 files (paginate later if a pilot PR ever exceeds it).
+          # The git fetch stays: the review step itself runs `git diff -U3`
+          # for comment anchors and needs both sides present (same Forgejo
+          # route checkout already uses, no new egress).
+          set -euo pipefail
+          BASE_REF="${{ github.base_ref }}"
+          if [ -z "$BASE_REF" ]; then BASE_REF="main"; fi
+          git fetch --no-tags --depth=400 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          if [ -n "$PR_NUMBER" ]; then
+            git fetch --no-tags --depth=400 origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head"
+            FILES="$(curl -sSf -H "Authorization: token ${FORGEJO_TOKEN}" "${FORGEJO_API_URL}/repos/${{ github.repository }}/pulls/${PR_NUMBER}/files?limit=100" | grep -o '"filename":"[^"]*"' | cut -d'"' -f4)"
+          else
+            FILES=""
+          fi
+          if [ -z "$FILES" ]; then
+            printf 'class=green\neffort=low\nreason=no-pr-context-or-empty\n' > /tmp/semaforo.env
+          else
+            printf '%s\n' "$FILES" | ./scripts/classify-ocr-review.sh --files - > /tmp/semaforo.env
+          fi
+          cat /tmp/semaforo.env
+          CLASS="$(grep '^class=' /tmp/semaforo.env | cut -d= -f2)"
+          EFFORT="$(grep '^effort=' /tmp/semaforo.env | cut -d= -f2)"
+          # Label override recolors any PR (Forgejo documents labeled/unlabeled).
+          LABELS="${{ join(github.event.pull_request.labels.*.name, ',') }}"
+          case ",$LABELS," in
+            *,review:deep,*) CLASS="red"; EFFORT="high" ;;
+            *,review:skip,*) CLASS="green" ;;
+          esac
+          echo "class=$CLASS" >> "$FORGEJO_OUTPUT"
+          echo "effort=$EFFORT" >> "$FORGEJO_OUTPUT"
+          echo "semaforo: class=$CLASS effort=$EFFORT labels=[$LABELS]"
+
+      - name: Green — record skip, no LLM call
+        if: steps.semaforo.outputs.class == 'green'
+        # Block scalar on purpose: an inline echo with colons broke
+        # Forgejo's workflow parser (server: mapping values, line 83).
+        run: |
+          echo '::notice::ocr review skipped (green: docs/tests/locks-only or review:skip). No tokens spent.'
+
+      - name: LLM connectivity diagnostic (masked, report-only)
+        if: steps.semaforo.outputs.class != 'green'
+        continue-on-error: true
+        env:
+          OCR_LLM_MODEL: glm-5.3-flash
+          OCR_LLM_URL: https://opencode.ai/inference/go/openai/v1
+          OCR_LLM_TOKEN: ${{ secrets.OCR_GATEWAY_KEY }}
+          OCR_LLM_PROTOCOL: openai
+          OCR_USE_ANTHROPIC: "false"
+          OCR_LLM_EXTRA_HEADERS: x-opencode-session=athanor-ocr-${{ github.event.pull_request.number || github.run_id }}
+        run: |
+          # Authorized diagnostic (human 2026-11-27): surface the REAL provider
+          # error. `ocr llm test` prints HTTP status + body with no token echoed.
+          ocr llm test 2>&1 | sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1***redacted***/g'
+
+      - name: Yellow/red — ocr review (SIGNAL)
+        if: steps.semaforo.outputs.class != 'green'
+        # PROMOTION CONDITION (T3): N>=10 pilot PRs with P>=0.5 actionable and
+        # p95 <= +10min; only then may continue-on-error be reconsidered.
+        continue-on-error: true
+        env:
+          # Backend: OCR_BOT_TOKEN + OCR_GATEWAY_KEY are repo action secrets
+          # (operator-owned, human-set). Single model until the bake-off
+          # names a winner; Go endpoint is OpenAI-protocol.
+          FORGEJO_API_URL: http://10.43.122.247:3000/api/v1
+          FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
+          OCR_BOT_LOGIN: ocr-bot
+          OCR_LLM_MODEL: glm-5.3-flash
+          OCR_LLM_URL: https://opencode.ai/inference/go/openai/v1
+          OCR_LLM_TOKEN: ${{ secrets.OCR_GATEWAY_KEY }}
+          OCR_LLM_PROTOCOL: openai
+          OCR_USE_ANTHROPIC: "false"
+          # OpenCode Go requires x-opencode-session on EVERY request (400
+          # MissingSessionID otherwise — measured via ocr llm test 2026-11-27).
+          # Value is metadata (PR-scoped), not a credential.
+          OCR_LLM_EXTRA_HEADERS: x-opencode-session=athanor-ocr-${{ github.event.pull_request.number || github.run_id }}
+          OCR_CONCURRENCY: 1
+          # Fail-open severity routing: low findings go to the PR summary,
+          # critical/high/medium stay inline. Never drops a finding.
+          OCR_ROUTE_SEVERITY_BELOW: low
+          OCR_EXTRA_ARGS: --effort ${{ steps.semaforo.outputs.effort }}
+        run: ocr-forgejo-review

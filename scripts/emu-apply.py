@@ -2,8 +2,9 @@
 """emu-apply.py — aplica un perfil de emulador declarativo a su settings.ini.
 
 Convención: `docs/conventions/runtime-settings-as-code.md`. El perfil
-(`config/arr-stack/emu/duckstation.toml`) declara, en `[meta] managed_keys`, la
-lista **exacta** de claves que posee. Este applier hace un merge quirúrgico:
+(uno de `config/arr-stack/emu/duckstation.toml`, `pcsx2.toml` o `dolphin.toml`)
+declara, en `[meta] managed_keys`, la lista **exacta** de claves que posee.
+Este applier hace un merge quirúrgico:
 
 - escribe sólo las claves declaradas en `managed_keys`;
 - preserva el resto del archivo byte por byte (no hay round-trip por
@@ -15,15 +16,23 @@ lista **exacta** de claves que posee. Este applier hace un merge quirúrgico:
 - escribe de forma atómica (temporal en el mismo directorio + `os.replace`) y
   verifica por readback después de escribir.
 
-Nunca crea el config dir ni el settings.ini (los crea DuckStation en su primera
+Nunca crea el config dir ni el settings.ini (los crea el emulador en su primera
 ejecución) y nunca escribe archivos de BIOS/firmware: eso es del registry SDRL
 (`sdrl.py firmware --source openbios-mit`).
+
+Un perfil puede declarar `[meta] home_config_dir` (ruta relativa al `--home`,
+sin `..`) para elegir su config dir por defecto: los perfiles de PCSX2 y Dolphin
+lo usan porque sus targets documentados no viven en `.config/duckstation`.
+`--config-dir` explícito sigue ganando. La tabla `[input]` de un perfil es data
+de andamiaje y el applier la ignora: el token `unmeasured` como palabra está
+prohibido en cualquier valor de `managed_keys` (con cualquier capitalización,
+espacios o contexto) para que un placeholder de controlador nunca llegue a un ini.
 
 Uso:
     python3 scripts/emu-apply.py                     # aplicar al config real
     python3 scripts/emu-apply.py --check             # sólo verificar drift
     python3 scripts/emu-apply.py --home /tmp/h --config-dir /tmp/h/conf
-    python3 scripts/emu-apply.py --profile otro.toml
+    python3 scripts/emu-apply.py --profile config/arr-stack/emu/pcsx2.toml --home /tmp/h
 
 Códigos de salida:
     0 ok (aplicado, o sin drift en `--check`)
@@ -41,7 +50,7 @@ import sys
 import tempfile
 import tomllib
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PROFILE = REPO_ROOT / "config" / "arr-stack" / "emu" / "duckstation.toml"
@@ -52,6 +61,9 @@ EXIT_DRIFT = 3
 EXIT_MISSING = 4
 
 HEADER_RE = re.compile(r"^\s*\[(?P<name>[^\]]+)\]\s*$")
+
+DEFAULT_HOME_CONFIG_DIR = ".config/duckstation"
+UNMEASURED_TOKEN_RE = re.compile(r"\bunmeasured\b", re.IGNORECASE)
 
 
 class ProfileError(Exception):
@@ -81,8 +93,24 @@ def render_value(value: object, home: Path, label: str) -> str:
     return rendered
 
 
-def load_profile(path: Path, home: Path) -> tuple[str, list[tuple[str, str, str]]]:
-    """Devuelve (archivo destino, [(Sección, Clave, Valor)] en orden de managed_keys)."""
+def validate_home_config_dir(value: object) -> str:
+    """Ruta relativa al home, sin `..`, sin rutas absolutas ni '\\'."""
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or "\\" in value
+        or "\x00" in value
+        or value.startswith(("/", "~"))
+        or ".." in PurePosixPath(value).parts
+    ):
+        raise ProfileError(f"[meta] home_config_dir inválido: {value!r}")
+    return str(PurePosixPath(value))
+
+
+def load_profile(
+    path: Path, home: Path
+) -> tuple[str, str, str, str, list[tuple[str, str, str]]]:
+    """Devuelve (nombre, config dir relativo, target, pista, managed entries)."""
     try:
         with path.open("rb") as handle:
             profile = tomllib.load(handle)
@@ -100,6 +128,13 @@ def load_profile(path: Path, home: Path) -> tuple[str, list[tuple[str, str, str]
     target = meta.get("target", "settings.ini")
     if not isinstance(target, str) or not target or "/" in target or "\\" in target:
         raise ProfileError(f"[meta] target inválido: {target!r}")
+    home_config_dir = validate_home_config_dir(
+        meta.get("home_config_dir", DEFAULT_HOME_CONFIG_DIR)
+    )
+    name = meta.get("name") if isinstance(meta.get("name"), str) else "emulador"
+    display_name = "DuckStation" if name == "duckstation" else name
+    hint = meta.get("run_hint")
+    run_hint = hint if isinstance(hint, str) and hint else f"ejecutá {display_name} una vez"
 
     entries: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str]] = set()
@@ -119,10 +154,14 @@ def load_profile(path: Path, home: Path) -> tuple[str, list[tuple[str, str, str]
             raise ProfileError(
                 f"managed_keys declara {entry}, pero [{section}] no define {key}"
             )
-        entries.append(
-            (section, key, render_value(table[key], home, f"{section}/{key}"))
-        )
-    return target, entries
+        rendered = render_value(table[key], home, f"{section}/{key}")
+        if UNMEASURED_TOKEN_RE.search(rendered):
+            raise ProfileError(
+                f"{section}/{key}: el token 'unmeasured' (cualquier capitalización "
+                "o contexto) es un placeholder de [input], no puede entrar en managed_keys"
+            )
+        entries.append((section, key, rendered))
+    return name, home_config_dir, target, run_hint, entries
 
 
 def split_lines(text: str) -> list[str]:
@@ -292,7 +331,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--home", metavar="DIR", default=None,
                         help="home para expandir `~` y default del config dir")
     parser.add_argument("--config-dir", metavar="DIR", default=None,
-                        help="config dir del emulador (default: <home>/.config/duckstation)")
+                        help="config dir del emulador (default: <home>/[meta] home_config_dir del perfil)")
     parser.add_argument("--profile", metavar="FILE", default=str(DEFAULT_PROFILE),
                         help=f"perfil TOML declarativo (default: {DEFAULT_PROFILE.name})")
     parser.add_argument("--check", action="store_true",
@@ -303,24 +342,25 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def run(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     home = Path(args.home).expanduser() if args.home else Path(os.path.expanduser("~"))
-    config_dir = (
-        Path(args.config_dir).expanduser()
-        if args.config_dir
-        else home / ".config" / "duckstation"
-    )
-
     try:
-        target, entries = load_profile(Path(args.profile), home)
+        _, home_config_dir, target, run_hint, entries = load_profile(
+            Path(args.profile), home
+        )
+        config_dir = (
+            Path(args.config_dir).expanduser()
+            if args.config_dir
+            else home / home_config_dir
+        )
         settings = config_dir / target
         if not config_dir.is_dir():
             raise TargetError(
                 f"config dir inexistente: {config_dir} "
-                "(ejecutá DuckStation una vez; refusing to create it)"
+                f"({run_hint}; refusing to create it)"
             )
         if not settings.is_file():
             raise TargetError(
                 f"{target} inexistente: {settings} "
-                "(ejecutá DuckStation una vez; refusing to create it)"
+                f"({run_hint}; refusing to create it)"
             )
     except TargetError as exc:
         print(f"emu-apply: error: {exc}", file=sys.stderr)

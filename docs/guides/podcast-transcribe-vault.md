@@ -9,7 +9,7 @@ the transcription step.
 ```sh
 mise run podcast:transcribe config/spoken-library/titles/<show>/title.json \
   /path/to/episode.mp3 /path/to/transcript.md [--out-vtt /path/to/episode.vtt]
-python3 scripts/podcast-vault-note.py --transcript /path/to/transcript.md \
+mise run podcast:vault-note --transcript /path/to/transcript.md \
   --spec config/spoken-library/titles/<show>/title.json --out-dir <authorized-dir>
 # inspect the printed note, then repeat with --apply to create exactly one file
 ```

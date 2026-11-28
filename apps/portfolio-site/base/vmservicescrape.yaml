@@ -1,0 +1,43 @@
+# apps/portfolio-site/base/vmservicescrape.yaml
+# VictoriaMetrics scrape config for the static portfolio site (SWS /metrics endpoint).
+# Mirrors the forgejo-scrape pattern (layer-05-apps labels, 30s interval, drop go/promhttp).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: portfolio-site-scrape
+  namespace: portfolio-site
+  labels:
+    app.kubernetes.io/name: portfolio-site
+    athanor.io/criticality: tier-2
+    athanor.io/environment: production
+    athanor.io/layer: layer-05-applications
+    athanor.io/network-zone: apps
+    athanor.io/owner: aner
+    athanor.io/role: static-site
+    athanor.io/scrape-target: service
+spec:
+  endpoints:
+    - path: /metrics
+      port: http
+      interval: 30s
+      honorLabels: true
+      metricRelabelConfigs:
+        - action: drop
+          regex: "^(go|promhttp|net_http_).*$"
+          sourceLabels:
+            - __name__
+      relabelConfigs:
+        - action: replace
+          replacement: portfolio-site
+          targetLabel: job
+        - action: replace
+          sourceLabels:
+            - __meta_kubernetes_pod_name
+          targetLabel: instance
+        - action: replace
+          sourceLabels:
+            - __meta_kubernetes_namespace
+          targetLabel: kubernetes_namespace
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: portfolio-site

@@ -26,8 +26,8 @@ shape the runner uses. Unblocks the functional renovate proof → closes R4.
 ## Tasks
 
 - [x] T1 Edit `RENOVATE_ENDPOINT` (+ comment).
-- [ ] T2 Fast gates + commit (signed) + push + PR (filled body).
-- [ ] T3 Merge (human) → manual job Complete → close R4, delete debugcurl.
+- [x] T2 Fast gates + commit (signed) + push + PR #336 (filled body).
+- [x] T3 Merged; manual7 Complete (~1 min) → R4 closed.
 
 ## Log
 

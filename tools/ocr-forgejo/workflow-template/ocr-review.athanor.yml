@@ -1,0 +1,56 @@
+# Per-repo copy pattern for future repos (pilot: this repo only).
+#
+# Copy to <repo>/.forgejo/workflows/ocr-review.yml and set the two action
+# secrets (operator-owned): OCR_BOT_TOKEN (non-admin PAT:
+# read/write:repository + read:user) and the Go-key secret feeding
+# OCR_LLM_TOKEN. Model id is NOT secret: single model per the pilot rule,
+# changed only after a bake-off.
+#
+# Canonical live instance: this repo's .forgejo/workflows/ocr-review.yml
+# (semáforo classifier + label override + /ocr commands). This template is
+# the minimal contract the glue needs; the semáforo lives in the classifier
+# script, not here.
+name: OCR review (SIGNAL pilot)
+
+on:
+  pull_request:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.issue.number || github.ref }}
+  cancel-in-progress: true
+
+# No `permissions:` block: Forgejo ignores it and warns every run.
+
+jobs:
+  review:
+    name: OCR review (SIGNAL — never blocks)
+    if: github.actor != 'renovate-bot'
+    runs-on: debian-slim
+    timeout-minutes: 30
+    steps:
+      - name: Checkout head
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
+        with:
+          persist-credentials: false
+      - name: Checkout head (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored
+        with:
+          persist-credentials: false
+      - name: OCR review (SIGNAL)
+        # PROMOTION CONDITION: see odd/tasks/ocr-signal-pilot.md S5/T3.
+        continue-on-error: true
+        env:
+          FORGEJO_API_URL: https://forgejo.athanor.local/api/v1
+          FORGEJO_TOKEN: ${{ secrets.OCR_BOT_TOKEN }}
+          OCR_LLM_MODEL: glm-5.3-flash
+          OCR_LLM_URL: https://opencode.ai/inference/go/openai/v1
+          OCR_LLM_TOKEN: ${{ secrets.OCR_GATEWAY_KEY }}
+          OCR_LLM_PROTOCOL: openai
+          OCR_USE_ANTHROPIC: "false"
+          OCR_CONCURRENCY: 1
+        run: |
+          ocr-forgejo-review

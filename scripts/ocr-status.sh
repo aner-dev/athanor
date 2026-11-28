@@ -27,13 +27,26 @@ fi
 
 echo ""
 echo "== PRs abiertos con review de ocr-bot =="
+# Undetermined is loud here too: a dead bao session must read as
+# "can't tell", never as "no hay nada".
 # shellcheck disable=SC2086
-PRS="$($GT pr list --state open --limit 50 2>/dev/null | grep -E '^[0-9]+[[:space:]]' | awk '{print $1}' || true)"
+if ! RAW_PRS="$($GT pr list --state open --limit 50 2>/dev/null)"; then
+  echo "Forgejo inalcanzable (¿sesion bao viva?) — indeterminado."; exit 2
+fi
+PRS="$(printf '%s\n' "$RAW_PRS" | grep -E '^[0-9]+[[:space:]]' | awk '{print $1}' || true)"
 if [[ -z "$PRS" ]]; then echo "(sin PRs abiertos)"; exit 0; fi
 found=0
 for pr in $PRS; do
   # shellcheck disable=SC2086
-  revs="$($GT api "/repos/$REPO_SLUG/pulls/$pr/reviews" 2>/dev/null | "$JQ_BIN" -r '.[]? | select(.user.login=="ocr-bot" and ((.body // "")|contains("open-code-review"))) | "\(.id) \(.submitted_at // "?") \(((.body // "") | gsub("[\n\t]"; " ") | split("---")[0] | cut -c1-120))"' 2>/dev/null || true)"
+  if ! RJ="$($GT api "/repos/$REPO_SLUG/pulls/$pr/reviews" 2>/dev/null)"; then
+    echo "reviews inalcanzables para PR #$pr — indeterminado."; exit 2
+  fi
+  revs=""
+  if printf '%s' "$RJ" | "$JQ_BIN" -e 'type == "array"' >/dev/null 2>&1; then
+    revs="$(printf '%s' "$RJ" | "$JQ_BIN" -r '.[]? | select(.user.login=="ocr-bot" and ((.body // "")|contains("open-code-review"))) | "\(.id) \(.submitted_at // "?") \(((.body // "") | gsub("[\n\t]"; " ") | split("---"))[0][0:120]))"')"
+  else
+    echo "payload no-JSON-array para PR #$pr — indeterminado."; exit 2
+  fi
   if [[ -n "$revs" ]]; then
     found=1
     while IFS= read -r r; do echo "#$pr review: $r"; done <<< "$revs"

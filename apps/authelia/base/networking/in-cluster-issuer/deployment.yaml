@@ -33,6 +33,11 @@ spec:
       labels:
         app.kubernetes.io/name: authelia-in-cluster-issuer
         app.kubernetes.io/component: issuer-proxy
+      annotations:
+        # Roll the pod when the ConfigMap or the TLS Secret changes: the
+        # nginx.conf mount is subPath (never refreshes in a running pod) and
+        # a renewed cert must reach the listener without a manual restart.
+        reloader.stakater.com/auto: "true"
     spec:
       # The pod never calls the k8s API.
       automountServiceAccountToken: false

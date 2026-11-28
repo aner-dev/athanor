@@ -18,8 +18,7 @@ never via `gt pr checks` (misattributes ocr rows to pr-gate run URLs).
 | D2 | #1076 | 1886 | yellow (scripts/seed mirrors) | 2: 1 inline [bug·high] + 1 summary [test·medium] no-anclable — FAIL-OPEN probado, cero dropeados | 23058 (21857/1201/10880, 50%) | 19s | ~$0.0005 | seed `mirrors/*`→`mirrors/*/`; routing por severidad NO probado (nada low) |
 | D3 | #1074 | 1880/1884 | yellow (mismo seed que D2) | 1 inline [bug·high], mismo defecto | 14545 (13890/655/5440, 39%) | 11s | ~$0.0003 | MISMO seed que D2, distinto conteo (2→1): varianza run-to-run registrada |
 
-Lectura vs S5 con N=3/10: P provisoria 3/3 accionables a inspección (veredicto
-humano pendiente); R p95 << +10min (máx 19s + cola de runner 2-slot);
+Lectura vs S5 con N=3/10: P provisoria 3/3 accionables a inspección (veredicto humano pendiente); R p95 << +10min (máx 19s + cola de runner 2-slot);
 M no medible aún (un mes de churn ≠ steady state; proyección research 1–2 h/mo).
 Sin T3 hasta N=10.
 
@@ -35,7 +34,7 @@ Sin T3 hasta N=10.
 | D9 G1 | #1077 | 1888 | green (docs deuda) | skip, sin llamada LLM, sin review | 0 | — | $0 | verde no gasta |
 | D10 G2 | #1083 | 1900 | green (odd scratch) | skip, sin llamada LLM, sin review | 0 | — | $0 | verde no gasta |
 
-Veredicto S5 con N=10: **P provisoria 8/8 accionables a inspección** (D2:2, D3:1, R2:1, Y1:3, Y2:1; cero falsos positivos observados; D1/R1/Y3 negativos correctos) — veredicto humano pendiente finding por finding; **R p95 ≈ 50s << +10min** (máx 50s + cola de runner 2-slot: el costo real es la cola, no el modelo); **costo total ≈ $0.006 reales por 10 reviews** (ruido); **M sigue en proyección 1–2 h/mo**. El piloto gana continuación en los tres ejes; T3 (GATE-or-kill) necesita decisión + token separados.
+Veredicto S5 con N=10: **P provisoria 8/8 accionables a inspección** (D2:2, D3:1, R2:1, Y1:3, Y2:1; cero falsos positivos observados; D1/R1/Y3 negativos correctos) — CONFIRMADO por humano 2026-11-28 finding por finding; **R p95 ≈ 50s << +10min** (máx 50s + cola de runner 2-slot: el costo real es la cola, no el modelo); **costo total ≈ $0.006 reales por 10 reviews** (ruido); **M sigue en proyección 1–2 h/mo**. El piloto gana continuación en los tres ejes; T3 (GATE-or-kill) necesita decisión + token separados.
 
 Deuda pendiente (no bloquea el slice): el header de `.forgejo/workflows/ocr-review.yml`
 todavía documenta triggers `/ocr` — tocarlo vuelve amarillo al PR que lo lleve;

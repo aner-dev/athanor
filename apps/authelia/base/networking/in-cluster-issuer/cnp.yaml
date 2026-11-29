@@ -32,8 +32,13 @@ spec:
         # Jellyfin SSO (odd/tasks/jellyfin-sso.md T1): the plugin's server-side
         # OIDC legs (discovery + token exchange) dial the issuer name, which
         # hostAliases resolves to this bridge. Same Tier 0 pin as its peers.
+        # The namespace key is load-bearing: a bare entry resolves against
+        # THIS policy's namespace (authelia, ADR-040) and matches nothing —
+        # measured live as POLICY_DENIED on the bridge ingress (hubble
+        # drop_reason 133, SYN jellyfin pod -> :8443).
         - matchLabels:
             app.kubernetes.io/name: "jellyfin"
+            k8s:io.kubernetes.pod.namespace: "media"
         - matchLabels:
             app.kubernetes.io/name: "audiobookshelf"
             k8s:io.kubernetes.pod.namespace: "media"

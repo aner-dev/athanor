@@ -235,10 +235,17 @@ verify-by-effect, `gt auth token` forbidden).
   `forgejo_admin/athanor`; `bao:converge` done (human-reported), ESO sync
   pending adoption (ns `renovate` not deployed, by design).
 - Restriction: `repositories: [forgejo_admin/athanor]` where the needed scopes
-  allow it. Status 2026-11-01: declared, NOT yet verified for a non-admin
-  account with `write:repository`+`write:issue` — verify by effect
-  (restricted token lists the repo OK, is rejected outside) before relying
-  on it. Server is now 17.0.1+gitea-1.22.0 (ODD `forgejo-server-17` closed
+  allow it. Status 2026-11-01: declared, NOT yet verified — and 2026-11-29
+  measured why it stays that way: the restriction is UI-only, the admin API
+  (`POST /api/v1/admin/users/{username}/tokens`, the only agent path, no
+  password) does not expose it (`repositories: null` on every minted
+  token), and the UI accepts it only with the 4 legacy scopes — which break
+  the bot's auth (read:organization + read:user proven required 2026-11-29).
+  DECISION (accepted delta, compensado): the live token carries no repo
+  restriction; compensating controls are the `repositories` allowlist in
+  `renovate.json` (the bot never leaves it), the egress-only CNP + gost
+  sidecar lane, ESO Owner/Delete, and 90d rotation. Revisit only if Forgejo
+  exposes per-token repo scoping in the admin API. Server is now 17.0.1+gitea-1.22.0 (ODD `forgejo-server-17` closed
   T0-T3, `48d1a5b3`, merged to main as `f15b9d77`; matrix re-measured reads
   OK, writes unprobed) — so the pending verification runs directly against
   17. Gate 2026-11-01: `mise run gt:check-scopes -- --user renovate-bot`

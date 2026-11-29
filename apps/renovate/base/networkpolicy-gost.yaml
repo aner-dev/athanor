@@ -1,0 +1,39 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: renovate-gost-cnp
+  namespace: renovate
+spec:
+  description: >-
+    HTTP CONNECT proxy for the Renovate CronJob: ingress only from renovate
+    pods on :8888; egress to world :80/:443 is the workload's single world
+    path. Shape copied from apps/miniflux/base/networking/cnp-gost.yaml
+    (proven live): DNS rides ccnp-global-dns-egress, never a per-workload
+    block; NO toFQDNs anywhere in this policy on purpose — the FQDN/DNS-proxy
+    path is broken at platform level (odd/tasks/fqdn-egress-recovery.md S4-S5)
+    and this lane must not depend on it.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "renovate-gost"
+  ingress:
+    # Reciprocal half of the CronJob's proxy egress lane: both ends must allow.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "renovate"
+            app.kubernetes.io/name: "renovate"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+  egress:
+    # The proxied registry/changelog GETs themselves. Arbitrary public IPs on
+    # web ports are the proxy's job description; callers keep an enumerable
+    # one-peer lane (renovate-cnp, gost lane). No FQDN allowlist here by design.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

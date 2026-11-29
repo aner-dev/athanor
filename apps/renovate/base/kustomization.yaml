@@ -10,6 +10,8 @@ resources:
   - namespace.yaml
   - cronjob.yaml
   - networkpolicy.yaml
+  - networkpolicy-gost.yaml
+  - helm-release-gost.yaml
   - external-secret.yaml
   - observability/alert-rules.yaml
 

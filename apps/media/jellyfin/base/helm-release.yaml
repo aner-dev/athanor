@@ -217,7 +217,7 @@ spec:
                             log("SSO-Auth.xml: migrated legacy bare provider key to the plugin <string> shape")
                     elif keys is not None and "authelia" not in [k for k in keys if k]:
                         # Provider absent (empty OidConfigs or other entries):
-                        # insert the template's authelia item, secret included.
+                        # insert the template authelia item, secret included.
                         # Without a projected secret there is nothing to insert
                         # with — log fail-closed, local login unaffected.
                         secret = secretfile.read_text(encoding="utf-8").strip() if secretfile.is_file() else ""

@@ -88,18 +88,16 @@ and the Job exits non-zero — that is a human decision.
 
 ### Operator steps
 
-1. **Provide the credential (blocked on the contract apply).** The Job reads
+1. **Provide the credential (contract applied, ESO-projected).** The Job reads
    Secret `jellyfin-admin`, key `admin_password`. The contract payload
    `k8s/media/jellyfin` (property `admin_password`, generator
    `human-ceremony` — it is the password a human types into the login form, so
-   it is never broker-generated)
-   is proposed in T3 and needs the **brokered** apply (skill
-   `secret-contract-proposal`: proposal in `/tmp` → `contract:apply --dry-run`
-   → human approves the diff → converge → audit). Until the follow-up
-   `ExternalSecret` slice lands, create the Secret by hand in the same form:
+   it is never broker-generated) is converged, and
+   `base/security/external-secret.yaml` projects it via ESO. Break-glass
+   only, create the Secret by hand in the same form:
    `kubectl -n media create secret generic jellyfin-admin --from-literal=admin_password='<the value you will type into Jellyfin>'`,
    and record it where the humans keep credentials (never in git, never in a
-   transcript). Whatever the ceremony or this interim Secret supplies becomes
+   transcript). Whatever the ceremony or an interim Secret supplies becomes
    the admin password for the life of the account: the reconcile Job creates
    the user on the first run and never resets an existing one.
 2. **Let the pod start once** (`Flux` → Deployment → `/health` green). The
@@ -145,14 +143,17 @@ the only `POST` in the log is the authentication call.
   current shape (`AddVirtualFolderDto.LibraryOptions.PathInfos`); on a 400/404/
   415 the script retries the 10.8 shape (`paths` as a query parameter) and the
   log line names which one the server accepted. Same for the user-preferences
-  pair (`GET /Users/{id}` → `POST /Users/{id}/Configuration`). This is the one
-  thing a render cannot prove — the first live run answers it (S4).
+  pair (`GET /Users/{id}` → `POST /Users/{id}/Configuration`). Proven by the
+  podman lane 2026-11-29 vs pinned `2026111613` (server 13.0.0): the current
+  `libraryOptions` shape is accepted, the 10.8 fallback never fired (S4).
 
-## Adoption (parent-owned, not in this slice)
+## Adoption (live via the family aggregator)
 
-The manifests build and are complete; the family aggregator entry that deploys
-them is **not** part of T2's edit surface. Live adoption needs two lines in
-`apps/media/production/kustomization.yaml`:
+The manifests build and are complete; the family aggregator already deploys
+them — `apps/media/production/kustomization.yaml` carries both lines
+(`../jellyfin/base` + `../jellyfin/base/storage`). The standalone
+`production/` overlay in this directory is *not* wired to any orchestrator
+and stays that way (wiring both would emit duplicate RecurringJob IDs).
 
 ```yaml
   - ../jellyfin/base
@@ -170,14 +171,15 @@ Job consumes one credential:
 
 | Secret | Key | Consumer | Status |
 |---|---|---|---|
-| `jellyfin-admin` | `admin_password` | `jellyfin-reconcile` Job only (mounted `optional: true`; the script exits 2 naming the missing property) | **contract apply pending** — payload `k8s/media/jellyfin` proposed in T3; the `ExternalSecret` that projects it is a follow-up slice, since ESO on a missing OpenBao path creates an *empty* Secret |
+| `jellyfin-admin` | `admin_password` | `jellyfin-reconcile` Job only (mounted `optional: true`; the script exits 2 naming the missing property) | **live** — payload `k8s/media/jellyfin` converged; `base/security/external-secret.yaml` projects it (ESO on a missing path would create an *empty* Secret, so a missing property fails closed via the `optional:true` + exit-2 path) |
 
 The admin password is stored as a hash in `jellyfin.db`; the Job is the only
 workload that reads the plaintext, and its log never prints it. The
 `athanor-provisioner` API key the Job registers on the server is likewise never
 logged — its first real consumer (the phase-2 watch-state exporter) reads it
-under that slice's own contract record. No `security/` directory here yet, for
-that reason.
+under that slice's own contract record. Both projections live in
+`base/security/` (`jellyfin-admin` + `jellyfin-secrets`, the latter carrying
+the SSO `client_secret`).
 
 ## Backups
 

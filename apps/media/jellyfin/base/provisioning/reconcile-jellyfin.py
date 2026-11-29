@@ -383,6 +383,15 @@ class Reconciler:
                 )
                 return 0
         # Dry-run never POSTs, so a non-200 here is only a logged intent.
+        if not DRY_RUN:
+            self.log(
+                "libraries",
+                f"{spec['name']}: both API shapes failed status={status} — "
+                f"the usual cause is a missing path {spec['path']} on the "
+                "server (precondition: media dirs exist 568:568 before first "
+                "start; a kubelet-created root:root subPath bind registers "
+                "an empty library instead)",
+            )
         return 0 if DRY_RUN else 1
 
     # -- 5. provisioner API key -------------------------------------------

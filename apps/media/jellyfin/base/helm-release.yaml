@@ -322,6 +322,13 @@ spec:
               # House timezone (mold: apps/media/base, apps/media/qui).
               - name: TZ
                 value: "America/Argentina/Buenos_Aires"
+              # Internal PKI trust (mold: forgejo-runner bundle mount): the
+              # SSO server-side legs dial the in-cluster issuer bridge, whose
+              # TLS chains to the homelab root CA. .NET honors SSL_CERT_FILE
+              # on Linux; without it discovery dies with PartialChain
+              # (measured live 2026-11-29). Mount is persistence.ca-bundle.
+              - name: SSL_CERT_FILE
+                value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
               # DELIBERATELY ABSENT — recorded, never silent:
               #   * JELLYFIN_PublishedServerUrl: with TWO listeners behind the
               #     internal gateway (http:80 for Roku, websecure:443 for
@@ -488,6 +495,20 @@ spec:
           jellyfin:
             seed-sso-plugin:
               - path: /sso-secret
+                readOnly: true
+      # Internal PKI trust (mold: forgejo-runner bundle-secret mount): the
+      # trust-manager Bundle `athanor-homelab-root-ca-bundle` already syncs
+      # this CA into every namespace labeled
+      # `trust.athanor.io/root-ca: "true"` (media carries it), so there is
+      # no new Secret to declare — only the mount + SSL_CERT_FILE above.
+      ca-bundle:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        defaultMode: 0440
+        advancedMounts:
+          jellyfin:
+            jellyfin:
+              - path: /etc/trust-manager/bundles/athanor-homelab-root-ca
                 readOnly: true
       # NOTE: no plugin-artifact volume. The plugin ZIP ships as a one-line
       # base64 `data` entry in the `jellyfin-plugin-seed` ConfigMap

@@ -43,6 +43,12 @@
       "groupName": "mise"
     },
     {
+      "description": "cargo:forgejo-cli-ex pinneado en 0.1.12: 0.1.14 no compila en el host (openssl-sys 0.9.111 vs OpenSSL del workstation, medido 2026-11-29 en revert de #1139). Re-land cuando alineen.",
+      "matchManagers": ["mise"],
+      "matchPackageNames": ["cargo:forgejo-cli-ex"],
+      "enabled": false
+    },
+    {
       "description": "Tofu providers: grupo propio; verificar contra tofu lockfile en triage.",
       "matchManagers": ["terraform"],
       "groupName": "tofu"

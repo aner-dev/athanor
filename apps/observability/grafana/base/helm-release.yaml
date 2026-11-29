@@ -819,10 +819,51 @@ spec:
                   }
                 },
                 {
-                  "title": "Burn rate (fast/slow)",
+                  "title": "Availability: now vs 30d vs objective",
                   "type": "timeseries",
                   "datasource": {"type": "prometheus", "uid": "${datasource}"},
                   "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "1 - slo:sli_error:ratio_rate5m{sloth_service=\"portfolio-site\"}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                      "legendFormat": "current (5m)"
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "1 - slo:sli_error:ratio_rate30d{sloth_service=\"portfolio-site\"}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                      "legendFormat": "30d"
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "slo:objective:ratio{sloth_service=\"portfolio-site\", sloth_slo=\"availability\"}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                      "legendFormat": "objective (99.5%)"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit",
+                      "min": 0,
+                      "max": 1,
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {"mode": "none"}
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Burn rate (fast/slow)",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
                   "targets": [
                     {
                       "refId": "A",
@@ -858,14 +899,14 @@ spec:
                   }
                 },
                 {
-                  "title": "Probe success (raw)",
+                  "title": "Probe success (5m average)",
                   "type": "timeseries",
                   "datasource": {"type": "prometheus", "uid": "${datasource}"},
-                  "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+                  "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
                   "targets": [
                     {
                       "refId": "A",
-                      "expr": "avg_over_time(probe_success{job=\"blackbox-global-http-2xx\", instance=~\".*portfolio.*\"}[$__rate_interval])",
+                      "expr": "avg_over_time(probe_success{job=\"blackbox-global-http-2xx\", instance=~\".*portfolio.*\"}[5m])",
                       "datasource": {"type": "prometheus", "uid": "${datasource}"}
                     }
                   ],

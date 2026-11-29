@@ -144,6 +144,15 @@ class ApplierTests(unittest.TestCase):
         self.applier = load_applier()
         self.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
         self.fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        # Apply-path tests exercise the real flow: normalize the in-memory doc
+        # (never the file) to a non-synthetic identity so the fail-closed
+        # synthetic guard does not trip the whole suite.
+        self.fixture["identity"]["p0"] = "test:enrich-fixture"
+        self.fixture["provenance"] = [{
+            "url": "https://example.invalid/fixture",
+            "retrieved_at": "2026-11-29",
+            "role": "source-dump",
+        }]
         ENV["ABS_ENRICH_STATE"] = str(
             Path(tempfile.mkdtemp()) / "cover-applied.json")
 
@@ -174,8 +183,69 @@ class ApplierTests(unittest.TestCase):
 
     def test_schema_accepts_fixture_and_enforces_required_fields(self):
         self.assertEqual(self.applier.validate_document(self.fixture, self.schema), [])
-        # Public tree holds the synthetic fixture; real P0 lives in SPOKEN_LIBRARY_ROOT.
-        self.assertEqual(self.fixture["identity"]["p0"], "synthetic:tao-te-king-fixture")
+        # The committed file stays synthetic; the in-memory doc is normalized.
+        file_fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(file_fixture["identity"]["p0"], "synthetic:tao-te-king-fixture")
+
+    # -- SPOKEN_LIBRARY_ROOT (private split) ----------------------------------
+
+    def test_titles_root_defaults_to_public_and_honors_env(self):
+        self.assertEqual(
+            self.applier.titles_root({}),
+            REPO / "config" / "spoken-library" / "titles")
+        self.assertEqual(
+            self.applier.titles_root({"SPOKEN_LIBRARY_ROOT": "/tmp/private-titles"}),
+            Path("/tmp/private-titles"))
+
+    def test_private_cover_mapping_resolves_and_traversal_is_rejected(self):
+        directory = Path(tempfile.mkdtemp())
+        slug_dir = directory / "someslug"
+        slug_dir.mkdir()
+        (slug_dir / "cover.jpg").write_bytes(b"cover-bytes")
+        env = {"SPOKEN_LIBRARY_ROOT": str(directory)}
+        mapped = self.applier._map_private_cover(
+            "config/spoken-library/titles/someslug/cover.jpg", env)
+        self.assertEqual(mapped, (slug_dir / "cover.jpg").resolve())
+        (directory / "escape.jpg").write_bytes(b"escape")
+        self.assertIsNone(self.applier._map_private_cover(
+            "config/spoken-library/titles/../escape.jpg", env))
+        self.assertIsNone(self.applier._map_private_cover(
+            "config/spoken-library/titles/missing/cover.jpg", env))
+        self.assertIsNone(self.applier._map_private_cover(
+            "config/spoken-library/titles/someslug/cover.jpg", {}))
+
+    def test_apply_refuses_the_public_synthetic_fixture(self):
+        code, out, err = self.run_cli(
+            ["--apply"], env={"ABS_API_KEY": "test-token"})
+        self.assertEqual(code, 1)
+        self.assertIn("refusing --apply of the public synthetic fixture", err)
+
+    def test_default_title_with_private_env_missing_fails_closed(self):
+        directory = Path(tempfile.mkdtemp())
+        code, out, err = self.run_cli(
+            ["--check"],
+            env={"SPOKEN_LIBRARY_ROOT": str(directory), "ABS_API_KEY": "test-token"})
+        self.assertEqual(code, 1)
+        self.assertIn("holds no tao-te-king/title.json", err)
+
+    def test_default_title_prefers_the_private_root_when_present(self):
+        directory = Path(tempfile.mkdtemp())
+        slug_dir = directory / "tao-te-king"
+        slug_dir.mkdir()
+        document = copy.deepcopy(self.fixture)
+        document["cover"] = {
+            "mode": "repo_file",
+            "value": "tao-te-king/cover.placeholder.txt",
+            "provenance": "tmp private cover",
+        }
+        (slug_dir / "title.json").write_text(
+            json.dumps(document, ensure_ascii=False), encoding="utf-8")
+        (slug_dir / "cover.placeholder.txt").write_text("tmp-cover", encoding="utf-8")
+        code, out, err = self.run_cli(
+            ["--check"],
+            env={"SPOKEN_LIBRARY_ROOT": str(directory), "ABS_API_KEY": "test-token"})
+        self.assertEqual(code, 0, err)
+        self.assertIn("cover.placeholder.txt", out)
         self.assertEqual(self.fixture["library"], "audiobooks")
         self.assertEqual(self.fixture["paths"], ["/audiobooks/tao-te-king-library.mp3"])
         self.assertEqual(self.fixture["cover"]["mode"], "repo_file")
@@ -570,7 +640,10 @@ class ApplierTests(unittest.TestCase):
 
     def test_fixture_review_markers_suppress_writes_of_unknown_fields(self):
         client = FakeClient()
-        code, _, err = self.run_cli(["--apply"], client=client)
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_path = self.spec(tmp)
+            code, _, err = self.run_cli(["--apply", "--title", str(spec_path)],
+                                         client=client)
         self.assertEqual(code, 0, err)
         # Source-derived P1 is writable; only fields with no source evidence
         # stay suppressed. Cover bytes now come from the repo, not a placeholder.

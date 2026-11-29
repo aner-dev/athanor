@@ -32,8 +32,9 @@ SPOKEN_ENV = "SPOKEN_LIBRARY_ROOT"
 def titles_root(env=None) -> Path:
     """Private titles root with fallback to the public fixture dir.
 
-    Set SPOKEN_LIBRARY_ROOT to ~/sysadmin/data/spoken-library/titles to work
-    against the real specs; unset keeps the synthetic public fixture."""
+    Set SPOKEN_LIBRARY_ROOT to the private titles root (upstream:sysadmin
+    data/spoken-library/titles) to work against the real specs; unset keeps
+    the synthetic public fixture."""
     env = os.environ if env is None else env
     configured = (env or {}).get(SPOKEN_ENV)
     if configured:
@@ -273,18 +274,29 @@ def _map_private_cover(value: str, env=None) -> Path | None:
 
     Private specs copied verbatim still carry
     `config/spoken-library/titles/<slug>/cover.jpg`; resolve the trailing
-    `<slug>/cover.jpg` against the private titles root when set."""
+    `<slug>/cover.jpg` against the private titles root when set. The result
+    must stay contained in that root; anything escaping it is rejected."""
     env = os.environ if env is None else env
     configured = (env or {}).get(SPOKEN_ENV)
     if not configured:
         return None
+    base = Path(configured).expanduser().resolve()
     marker = "config/spoken-library/titles/"
-    if marker not in value:
-        candidate = (Path(configured).expanduser() / value).resolve()
-        return candidate if candidate.is_file() else None
-    remainder = value.split(marker, 1)[1]
-    candidate = (Path(configured).expanduser() / remainder).resolve()
+    remainder = value.split(marker, 1)[1] if marker in value else value
+    candidate = (base / remainder).resolve()
+    try:
+        candidate.relative_to(base)
+    except ValueError:
+        return None
     return candidate if candidate.is_file() else None
+
+
+def is_synthetic_fixture(spec: dict) -> bool:
+    """The public synthetic fixture must never be applied to live items."""
+    if str((spec.get("identity") or {}).get("p0", "")).startswith("synthetic:"):
+        return True
+    return any(isinstance(entry, dict) and entry.get("role") == "synthetic-fixture"
+               for entry in (spec.get("provenance") or []))
 
 
 def review_fields(metadata: dict) -> set:
@@ -629,11 +641,18 @@ def main(argv=None, client_factory=None, env=None) -> int:
 
     try:
         title_path = args.title
-        if title_path == str(DEFAULT_SPEC):
+        if title_path == str(DEFAULT_SPEC) and env.get(SPOKEN_ENV):
             private_tao = titles_root(env) / "tao-te-king" / "title.json"
-            if str(titles_root(env)) != str(REPO_ROOT / "config" / "spoken-library" / "titles") and private_tao.is_file():
+            if private_tao.is_file():
                 title_path = str(private_tao)
+            else:
+                raise SpecError(
+                    "SPOKEN_LIBRARY_ROOT is set but holds no tao-te-king/title.json — "
+                    "refusing to fall back to the public synthetic fixture")
         spec = load_spec(title_path, args.schema)
+        if mode == "apply" and is_synthetic_fixture(spec):
+            raise SpecError("refusing --apply of the public synthetic fixture; "
+                            "point --title at a real spec")
         cover_path = resolve_cover(spec, REPO_ROOT, env)
         desired = desired_media(spec)
         if mode == "check":

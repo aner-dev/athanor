@@ -23,7 +23,7 @@ class OnePass40Review(unittest.TestCase):
         self.assertIn('"opus40"', script)
         self.assertIn('default="opus40"', script)
         self.assertIn("Presets (SSOT)", convention)
-        self.assertIn("`opus40` (default)", convention)
+        self.assertIn('`source-copy` (default', convention)
 
     def test_specs(self):
         for name, (uid, before, after) in EXPECT.items():

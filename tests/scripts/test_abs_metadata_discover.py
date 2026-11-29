@@ -81,6 +81,14 @@ class DiscovererTests(unittest.TestCase):
     def setUp(self):
         self.discoverer = load_discoverer()
         self.fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        # The public tree holds the synthetic offline fixture; the discoverer
+        # under test derives source fields from a synthetic AMA/uJEY dump, so
+        # normalize the in-memory base doc (never the file) to that identity.
+        self.fixture["identity"]["p0"] = CHANNEL + ":" + VIDEO_ID
+        self.fixture.setdefault("abs_item_id", "00000000-0000-4000-8000-000000000000")
+        self.fixture["metadata"]["title"] = "Tao Te King"
+        self.fixture["metadata"]["authors"] = ["Lao Tse"]
+        self.fixture["metadata"]["description"] = CANONICAL_DESCRIPTION
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)

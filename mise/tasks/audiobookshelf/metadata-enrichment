@@ -16,8 +16,10 @@
 # writes and never deletes items, libraries or collections.
 #
 # DATA ROOT (private specs live outside the public repo)
-#   SPOKEN_LIBRARY_ROOT  private titles root (~/sysadmin/data/spoken-library/titles);
-#                        unset keeps the public synthetic fixture.
+#   SPOKEN_LIBRARY_ROOT  private titles root (see upstream:sysadmin
+#                        data/spoken-library/titles); unset keeps the fixture.
+#
+# The public tree holds one synthetic fixture that --apply refuses fail-closed.
 #
 # CREDENTIALS (host plane only, never argv, never printed)
 #   ABS_API_KEY  Audiobookshelf API Key (preferred); required for --apply only.

@@ -146,7 +146,7 @@ named target, not to discover it.
   named target and verifies it, and nothing is imported unverified. `soularr` is not
   rejected — it is simply the wrong tool for a wantlist keyed on catalogue numbers,
   because it searches by artist/album names.
-- **Soulseek single identity** (proposed ADR, number TBD — the `127` number is taken by the indexed mise-task ADR; see PR body) — unaffected: this ADR adds a client lane, not a
+- [ADR-160](160-soulseek-single-identity.md) — unaffected: this ADR adds a client lane, not a
   second identity.
 - **ADR-114 (arr-stack media storage)** — the classical library lives under the same media
   storage rules; only the acquisition and import path differs.

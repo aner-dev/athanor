@@ -127,6 +127,26 @@ DESIRED_SYSTEM = {
     "PreferredMetadataLanguage": "en",
 }
 
+# SSO-Auth 6.1.0.0 registers the provider but deliberately renders NO login
+# button: upstream's "Creating A Login Button On The Main Page" requires the
+# admin to paste a form into branding LoginDisclaimer plus a CSS rule.
+# Jellyfin 13 keeps those two fields OUT of /System/Configuration: read from
+# the LOWERCASE named config `/System/Configuration/branding` (verified on the
+# pinned 2026111613 image). The capitalised `/System/Configuration/Branding`
+# is a different splashscreen-only document, so it is NOT the target. The
+# same read-merge-write as DESIRED_SYSTEM preserves the rest of the branding
+# document (splashscreen setting) and posts it back whole.
+# The form uses a RELATIVE action: an absolute public hostname in git would
+# break the LAN/Roku path and pin an environment detail in the manifest.
+DESIRED_BRANDING = {
+    "LoginDisclaimer": (
+        '<form action="/sso/OID/start/authelia">'
+        '<button class="raised block emby-button button-submit">'
+        "Sign in with SSO</button></form>"
+    ),
+    "CustomCss": ".disclaimerContainer { display: block; }",
+}
+
 # Admin user policy. `EnableAllFolders` is what keeps the admin seeing every
 # library, including ones added later; without it a single UI untick silently
 # hides a library from the only account that can fix it.
@@ -508,6 +528,9 @@ def main():
             lambda: reconciler.ensure_api_key(),
             lambda: reconciler.reconcile_document(
                 "system", "/System/Configuration", DESIRED_SYSTEM
+            ),
+            lambda: reconciler.reconcile_document(
+                "branding", "/System/Configuration/branding", DESIRED_BRANDING
             ),
             lambda: reconciler.reconcile_document(
                 # v13 has no GET on the Policy endpoint (POST-only): read the

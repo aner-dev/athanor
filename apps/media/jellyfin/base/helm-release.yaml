@@ -186,25 +186,67 @@ spec:
                     # a server-owned file with the wrapped key is never touched.
                     # Decide from PARSED keys, never from a text search: the
                     # header comment documents both spellings.
+                    # L8: a server-owned file may also carry an OidConfigs
+                    # WITHOUT any authelia entry (empty `<OidConfigs />`, as the
+                    # live server wrote on first start). The old code logged
+                    # "server owns it" there and the button never appeared.
+                    # Insert the provider instead of giving up — still never
+                    # overwriting anything the server wrote.
                     legacy = "<key>authelia</key>"
                     fixed = "<key><string>authelia</string></key>"
                     text = xmlpath.read_text(encoding="utf-8")
-                    bare_keys = False
+                    keys = None
                     try:
                         keys = [k.findtext("string") for k in ET.fromstring(text).findall(".//OidConfigs/item/key")]
-                        bare_keys = bool(keys) and all(k is None for k in keys)
                     except ET.ParseError:
                         log("SSO-Auth.xml is not parseable; the server owns it, no migration attempted")
                     # Replace only inside <OidConfigs>: the comment above stays
                     # byte-identical, as does the substituted secret.
                     head, sep, tail = text.partition("<OidConfigs>")
+                    bare_keys = keys is not None and bool(keys) and all(k is None for k in keys)
                     if bare_keys and sep and legacy in tail:
-                        tmp = xmlpath.with_name("SSO-Auth.xml.sso-seed.tmp")
-                        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-                            fh.write(head + sep + tail.replace(legacy, fixed))
-                        os.replace(tmp, xmlpath)
-                        log("SSO-Auth.xml: migrated legacy bare provider key to the plugin <string> shape")
+                        try:
+                            tmp = xmlpath.with_name("SSO-Auth.xml.sso-seed.tmp")
+                            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                            with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+                                fh.write(head + sep + tail.replace(legacy, fixed))
+                            os.replace(tmp, xmlpath)
+                        except OSError as e:
+                            log("migration write failed (" + str(e) + "); leaving file untouched, SSO stays as-is")
+                        else:
+                            log("SSO-Auth.xml: migrated legacy bare provider key to the plugin <string> shape")
+                    elif keys is not None and "authelia" not in [k for k in keys if k]:
+                        # Provider absent (empty OidConfigs or other entries):
+                        # insert the template's authelia item, secret included.
+                        # Without a projected secret there is nothing to insert
+                        # with — log fail-closed, local login unaffected.
+                        secret = secretfile.read_text(encoding="utf-8").strip() if secretfile.is_file() else ""
+                        if not secret:
+                            log("no authelia provider and no client secret projected; SSO stays unconfigured and local password login is unaffected")
+                        else:
+                            try:
+                                tmpl = pathlib.Path("/seed/sso-auth.xml").read_text(encoding="utf-8")
+                                item = tmpl.partition("<item>")[2].partition("</item>")[0]
+                                if not item or tmpl.count(place) != 1:
+                                    raise ValueError("template shape unexpected")
+                                block = "<item>" + item.replace(place, xml.sax.saxutils.escape(secret)) + "</item>"
+                                body = text
+                                import re as _re
+                                if _re.search(r"<OidConfigs\s*/>", body):
+                                    body = _re.sub(r"<OidConfigs\s*/>", "<OidConfigs>\n    " + block + "\n  </OidConfigs>", body, count=1)
+                                elif "</OidConfigs>" in body:
+                                    body = body.replace("</OidConfigs>", "    " + block + "\n  </OidConfigs>", 1)
+                                else:
+                                    raise ValueError("no OidConfigs element")
+                                tmp = xmlpath.with_name("SSO-Auth.xml.sso-seed.tmp")
+                                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                                with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+                                    fh.write(body)
+                                os.replace(tmp, xmlpath)
+                            except (OSError, ValueError) as e:
+                                log("provider insert skipped (" + str(e) + "); SSO stays as-is, local login unaffected")
+                            else:
+                                log("SSO-Auth.xml: inserted missing authelia provider; the value is never logged")
                     else:
                         log("SSO-Auth.xml present; the server owns it and the seed never overwrites")
                 else:

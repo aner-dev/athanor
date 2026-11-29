@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: weather-proxy
+  labels:
+    athanor.io/network-zone: "apps"
+    athanor.io/metrics-scrape: "true"
+    athanor.io/gateway: internal
+    reloader.stakater.com/auto: "true"
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "odd/tasks/weather-proxy.md T3"

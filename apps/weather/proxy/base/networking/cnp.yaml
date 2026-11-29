@@ -1,0 +1,38 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: weather-proxy-cnp
+  namespace: weather-proxy
+spec:
+  # ADR-122 form 1: the only world-bound egress is the forward proxy lane.
+  # No toFQDNs (inadmissible until the canary is green), no toCIDRSet.
+  # DNS rides ccnp-global-dns-egress (ADR-037), not this policy.
+  description: "Weather BFF (ADR-161). Ingress from Gateway only. Egress: toEndpoints gost :8888 only; upstream HTTPS via CONNECT is S-connect-gap (stubs 501 until decided)."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "weather-proxy"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
+    # Workaround Cilium#49297 (precedent: tiles/ntfy CNP). Keeps the edge
+    # filter honest while the backend path is verified.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
+  egress:
+    # ADR-122 form 1: in-cluster forward proxy, first and only form used.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP

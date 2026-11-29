@@ -26,6 +26,16 @@ spec:
               protocol: TCP
             - port: "1080"
               protocol: TCP
+    # ADR-161 weather BFF (form-1 consumer outside media): :8888 only,
+    # never :1080. Namespace-pinned; removal condition is the BFF's
+    # retirement or a superseding ADR-122 canary outcome.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "weather-proxy"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
   egress:
     # The proxied traffic itself: arbitrary public IPs on web ports. This is
     # the one deliberately broad lane in the slice — it is the proxy's job

@@ -49,6 +49,11 @@ spec:
               tag: "latest" # {"$imagepolicy": "portfolio-site:portfolio-site:tag"}
               # Canonical pull: registry.athanor.local/athanor/portfolio-site@sha256:034c…
               digest: "sha256:f88bbfc0a72a46e5122c41bb2498ff17c7b6c12f2dbc127be319c0eed796e0f4" # {"$imagepolicy": "portfolio-site:portfolio-site:digest"}
+            env:
+              # T5: SWS disables /metrics unless SERVER_METRICS=true (up=0
+              # with the default). Static content serving is unaffected.
+              - name: SERVER_METRICS
+                value: "true"
             # No SERVER_PORT env: the image bakes ENV SERVER_PORT=8080 with
             # USER 65532:65532 (Containerfile) — SWS default :80 is root-only.
             probes:

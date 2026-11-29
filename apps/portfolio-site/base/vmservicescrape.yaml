@@ -1,6 +1,16 @@
 # apps/portfolio-site/base/vmservicescrape.yaml
 # VictoriaMetrics scrape config for the static portfolio site (SWS /metrics endpoint).
 # Mirrors the forgejo-scrape pattern (layer-05-apps labels, 30s interval, drop go/promhttp).
+#
+# VERIFIED GAP (T5, 2026-11-29): the pinned static-web-server image ships with
+# `--metrics` disabled (SERVER_METRICS defaults to false), so `GET /metrics`
+# returns the site's 404 page and the live target is `up=0` with no application
+# series. Availability SLI and burn-rate alerts do NOT depend on this scrape:
+# they come from the blackbox probe (see apps/portfolio-site/base/observability/
+# README.md). Enabling `SERVER_METRICS=true` on the workload container is the
+# real fix for the HTTP request/latency metrics; that edit belongs to the
+# HelmRelease, outside this task's allowed edit surfaces. Do not read up=0 here
+# as a site outage, and do not claim request-latency SLIs until it is enabled.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:

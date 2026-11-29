@@ -743,14 +743,29 @@ class PodcastIngestContractTests(unittest.TestCase):
                               "expected 'en'\n")
         self.assertNotIn("apply: readback", out)
 
-    # 9. repo surfaces: committed trial spec and thin mise wrapper.
-    def test_repo_fixture_passes_check(self):
+    # 9. committed surfaces: synthetic public fixture shape + thin mise wrapper.
+    def test_tmp_trial_shaped_spec_passes_check(self):
+        # The committed trial specs moved to the private root with the split;
+        # this contract is now proven against an equivalent tmp spec, never the
+        # public tree.
+        slug = FIXTURE_SLUG
+        title_dir = self.spec_dir / slug
+        title_dir.mkdir(parents=True, exist_ok=True)
+        audio = title_dir / "trial.mp3"
+        audio.write_bytes(b"trial-audio-bytes")
+        cover = title_dir / "cover.placeholder.txt"
+        cover.write_text("trial cover descriptor", encoding="utf-8")
+        spec = base_spec()
+        spec["paths"] = [str(audio)]
+        spec["cover"]["value"] = str(cover)
+        (title_dir / "title.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
         code, out, err, factory = self.invoke(
-            ["--check", "--slug", FIXTURE_SLUG, "--library", "podcasts"])
+            ["--check", "--spec-dir", str(self.spec_dir), "--slug", slug,
+             "--library", "podcasts", "--abs-url", "https://abs.invalid"])
         self.assertEqual((code, err), (0, ""), err)
         self.assertEqual(out,
-            f"check: ok slug={FIXTURE_SLUG} library=podcasts language=en show={SHOW} "
-            "collections=2 paths=1 cover=repo_file provenance=1\n"
+            f"check: ok slug={slug} library=podcasts language=en show={SHOW} "
+            "collections=2 paths=1 cover=local_path provenance=1\n"
             "check: socket-free; credential-free\n")
         self.assertEqual(factory.constructions, [])
 

@@ -1,2 +1,0 @@
-TRIAL cover descriptor placeholder. The podcast ingest lane validates the cover
-mode and path but does not upload cover bytes; no real artwork is claimed here.

@@ -33,7 +33,7 @@ from urllib import request as url_request
 sys.dont_write_bytecode = True
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SPEC_DIR = REPO_ROOT / "config" / "spoken-library" / "titles"
+DEFAULT_SPEC_DIR = Path(os.environ.get("SPOKEN_LIBRARY_ROOT", str(REPO_ROOT / "config" / "spoken-library" / "titles"))).expanduser()
 DEFAULT_SCHEMA = REPO_ROOT / "config" / "spoken-library" / "schema" / "v1.schema.json"
 DEFAULT_URL = "https://audiobookshelf.athanor.local"
 

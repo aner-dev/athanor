@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LIBRARY = "audiobooks"
 DEFAULT_COLLECTION = "AMA Audiolibros"
 DEFAULT_URL = "https://audiobookshelf.athanor.local"
-TITLE_ROOT = REPO_ROOT / "config" / "spoken-library" / "titles"
+TITLE_ROOT = Path(os.environ.get("SPOKEN_LIBRARY_ROOT", str(REPO_ROOT / "config" / "spoken-library" / "titles"))).expanduser()
 
 
 class IngestError(Exception):
@@ -159,7 +159,7 @@ def ensure_cover_bytes(data, runner, work, video_id):
     return result
 
 
-def skeleton(info, title_dir, library, collection, retrieved_at, cover_rel):
+def skeleton(info, title_dir, library, collection, retrieved_at, cover_rel, cover_mode="repo_file"):
     author, short = split_source_title(info["title"])
     video_id = info["id"].strip()
     channel = info["channel"].strip()
@@ -182,7 +182,7 @@ def skeleton(info, title_dir, library, collection, retrieved_at, cover_rel):
             "_review_required": {"series": True, "isbn": True, "description": True},
         },
         "cover": {
-            "mode": "repo_file",
+            "mode": cover_mode,
             "value": cover_rel,
             "provenance": f"yt-dlp source thumbnail from https://www.youtube.com/watch?v={video_id}",
         },
@@ -219,15 +219,19 @@ def prepare_spec(info, work, title_root, index, library, collection, retrieved_a
     title_path = title_dir / "title.json"
     try:
         cover_rel = title_dir.relative_to(REPO_ROOT).as_posix() + "/cover.jpg"
+        cover_mode = "repo_file"
     except ValueError:
+        # Outside the repo (e.g. SPOKEN_LIBRARY_ROOT): absolute repo_file values
+        # are rejected by the applier, so declare an absolute local path instead.
         cover_rel = str(title_dir / "cover.jpg")
+        cover_mode = "local_path"
     title_dir.mkdir(parents=True, exist_ok=True)
 
     cover = fetch(info["thumbnail"]) if info.get("thumbnail") else b""
     cover = ensure_cover_bytes(cover, runner, work, video_id)
     (title_dir / "cover.jpg").write_bytes(cover)
 
-    spec = skeleton(info, title_dir, library, collection, retrieved_at, cover_rel)
+    spec = skeleton(info, title_dir, library, collection, retrieved_at, cover_rel, cover_mode)
     title_path.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     discover = runner.run([

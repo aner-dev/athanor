@@ -29,9 +29,12 @@ forgejo_admin: read:user read:repository read:issue read:package write:repositor
 # renovate-bot — non-admin service account (ODD renovate-bot-integration).
 # The four scopes are the exact set Forgejo accepts together with a
 # `repositories` restriction (measured 2026-11-01, lifecycle doc §Persistent
-# exception). Its rotation stays human-triggered at 90d; the mint itself is this
-# wrapper with an ack.
-renovate-bot: read:repository write:repository read:issue write:issue
+# exception), PLUS read:organization (measured 2026-11-29: hourly run
+# renovate-29932703 got 403 missing it on GET /api/v1/orgs/forgejo_admin —
+# odd/tasks/renovate-token-scope.md L2; widen ordered by the human in that
+# doc's Log per ADR-111 D3). Its rotation stays human-triggered at 90d; the
+# mint itself is this wrapper with an ack.
+renovate-bot: read:repository write:repository read:issue write:issue read:organization
 
 # ocr-bot — non-admin service account (ODD pilot ocr-signal-review, L11).
 # Posts PR reviews (review API) + reads issue_comment triggers. Same scope

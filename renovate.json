@@ -10,7 +10,7 @@
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
-  "enabledManagers": ["github-actions", "helmv3", "docker", "mise", "terraform"],
+  "enabledManagers": ["github-actions", "helmv3", "helm-values", "mise", "terraform"],
   "ignorePaths": ["apps/portfolio-site/base/**", "odd/**", "docs/**"],
   "packageRules": [
     {
@@ -27,7 +27,7 @@
     },
     {
       "description": "OCI / Docker tags: un PR por update, majors solos.",
-      "matchManagers": ["docker"],
+      "matchManagers": ["helm-values"],
       "groupName": "oci-images",
       "separateMajorMinor": true,
       "separateMultipleMajor": true
@@ -61,8 +61,7 @@
     {
       "description": "Major lane (T3): nunca automerge; review dedicada + plan de rollback en el body.",
       "matchUpdateTypes": ["major"],
-      "automerge": false,
-      "separateMultipleMajor": true
+      "automerge": false
     }
   ]
 }

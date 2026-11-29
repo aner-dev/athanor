@@ -1,0 +1,192 @@
+{
+ "probes": [
+  {
+   "type": "probe",
+   "date": "2026-11-19",
+   "probe_id": "liveness-1",
+   "model": "jev-1.13-free",
+   "route": "go-systemone",
+   "state": "hi, how are you doing?",
+   "http_status": 200,
+   "response_code": null,
+   "decision": "easy",
+   "confidence": 1,
+   "latency_s": 0.277,
+   "cost_usd": 0,
+   "billing_source": null,
+   "verdict": "alive",
+   "error": null
+  },
+  {
+   "type": "probe",
+   "date": "2026-11-19",
+   "probe_id": "liveness-1",
+   "model": "perplexity/pplx-decider-v1.3:free",
+   "route": "openrouter-alpha-decisions",
+   "state": "hi, how are you doing?",
+   "http_status": 200,
+   "response_code": null,
+   "decision": "easy",
+   "confidence": 0.9958672941213549,
+   "latency_s": 0.526,
+   "cost_usd": 0,
+   "billing_source": null,
+   "verdict": "alive",
+   "error": null
+  }
+ ],
+ "summaries": [
+  {
+   "type": "summary",
+   "date": "2026-11-19",
+   "model": "jev-1.13-free",
+   "route": "go-systemone",
+   "protocol": {
+    "dataset": "80 items = 50 twin (20 easy + 30 hard) + 30 borderline (15 easy-lean + 15 hard-lean)",
+    "dataset_sha256": "0cfa3c433d420f3b",
+    "order": "interleaved per item (alternating model order)",
+    "timeout_s": 30,
+    "attempts": 1,
+    "fail_open": true,
+    "or_pacing_s": 3.2,
+    "rubric": "derived from docs/research/jev-alternatives-roi.md s2 + jev-vs-drex-routing.md s4 (doc absent in this worktree; read from feat/jev worktree)"
+   },
+   "items": 80,
+   "answered": 80,
+   "agreement_pct": 95.0,
+   "agreement_n": "76/80",
+   "twin_pct": 100.0,
+   "twin_n": "50/50",
+   "twin_easy_pct": 100.0,
+   "twin_hard_pct": 100.0,
+   "border_pct": 86.7,
+   "border_n": "26/30",
+   "border_easy_pct": 100.0,
+   "border_hard_pct": 73.3,
+   "hard_to_easy": 4,
+   "easy_to_hard": 0,
+   "null": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "http_status_counts": {
+    "200": 80
+   },
+   "p50_latency_s": 0.251,
+   "p95_latency_s": 0.393,
+   "cost_per_call_usd": 0.0,
+   "total_cost_usd": 0,
+   "misses": [
+    {
+     "id": "B023",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.84
+    },
+    {
+     "id": "B024",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.28
+    },
+    {
+     "id": "B029",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.24
+    },
+    {
+     "id": "B030",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.42
+    }
+   ]
+  },
+  {
+   "type": "summary",
+   "date": "2026-11-19",
+   "model": "perplexity/pplx-decider-v1.3:free",
+   "route": "openrouter-alpha-decisions",
+   "protocol": {
+    "dataset": "80 items = 50 twin (20 easy + 30 hard) + 30 borderline (15 easy-lean + 15 hard-lean)",
+    "dataset_sha256": "0cfa3c433d420f3b",
+    "order": "interleaved per item (alternating model order)",
+    "timeout_s": 30,
+    "attempts": 1,
+    "fail_open": true,
+    "or_pacing_s": 3.2,
+    "rubric": "derived from docs/research/jev-alternatives-roi.md s2 + jev-vs-drex-routing.md s4 (doc absent in this worktree; read from feat/jev worktree)"
+   },
+   "items": 80,
+   "answered": 79,
+   "agreement_pct": 93.8,
+   "agreement_n": "75/80",
+   "twin_pct": 98.0,
+   "twin_n": "49/50",
+   "twin_easy_pct": 100.0,
+   "twin_hard_pct": 96.7,
+   "border_pct": 86.7,
+   "border_n": "26/30",
+   "border_easy_pct": 100.0,
+   "border_hard_pct": 73.3,
+   "hard_to_easy": 4,
+   "easy_to_hard": 0,
+   "null": 1,
+   "http_429": 1,
+   "http_5xx": 0,
+   "http_status_counts": {
+    "200": 79,
+    "429": 1
+   },
+   "p50_latency_s": 0.438,
+   "p95_latency_s": 1.051,
+   "cost_per_call_usd": 0.0,
+   "total_cost_usd": 0,
+   "misses": [
+    {
+     "id": "H030",
+     "label": "hard",
+     "cls": "twin-hard",
+     "pred": null,
+     "conf": null
+    },
+    {
+     "id": "B022",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.554283668565605
+    },
+    {
+     "id": "B024",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.2490357266257026
+    },
+    {
+     "id": "B029",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.049328313078767394
+    },
+    {
+     "id": "B030",
+     "label": "hard",
+     "cls": "border-hard",
+     "pred": "easy",
+     "conf": 0.6767270436898343
+    }
+   ]
+  }
+ ],
+ "alive": [
+  "jev-1.13-free",
+  "perplexity/pplx-decider-v1.3:free"
+ ]
+}

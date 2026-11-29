@@ -1,0 +1,43 @@
+{
+ "probes": [
+  {
+   "type": "probe",
+   "date": "2026-11-19",
+   "probe_id": "liveness-1",
+   "model": "jev-1.13-free",
+   "route": "go-systemone",
+   "state": "hi, how are you doing?",
+   "http_status": 200,
+   "response_code": null,
+   "decision": "easy",
+   "confidence": 1,
+   "latency_s": 0.903,
+   "cost_usd": 0,
+   "billing_source": null,
+   "verdict": "alive",
+   "error": null
+  },
+  {
+   "type": "probe",
+   "date": "2026-11-19",
+   "probe_id": "liveness-1",
+   "model": "perplexity/pplx-decider-v1.3:free",
+   "route": "openrouter-alpha-decisions",
+   "state": "hi, how are you doing?",
+   "http_status": 200,
+   "response_code": null,
+   "decision": "easy",
+   "confidence": 0.9945374688985595,
+   "latency_s": 0.654,
+   "cost_usd": 0,
+   "billing_source": null,
+   "verdict": "alive",
+   "error": null
+  }
+ ],
+ "summaries": [],
+ "alive": [
+  "jev-1.13-free",
+  "perplexity/pplx-decider-v1.3:free"
+ ]
+}

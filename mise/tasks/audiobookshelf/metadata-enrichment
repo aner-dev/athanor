@@ -3,16 +3,21 @@
 #USAGE flag "--check" help="Validate the schema, resolve the cover path and print the drift plan. Opens no socket and needs no credential."
 #USAGE flag "--dry-run" help="Print the exact PATCH/POST payloads and target URLs. Opens no socket and needs no credential."
 #USAGE flag "--apply" help="Resolve library/item through read-only GETs, write only drift, verify with a second GET (default mode)."
-#USAGE flag "--title <path>" help="Title spec file (default: config/spoken-library/titles/tao-te-king/title.json)"
+#USAGE flag "--title <path>" help="Title spec file (default: public synthetic fixture; SPOKEN_LIBRARY_ROOT/tao-te-king/title.json when the env points at private specs)"
 #USAGE flag "--schema <path>" help="JSON Schema file (default: config/spoken-library/schema/v1.schema.json)"
 #USAGE flag "--url <url>" help="Audiobookshelf base URL (default: ABS_URL, else https://audiobookshelf.athanor.local)"
 #USAGE flag "--remove-collections" help="Apply only: also remove the item from collections not declared in the spec. Never used by default."
 #
 # WHAT THIS IS
 # The API half of the declarative spoken-library flow (odd/tasks/abs-metadata-enrichment.md
-# T2/T3/T5): JSON data in config/spoken-library is the review surface; this task
+# T2/T3/T5): JSON data in SPOKEN_LIBRARY_ROOT (private) is the review surface,
+# with a synthetic public fixture under config/spoken-library/titles; this task
 # passes its flags to scripts/abs-metadata-enrich.py, which compares before it
 # writes and never deletes items, libraries or collections.
+#
+# DATA ROOT (private specs live outside the public repo)
+#   SPOKEN_LIBRARY_ROOT  private titles root (~/sysadmin/data/spoken-library/titles);
+#                        unset keeps the public synthetic fixture.
 #
 # CREDENTIALS (host plane only, never argv, never printed)
 #   ABS_API_KEY  Audiobookshelf API Key (preferred); required for --apply only.

@@ -11,13 +11,9 @@ sys.dont_write_bytecode = True
 
 REPO = Path(__file__).resolve().parents[2]
 
-EXPECT = {
-    "53-sutras-de-buda": ("2a71ee86-d43c-4115-8d73-a9839d1f8ea9", 15252453, 19065988),
-    "como-alcanzar-el-conocimiento-de-los-mundos-superiores": (
-        "c66e2478-f883-4a47-913b-97185203ed92", 430758956, 136086852),
-    "hua-hu-ching": ("cf60082f-ed97-4bf3-8e5c-5536065326fe", 122644268, 39758266),
-    "wen-tzu": ("b5391df5-d221-4183-91f7-1f7b903a91b8", 520709420, 166346507),
-}
+# Public tree holds one synthetic fixture; real specs live in SPOKEN_LIBRARY_ROOT
+# (~/sysadmin/data/spoken-library/titles) and are validated privately.
+EXPECT = {}
 
 
 class OnePass40Review(unittest.TestCase):

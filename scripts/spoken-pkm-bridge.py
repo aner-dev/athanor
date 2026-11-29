@@ -27,7 +27,7 @@ EXIT_OK = 0
 EXIT_VALIDATION = 3
 EXIT_WRITE = 4
 
-DEFAULT_TITLES_ROOT = Path(__file__).resolve().parents[1] / "config" / "spoken-library" / "titles"
+DEFAULT_TITLES_ROOT = Path(os.environ.get("SPOKEN_LIBRARY_ROOT", str(Path(__file__).resolve().parents[1] / "config" / "spoken-library" / "titles"))).expanduser()
 
 WATCH_STATUS_RE = re.compile(r"^(?:pending|terminado|parcial:(?:100|[1-9]?\d))$")
 DEDUP_RE = re.compile(r"^(?:gap|gap-forced|match:.+)$")

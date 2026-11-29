@@ -26,6 +26,21 @@ from urllib import error as url_error
 from urllib import request as url_request
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+SPOKEN_ENV = "SPOKEN_LIBRARY_ROOT"
+
+
+def titles_root(env=None) -> Path:
+    """Private titles root with fallback to the public fixture dir.
+
+    Set SPOKEN_LIBRARY_ROOT to ~/sysadmin/data/spoken-library/titles to work
+    against the real specs; unset keeps the synthetic public fixture."""
+    env = os.environ if env is None else env
+    configured = (env or {}).get(SPOKEN_ENV)
+    if configured:
+        return Path(configured).expanduser()
+    return REPO_ROOT / "config" / "spoken-library" / "titles"
+
+
 DEFAULT_SPEC = REPO_ROOT / "config" / "spoken-library" / "titles" / "tao-te-king" / "title.json"
 DEFAULT_SCHEMA = REPO_ROOT / "config" / "spoken-library" / "schema" / "v1.schema.json"
 DEFAULT_URL = "https://audiobookshelf.athanor.local"
@@ -217,7 +232,7 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def resolve_cover(spec: dict, repo_root: Path = REPO_ROOT) -> Path:
+def resolve_cover(spec: dict, repo_root: Path = REPO_ROOT, env=None) -> Path:
     """Resolve the declared cover path; a missing file is a hard failure."""
     cover = spec.get("cover") or {}
     mode = cover.get("mode")
@@ -236,15 +251,40 @@ def resolve_cover(spec: dict, repo_root: Path = REPO_ROOT) -> Path:
             path.relative_to(root)
         except ValueError:
             raise SpecError("cover.value for repo_file must stay inside the repo") from None
-    else:
-        path = Path(value)
-        if not path.is_absolute():
-            path = root / path
-        path = path.resolve()
+        if not path.is_file():
+            mapped = _map_private_cover(value, env)
+            if mapped is not None:
+                return mapped
+        if not path.is_file():
+            raise SpecError(f"cover file not found for {mode}: {path}")
+        return path
+    path = Path(value)
+    if not path.is_absolute():
+        path = root / path
+    path = path.resolve()
 
     if not path.is_file():
         raise SpecError(f"cover file not found for {mode}: {path}")
     return path
+
+
+def _map_private_cover(value: str, env=None) -> Path | None:
+    """Map a legacy repo-relative cover value into SPOKEN_LIBRARY_ROOT.
+
+    Private specs copied verbatim still carry
+    `config/spoken-library/titles/<slug>/cover.jpg`; resolve the trailing
+    `<slug>/cover.jpg` against the private titles root when set."""
+    env = os.environ if env is None else env
+    configured = (env or {}).get(SPOKEN_ENV)
+    if not configured:
+        return None
+    marker = "config/spoken-library/titles/"
+    if marker not in value:
+        candidate = (Path(configured).expanduser() / value).resolve()
+        return candidate if candidate.is_file() else None
+    remainder = value.split(marker, 1)[1]
+    candidate = (Path(configured).expanduser() / remainder).resolve()
+    return candidate if candidate.is_file() else None
 
 
 def review_fields(metadata: dict) -> set:
@@ -588,8 +628,13 @@ def main(argv=None, client_factory=None, env=None) -> int:
     mode = "check" if args.check else "dry" if args.dry_run else "apply"
 
     try:
-        spec = load_spec(args.title, args.schema)
-        cover_path = resolve_cover(spec)
+        title_path = args.title
+        if title_path == str(DEFAULT_SPEC):
+            private_tao = titles_root(env) / "tao-te-king" / "title.json"
+            if str(titles_root(env)) != str(REPO_ROOT / "config" / "spoken-library" / "titles") and private_tao.is_file():
+                title_path = str(private_tao)
+        spec = load_spec(title_path, args.schema)
+        cover_path = resolve_cover(spec, REPO_ROOT, env)
         desired = desired_media(spec)
         if mode == "check":
             print_check(spec, desired, cover_path)

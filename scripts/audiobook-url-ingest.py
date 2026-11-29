@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LIBRARY = "audiobooks"
 DEFAULT_COLLECTION = "AMA Audiolibros"
 DEFAULT_URL = "https://audiobookshelf.athanor.local"
-TITLE_ROOT = REPO_ROOT / "config" / "spoken-library" / "titles"
+TITLE_ROOT = Path(os.environ.get("SPOKEN_LIBRARY_ROOT", str(REPO_ROOT / "config" / "spoken-library" / "titles"))).expanduser()
 
 
 class IngestError(Exception):

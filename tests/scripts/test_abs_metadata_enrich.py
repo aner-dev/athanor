@@ -174,7 +174,8 @@ class ApplierTests(unittest.TestCase):
 
     def test_schema_accepts_fixture_and_enforces_required_fields(self):
         self.assertEqual(self.applier.validate_document(self.fixture, self.schema), [])
-        self.assertEqual(self.fixture["identity"]["p0"], "AMA Audiolibros:uJEYcCgZ7mI")
+        # Public tree holds the synthetic fixture; real P0 lives in SPOKEN_LIBRARY_ROOT.
+        self.assertEqual(self.fixture["identity"]["p0"], "synthetic:tao-te-king-fixture")
         self.assertEqual(self.fixture["library"], "audiobooks")
         self.assertEqual(self.fixture["paths"], ["/audiobooks/tao-te-king-library.mp3"])
         self.assertEqual(self.fixture["cover"]["mode"], "repo_file")

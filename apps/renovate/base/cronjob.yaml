@@ -62,9 +62,12 @@ spec:
                     secretKeyRef:
                       name: renovate-secrets
                       key: token
-                # Inert-by-default: no repositories allowlist until T7 fills
-                # renovate.json, so the first adopted runs change nothing.
-                # Prevents PR noise on day one (rationale risk).
+                # Explicit target list: with AUTODISCOVER=false Renovate
+                # discovers nothing without this (proven 2026-11-29:
+                # Complete in 16s + "No repositories found"). renovate.json
+                # `repositories` is repo-level, not admin discovery.
+                - name: RENOVATE_REPOSITORIES
+                  value: "forgejo_admin/athanor"
                 - name: RENOVATE_AUTODISCOVER
                   value: "false"
                 - name: RENOVATE_BASE_DIR

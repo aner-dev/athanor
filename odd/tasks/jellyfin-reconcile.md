@@ -55,7 +55,11 @@ no live-cluster touch (single-writer rule); disposable validation lane only.
   + zip b64 one-line presentes; script 539 líneas, 12 funciones, sin
   ítems SSO en desired state; CronJob `suspend:true`, Secret
   `jellyfin-admin` `optional:true`; contrato admin+secrets presente,
-  sin entrada en allowlist; L6 `live-extra admin_username` sigue abierto
+  sin entrada en allowlist; L6 `live-extra admin_username` RESUELTO 2026-11-29
+  con token humano: campo huérfano borrado (`put -cas=7` sin el campo;
+  recomendación cumplida: borrar, no adoptar). `bao:audit --live` (root)
+  0 errores, 0 líneas jellyfin; 3 WARN restantes ajenos (adopt-alias
+  cloudflare/qbittorrent). Valores nunca impresos.
 - L6 (2026-11-29): lane podman vs imagen pineada
   `jellyfin/jellyfin:2026111613` (child amd64 verificado
   `10ee6bac…f97b39c2fb479a916` = `helm-release.yaml:228`). Run A sin dirs:

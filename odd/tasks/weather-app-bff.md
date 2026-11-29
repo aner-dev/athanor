@@ -28,3 +28,4 @@ Route: inline. k3d teardown agent-owned (skill §6, cluster de esta sesión).
 
 L1 — user 2026-11-29 verbatim: "dale, ejecuta lo que sigue de punta a punta entonces" (sobre: mini app-BFF, reemplazar stubs, angostar CNP, diferencial media, k3d + gates + PR).
 L2 — 2026-11-29: lane feat/weather-app-bff abierta off forgejo/main (072fe2f72). Registry alcanzable (DNS 192.168.100.241, /v2/ → 401). k3d lane: disposable-full (hay cambio CNP).
+L3 — 2026-11-29: src/weather-bff stdlib-only (tests 8/8, smoke local MISS→HIT con atribución). Imagen buildeada podman --format oci, pusheada por operador como :8988e816, digest sha256:1721ddec… pinneado y verificado (crane manifest OK). podman-login task falló (falta property forgejo_registry_token en OpenBao gt) pero había credenciales vigentes — follow-up credencial fuera de este lane. Gates: kustomize 297 PASS, secrets-contract PASS, check-adr --base PASS, base-integrity PASS.

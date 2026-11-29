@@ -27,7 +27,7 @@ spec:
               # First-party BFF (src/weather-bff, ADR-161 decision (a)).
               repository: registry.athanor.local/athanor/weather-bff
               tag: 8988e816
-              digest: sha256:PENDING-USER-PUSH
+              digest: sha256:1721ddec99adaf77f5a38d9479babc4ea9b6cfb24e7477c5222812413e71912a
             ports:
               - name: http
                 containerPort: 8080

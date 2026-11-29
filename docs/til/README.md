@@ -193,6 +193,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-15-trash-export-is-not-the-api-shape.md
 - 2026-11-15-root-folders-are-not-discovered.md
 - 2026-11-15-env-applies-at-container-start.md
+- 2026-11-15-gentle-shell-alt-wheel-scroll.md
 - 2026-11-16-a-consumer-flip-needs-a-cutover-order.md
 - 2026-11-16-a-fix-that-repairs-hourly-is-a-dependency.md
 - 2026-11-16-clusterip-internal-upgrade.md

@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-29-ente-recovery-order.md
 - 2026-11-28-haproxy-dns-startup.md
 - 2026-11-27-arp-watchdog-boot-window.md
 - 2026-11-26-transport-per-job.md

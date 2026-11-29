@@ -73,6 +73,15 @@ Read in timeline order. Verdict: a ~10 min cluster DNS blackout (single-replica 
 | 2026-11-28 | [postmortem-2026-11-28-haproxy-dns-crashloop](postmortem-2026-11-28-haproxy-dns-crashloop.md) | **Start here**: timeline, 4-hypothesis ladder, fix, cluster-wide restart sweep, observability gap, declared unknowns |
 | 2026-11-28 | [TIL haproxy-dns-startup](../til/2026-11-28-haproxy-dns-startup.md) | One-idea version: every HAProxy `server` hostname needs `resolvers` + `init-addr last,libc,none`; `nameserver` takes a literal IP only |
 
+## Incident chain: platform storage + OpenBao outage (2026-11-28 → 2026-11-29)
+
+Read in timeline order. Verdict: Longhorn CSI missing + OpenBao restarts took Postgres down ~15h (last up 28th 22:10 UTC, ready 29th 13:18Z); museum panicked one minute before DB recovery and ESO stayed `SecretSyncedError` until a manual `force-sync` + pod delete. Fixed live, no git change. Engram topic: `ente-platform-outage-2026-11-29`.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-29 | [postmortem-2026-11-29-ente-platform-outage](postmortem-2026-11-29-ente-platform-outage.md) | **Start here**: timeline, 5-hypothesis ladder, live fix (force-sync + pod delete), observability gap, declared unknowns |
+| 2026-11-29 | [TIL ente-recovery-order](../til/2026-11-29-ente-recovery-order.md) | One-idea version: DB healthy → store Ready → force-sync ES → delete museum pod; deleting earlier is a wasted retry |
+
 ## Incident chain: pod→proxy L7 hand-off (2026-11-13 → 2026-11-15)
 
 | Doc | About |

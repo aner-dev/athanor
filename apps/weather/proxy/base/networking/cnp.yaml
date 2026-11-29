@@ -7,7 +7,7 @@ spec:
   # ADR-122 form 1: the only world-bound egress is the forward proxy lane.
   # No toFQDNs (inadmissible until the canary is green), no toCIDRSet.
   # DNS rides ccnp-global-dns-egress (ADR-037), not this policy.
-  description: "Weather BFF (ADR-161). Ingress from Gateway only. Egress: toEndpoints gost :8888 only; upstream HTTPS via CONNECT is S-connect-gap (stubs 501 until decided)."
+  description: "Weather BFF (ADR-161, app decision (a)). Ingress from Gateway only. Egress: toEndpoints gost :8888 only (ADR-122 form 1); upstream HTTPS via CONNECT."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "weather-proxy"
@@ -18,14 +18,10 @@ spec:
             k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports: [{ port: "8080", protocol: TCP }]
-    # Workaround Cilium#49297 (precedent: tiles/ntfy CNP). Keeps the edge
-    # filter honest while the backend path is verified.
-    - fromEntities:
-        - ingress
-        - world
-        - host
-      toPorts:
-        - ports: [{ port: "8080", protocol: TCP }]
+    # Workaround Cilium#49297 retired in the app-BFF slice: with no
+    # ExternalAuth filter on this route there is no 302 to hide behind,
+    # so the lane stays Gateway-only. Re-add with measured evidence
+    # only if k3d/live shows the handshake failing without it.
   egress:
     # ADR-122 form 1: in-cluster forward proxy, first and only form used.
     - toEndpoints:

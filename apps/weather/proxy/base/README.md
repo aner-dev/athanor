@@ -1,17 +1,19 @@
-# weather-proxy (ADR-161)
+# weather-proxy (ADR-161, app-BFF decision (a))
 
 Internal-only weather BFF: `https://weather.athanor.local` → Open-Meteo
 (primary) + MET Norway (secondary) for Breezy `freenet`.
 
-Status: scaffolding. `/forecast`, `/air-quality`, `/geocoding`, `/yr`
-answer `501` until `S-connect-gap` is decided (nginx cannot originate
-HTTPS through gost `CONNECT`; lane decides tiny app BFF vs form-2
-amendment). No live 200 claimed.
+Status: image digest pending operator push (see tracker L3). Until pinned,
+this base renders but must not activate.
 
-- Chart: bjw-s `app-template` (shared OCI pin), 1 replica `Recreate`.
-- Cache: `emptyDir` `/var/cache/nginx` (reconstructible, no PVC, no backup).
-- Egress: ADR-122 form 1 only — `toEndpoints gost.media:8888`. No `toFQDNs`.
+- Runtime: first-party `src/weather-bff` (stdlib-only Python, no deps),
+  1 replica `Recreate`, real `httpGet /healthz` probes.
+- Cache: `emptyDir` `/cache` (reconstructible, no PVC, no backup).
+- Egress: ADR-122 form 1 only — `toEndpoints gost.media:8888` + `HTTPS_PROXY`
+  env (gag values, no secrets). No `toFQDNs`.
+- Ingress: Gateway-only (`cilium-envoy` lane); Cilium#49297 workaround
+  retired (no ExtAuth filter on this route — re-add only with evidence).
 - No `/metrics` → NO scrape (declared absence). No secrets (no ESO/SOPS).
-- Probes: `tcpSocket :8080` (no `httpGet` theater on 501 stubs).
-- Activation: NOT adopted — no `apps/kustomization.yaml` line in this
+- No ExternalAuth: Breezy/DAVx5-class native clients (radicale precedent).
+- Activation: NOT ADOPTED — no `apps/kustomization.yaml` line in this
   slice. Topology is declared there, never inferred.

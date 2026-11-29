@@ -4,7 +4,6 @@ resources:
   - namespace.yaml
   - helm-release.yaml
   - networking/cnp.yaml
-  - networking/nginx-config.yaml
   - networking/reference-grant.yaml
   - networking/route-http.yaml
 labels:

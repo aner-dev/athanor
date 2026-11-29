@@ -28,7 +28,12 @@ eval "$(mise run bao:auth)" && mise run bao:verify && <the actual work>
 ```
 
 Never run `mise run bao:auth` bare (its stdout carries the export with the
-secret). Never store the token in a file, rc, or argv — environment only,
+secret). Never pipe the unlock eval either: `eval "$(mise run bao:auth)" | tail`
+runs the eval in a pipeline subshell and the export dies with it — the next
+command sees `BAO_TOKEN` unset and the failure reads exactly like a harness
+or D-Bus defect (measured 2026-11-28, again 2026-11-29). Run the eval bare in
+the same shell that consumes it and verify presence with `[ -n "${BAO_TOKEN:-}" ]`,
+never by printing a value. Never store the token in a file, rc, or argv — environment only,
 process-scoped, unset when done.
 
 ## 3. Shape-only outputs

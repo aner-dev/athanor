@@ -66,5 +66,8 @@ no live-cluster touch (single-writer rule); disposable validation lane only.
   aplicadas 3 keys, policy/prefs in sync. Run C rerun: EXIT=0, todo
   in sync, solo auth POST. Dry-run sobre convergido: 0 would-POSTs,
   EXIT=0. Teardown lane-owned, password de prueba shreddeado.
+- L7 (2026-11-29): push `forgejo feat/jellyfin-reconcile` + PR #1110.
+  Vieja lane `feat/jellyfin-declarative-setup` queda en su worktree sin
+  tocar (sus 7 commits son evidencia hasta que este slice mergee).
   (recomendación: borrar huérfano, no adoptar — Job usa `ADMIN_USER=admin`
   hardcodeado; borrado pendiente de token explícito humano).

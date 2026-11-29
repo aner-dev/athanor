@@ -20,7 +20,7 @@ clients (Roku, Android, desktop) over the LAN and the Tailnet. It is the L4
 | `/cache` | `emptyDir`, `sizeLimit: 10Gi` | transcodes, trickplay tiles and the image cache are 100% regenerable; the only volume a transcode storm can grow |
 | Libraries | `media/movies` + `media/tv` + `media/youtube`, **one** claim entry, three `subPath` mounts, `readOnly: true` | mount isolation is the enforcement (`arr-stack-topology.md`): the reader cannot write NFO, artwork or subtitles because the mount is read-only |
 | Probes | `GET /health` on 8096 | anonymous, answers as soon as the HTTP server is up (the image itself declares `HEALTHCHECK_URL=.../health`) |
-| Provisioning | seed `system.xml` ConfigMap + suspended `jellyfin-reconcile` Job | wizard and library/user/API-key state are manifest state, reconciled through the API — see Provisioning below |
+| Provisioning | seed `system.xml` ConfigMap + suspended `jellyfin-reconcile` Job | wizard, library/user/API-key state and browser branding (SSO login button) are manifest state, reconciled through the API — see Provisioning below |
 | Exposure | `jellyfin.athanor.local` → `internal-gateway` listeners `http:80` **and** `websecure:443` | Roku cannot validate the private CA (standards L4: `http://…`, never https); browsers get TLS. No `external-gateway` parent, ever |
 | Egress | `api.themoviedb.org` + `image.tmdb.org` on 443 | Jellyfin's own metadata/image plane, enumerated with source evidence in `networking/cnp.yaml` |
 | Metrics | none | Jellyfin ships no `/metrics`; see Observability |
@@ -65,7 +65,7 @@ library list and the admin account are **manifest state**, in two layers:
 | Layer | Artifact | What it owns |
 |---|---|---|
 | Seed | `base/provisioning/system.xml` → ConfigMap `jellyfin-system-seed` → `seed-system-xml` init container (`cp -n` into `/config/config/system.xml`) | the wizard's first screen: `ServerName`, `UICulture`, `MetadataCountryCode`, `PreferredMetadataLanguage` |
-| Reconcile | `base/provisioning/reconcile-jellyfin.py` → ConfigMap `jellyfin-provisioning` → suspended CronJob `jellyfin-reconcile` | the admin user + wizard completion, the three libraries, the `athanor-provisioner` API key, `/System/Configuration`, the admin policy and the admin playback preferences |
+| Reconcile | `base/provisioning/reconcile-jellyfin.py` → ConfigMap `jellyfin-provisioning` → suspended CronJob `jellyfin-reconcile` | the admin user + wizard completion, the three libraries, the `athanor-provisioner` API key, `/System/Configuration`, the login-button branding (`/System/Configuration/branding`), the admin policy and the admin playback preferences |
 
 Why two layers, and why neither alone is enough:
 
@@ -79,12 +79,23 @@ Why two layers, and why neither alone is enough:
 
 Every reconcile step is **read-then-write**: `GET`, diff against the desired
 state at the top of the script, `POST` only on a difference — and
-`/System/Configuration` and `/Users/{id}/Policy` **replace the whole document**,
-so what is posted is the document that was just read with the desired keys
-merged in. A UI edit made a minute earlier is never reverted by a stale copy.
-Nothing is ever deleted: drift the script cannot repair (a library registered
-on a different path, a credential that does not match the database) is reported
-and the Job exits non-zero — that is a human decision.
+`/System/Configuration`, `/System/Configuration/branding` and `/Users/{id}/Policy`
+**replace the whole document**, so what is posted is the document that was
+just read with the desired keys merged in. A UI edit made a minute earlier is
+never reverted by a stale copy. Nothing is ever deleted: drift the script
+cannot repair (a library registered on a different path, a credential that
+does not match the database) is reported and the Job exits non-zero — that is
+a human decision.
+
+**Branding is declarative too (Jellyfin 13).** The SSO-Auth plugin registers
+the provider but renders no login button: upstream's "Creating A Login Button
+On The Main Page" requires a form in the branding `LoginDisclaimer` plus a
+CSS rule, so both live in `DESIRED_BRANDING` in the reconcile script. Jellyfin
+13 serves them from the **lowercase** named config
+`/System/Configuration/branding` — not `/System/Configuration`, and not the
+capitalised `/System/Configuration/Branding` (a different, splashscreen-only
+document). The form action is relative (`/sso/OID/start/authelia`): no public
+host is baked into the manifest.
 
 ### Operator steps
 
@@ -115,16 +126,27 @@ and the Job exits non-zero — that is a human decision.
    created`, `startup: wizard completed`, `auth: authenticated user=admin …
    token=present`, `libraries: Movies/Shows/YouTube: created …`,
    `api-key: present app=athanor-provisioner (value never logged)`,
-   `system: in sync …`, `policy: in sync …`, `prefs: …`, `done: reconciled`.
+   `system: in sync …`, `branding: in sync …`, `policy: in sync …`,
+   `prefs: …`, `done: reconciled`. On the first run after this slice lands,
+   `branding: applied ['CustomCss', 'LoginDisclaimer']` is expected instead.
    A second run is the idempotency check: every layer reports `in sync` and
-the only `POST` in the log is the authentication call.
+   the only `POST` in the log is the authentication call.
 4. **Read the diff before writing, if you want to.** `JELLYFIN_RECONCILE_DRY_RUN`
    ships as `"0"`; set it to `"1"` in
    `base/provisioning/cronjob-reconcile.yaml`, let Flux reconcile, run the Job
    as in step 3, read the `dry-run: would POST …` lines, then set it back — the
    flag is a reviewed manifest edit on purpose, so a dry run can never be
    mistaken for a real one.
-5. **Still UI-side, deliberately:** leave metadata savers that WRITE
+5. **Browser proof of SSO (the button, not just the provider).** After the
+   reconcile reports `branding: applied …` (or `branding: in sync` on later
+   runs), open `https://jellyfin.athanor.local` in a logged-out/private window
+   and hard-refresh: the login card must show **Sign in with SSO** below the
+   User/Password fields. Clicking it must redirect to Authelia and return with
+   a session. That visible button is the proof — `GET /SSO/OID/GetNames`
+   returning `["authelia"]` only proves the plugin sees a provider; the plugin
+   never draws the button itself. Do not paste the form into Dashboard →
+   Branding by hand: the script owns it. Roku keeps the local password path.
+6. **Still UI-side, deliberately:** leave metadata savers that WRITE
    disabled/unchecked where the UI offers them (the read-only mount already
    forbids writing; a UI that appears to allow it only produces failed-task
    noise), and do **not** enable a periodic "scan + remove missing items" while

@@ -12,11 +12,11 @@ Delivery: chained-pr (slice 1: feature doc; slice 2: split + overrides; slice 3:
 
 ## Tasks
 
-- T1 [ ] S1-S4 — feature doc + worktree + base integrity. Route: inline. Commit: TBD.
-- T2 [ ] S1,S2,S3 — split datos: mover 14 titles reales a sysadmin, dejar 1 fixture sintético, `SPOKEN_LIBRARY_ROOT` en enrich/discover/bridge/ingest + `resolve_cover` fuera del repo. Route: worker. Commit: TBD.
-- T3 [ ] S2,S3 — mise tasks, tests (fixture + tmp_path override), docs y baseline doc-links. Route: worker. Commit: TBD.
-- T4 [ ] S4 — coordinación ROM: verificar estado de `romm-retirement`, no tocar workloads en este lane. Route: inline. Commit: n/a.
-- T5 [ ] S1-S4 — validación: unittest + `--check/--dry-run` offline + `check-base-integrity.sh --base forgejo/main --all`. Route: inline. Commit: n/a.
+- T1 [x] S1-S4 — feature doc + worktree + base integrity. Route: inline. Commit: 6fb2ef45a.
+- T2 [x] S1,S2,S3 — split datos a sysadmin + fixture + SPOKEN_LIBRARY_ROOT. Route: inline. Commit: a4822875e.
+- T3 [x] S2,S3 — mise tasks, tests, baseline doc-links. Route: inline. Commit: a4822875e.
+- T4 [x] S4 — coordinación ROM: verificado `odd/tasks/romm-retirement.md` (T2/T3 hechos); este lane no toca workloads. Route: inline. Commit: n/a.
+- T5 [ ] S1-S4 — validación: unittest + `--check/--dry-run` + base-integrity. Route: inline. Commit: n/a.
 - T6 [ ] S1-S4 — PR, fresh review, merge, `limpia`. Route: inline. Commit: TBD.
 
 ## Log

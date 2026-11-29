@@ -19,3 +19,10 @@ forgejo_admin: read:user read:repository read:issue read:package write:repositor
 # No gt-issued write observed yet: re-probe via gt and record here when the
 # first one lands (fail closed until then).
 # Other writes ? unprobed until proven by a real gt operation and recorded here.
+#
+# Measured 2026-11-29 vs server 17.x (admin API token list = granted set;
+writes proven by real bot operations: PRs #1138/#1139 created = write:repository,
+issue #1116 created = write:issue, hourly auth+scan = read path):
+# write:* implies read:* here (API drops redundant read:repository/read:issue;
+# v6 token without them read the repo fine for weeks) — recorded as listed.
+renovate-bot: read:user read:organization write:repository write:issue

@@ -64,7 +64,10 @@ mise run gt:agent -- pr merge --auto -R forgejo_admin/athanor <n>
 
 Caveats: `--auto` cannot combine with `--match-head-commit` (gt help),
 so arm only with CI green AND the diff already reviewed — a post-arm push
-still merges once green. Minor/major are never armed: release notes + CRD
+still merges once green. Medido 2026-11-29 (#1139): en un PR ya verde el
+scheduler puede tardar ~20 min en disparar; no re-armar ni mergear manual
+en pánico — repetir `merge --auto` dice "already scheduled" (idempotente).
+Minor/major are never armed: release notes + CRD
 sync (minor, charts) or own review + rollback plan (major) first. The
 weekly `check-renovate-prs` watcher (`mise run check:renovate-prs`, cron
 Monday 11:00) reports which bot PRs are green and awaiting this session;

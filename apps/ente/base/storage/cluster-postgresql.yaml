@@ -50,7 +50,7 @@ spec:
   backup:
     retentionPolicy: "30d"
     barmanObjectStore:
-      destinationPath: "s3://athanor-backups/ente/"
+      destinationPath: "s3://athanor-backups/ente"
       endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
       s3Credentials:
         accessKeyId:

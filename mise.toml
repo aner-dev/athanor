@@ -69,7 +69,7 @@ kubeconform = "0.8.0"
 kube-linter = "0.8.3"
 "aqua:tailscale/tailscale" = "1.104.1"
 "aqua:static-web-server/static-web-server" = "2.44.1" # T1: s-s binary for import packaging (== Containerfile digest, verified)
-"cargo:forgejo-cli-ex" = "0.1.12"  # binary fj-ex; Forgejo actions runs/logs/rerun (T2, S2)
+"cargo:forgejo-cli-ex" = "0.1.14"  # binary fj-ex; Forgejo actions runs/logs/rerun (T2, S2)
 "github:mgoltzsche/podman-static" = "5.5.2" # T1: 6.1.4's buildah >=1.44 mounts context overlay unconditionally (EINVAL here); 5.5.2 bundles buildah 1.40.1 (no such mount) + own fuse-overlayfs
 zola = "0.23.6"
 "github:containers/conmon-rs" = "1.2.1"

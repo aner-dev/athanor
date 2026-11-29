@@ -1,0 +1,30 @@
+# ODD Foundation: weather-app-bff (feat/weather-app-bff) — mini app-BFF via gost
+
+Status: Active
+Lane: ~/workspaces/homelab.feat-weather-app-bff — branch feat/weather-app-bff off forgejo/main (072fe2f72)
+Parent track: odd/tasks/weather-proxy.md (PR #1137 merged as ad0d97b06, scaffold inerte + ADR-161).
+Authorized by: user 2026-11-29 ("dale, ejecuta lo que sigue de punta a punta entonces").
+
+## Specs
+
+S1 — "S-connect-gap: (a) mini app-BFF vía gost" (decisión operador 2026-11-29, descarta (b) form-2: ni open-meteo ni met.no publican rangos estables).
+S2 — Reemplazar los 4 stubs 501 por proxy_pass reales con caché, UA propio y rate-limit headers; probar 200 cacheado.
+S3 — "Angostar el ingress del CNP (sacar workaround world/host, dejar solo cilium-envoy)" + diferencial media.
+S4 — Validar k3d-local-dev + gates + PR. Breezy contra prod queda post-merge (el teléfono no alcanza k3d).
+
+Constraints: ADR-122 form 1 (egress solo a gost:8888, sin toFQDNs); src/ lane ADR-074 (código en src/weather-bff, Containerfile + digest pin + USER numérico + .containerignore, podman build --format oci); app-template 5.3.0; Nano tier; probes httpGet /healthz reales; sin secretos (HTTPS_PROXY gag env, no credenciales); sin /metrics (ausencia declarada).
+
+## Tasks
+
+- T1 [ ] Lane + feature doc as commit #1
+- T2 [ ] src/weather-bff (stdlib-only, tests) + Containerfile + build + push registry.athanor.local + digest
+- T3 [ ] HelmRelease → imagen app (env proxy, httpGet /healthz, emptyDir /cache; retirar nginx-config) + CNP angosto
+- T4 [ ] Gates locales + k3d disposable-full (gost + weather, validate-cnp, 200 cacheado, teardown) + diferencial media
+- T5 [ ] Push + PR + review; merge solo con token
+
+Route: inline. k3d teardown agent-owned (skill §6, cluster de esta sesión).
+
+## Log
+
+L1 — user 2026-11-29 verbatim: "dale, ejecuta lo que sigue de punta a punta entonces" (sobre: mini app-BFF, reemplazar stubs, angostar CNP, diferencial media, k3d + gates + PR).
+L2 — 2026-11-29: lane feat/weather-app-bff abierta off forgejo/main (072fe2f72). Registry alcanzable (DNS 192.168.100.241, /v2/ → 401). k3d lane: disposable-full (hay cambio CNP).

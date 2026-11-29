@@ -51,6 +51,25 @@ agentic side lives in the `renovate-*` skill (T6); the merge rules in
 
 ## Triaging bot PRs
 
+Batch habit (no UI): every few days, one session lists open bot PRs,
+reviews the green ones per the skill, and arms the patch lane. Armed PRs
+merge themselves once green — nobody clicks Merge.
+
+```sh
+mise run gt:agent -- pr list -R forgejo_admin/athanor --state open  # filter chore/renovate-*
+mise run gt:agent -- pr checks -R forgejo_admin/athanor <n>         # must be all success
+# patch + green + diff reviewed → arm (arming IS the review, T3):
+mise run gt:agent -- pr merge --auto -R forgejo_admin/athanor <n>
+```
+
+Caveats: `--auto` cannot combine with `--match-head-commit` (gt help),
+so arm only with CI green AND the diff already reviewed — a post-arm push
+still merges once green. Minor/major are never armed: release notes + CRD
+sync (minor, charts) or own review + rollback plan (major) first. The
+weekly `check-renovate-prs` watcher (`mise run check:renovate-prs`, cron
+Monday 11:00) reports which bot PRs are green and awaiting this session;
+red/pending ones are CI's or the bot's problem, not yours.
+
 1. Branch must be `chore/renovate-*` and pass every required check
    (branch-name, base-integrity, render, schema + touched contracts).
 2. Patch: arm auto-merge per PR (the arming IS the review). Minor: read

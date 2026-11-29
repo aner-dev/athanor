@@ -172,6 +172,10 @@ run = "./scripts/check-ci-fetch-route.sh"
 [tasks."ci:fetch-route".env]
 KUBECONFIG = "{{env.HOME}}/.kube/config"
 
+[tasks."check:renovate-prs"]
+description = "Report open chore/renovate-* PRs awaiting triage (report-only, workstation cron)"
+run = "./scripts/check-renovate-prs.sh"
+
 [tasks."check:ci-job-cost"]
 description = "Report week-over-week Forgejo CI per-job CPU cost drift (report-only, never a gate)"
 run = "./scripts/check-ci-job-cost.sh"

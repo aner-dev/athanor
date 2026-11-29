@@ -9,7 +9,7 @@ spec:
       chart: rustfs
       # Pinned 2026-10-27 (refactor/rustfs U1): upstream lineage with OTLP
       # (obs_endpoint since 0.0.86). Replaces cloudpirates OCI 0.10.6.
-      version: "1.0.4"
+      version: "1.0.5"
       sourceRef:
         kind: HelmRepository
         name: rustfs
@@ -25,7 +25,7 @@ spec:
     remediation:
       retries: 3
 
-  # --- Helm Values (upstream rustfs 1.0.4, single-node pin) ---
+  # --- Helm Values (upstream rustfs 1.0.5, single-node pin) ---
   values:
     # S6: upstream defaults to 4-replica distributed — pin single-node
     # explicitly. Never rely on chart defaults for topology.

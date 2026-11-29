@@ -20,12 +20,15 @@
 
   SHAPE is the plugin's own serializer output, not a convenient hand shape: the
   plugin stores `PluginConfiguration.OidConfigs` as a `SerializableDictionary`
-  whose `WriteXml` emits `<item><key>…</key><value>…</value></item>`
-  (SSO-Auth/SerializableDictionary.cs at tag v6.1.0.0), and the value is
-  serialized by `new XmlSerializer(typeof(OidConfig))`, whose `[XmlRoot]` names
-  the element `PluginConfiguration`. Dropping that inner wrapper makes the
-  deserializer consume the first field as the object root and silently read an
-  EMPTY provider.
+  and runs `XmlSerializer` over BOTH sides of each entry, so the key is
+  `<key><string>authelia</string></key>` and the value is
+  `<PluginConfiguration>` (SSO-Auth/SerializableDictionary.cs at tag v6.1.0.0).
+  Neither wrapper is cosmetic: a bare `<key>authelia</key>` deserializes to an
+  EMPTY provider list (no SSO button), and dropping the inner
+  `PluginConfiguration` makes the value deserializer consume the first field as
+  its root. Verified in the podman lane against the pinned server image:
+  the plugin-written file has both wrappers, and only that shape makes
+  GET /SSO/OID/GetNames answer ["authelia"].
 
   Elements absent here keep the plugin's own defaults. `EnforceSsoOnly` stays
   false ON PURPOSE (S2): true moves every SSO-linked account to a provider that
@@ -41,8 +44,13 @@
   <OidConfigs>
     <item>
       <!-- The provider KEY is the path segment of the callback URL and is
-           case-sensitive on both sides: it must stay lowercase `authelia`. -->
-      <key>authelia</key>
+           case-sensitive on both sides: it must stay lowercase `authelia`.
+           The <string> wrapper is the dictionary's XmlSerializer shape.
+           Never replace it with a bare <key>authelia</key>: that loads as
+           zero providers and the browser login shows no SSO button. -->
+      <key>
+        <string>authelia</string>
+      </key>
       <value>
         <PluginConfiguration>
           <!-- Through the in-cluster TLS bridge: this pod resolves the issuer

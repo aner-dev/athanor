@@ -115,6 +115,11 @@ spec:
           # exclusive-create semantics, never a bind mount. An existing plugin
           # folder and an existing SSO-Auth.xml are the server's, so a restart
           # never resurrects a seed the operator has since changed in the UI.
+          # ONE exception (L7): the 2026-11-19 seed wrote a bare
+          # `<key>authelia</key>`, which the dictionary's XmlSerializer reads as
+          # ZERO providers (no SSO button). That exact legacy shape is migrated
+          # in place before the server starts; the substituted secret and any
+          # other server/operator edits are preserved byte for byte.
           #
           # A missing secret is NOT a reason to keep the media server down: the
           # container logs it and exits 0, Jellyfin starts with local password
@@ -144,7 +149,7 @@ spec:
               # it; the JSON/fragment characters in it are inert in YAML.
               - |
                 python3 -c '
-                import os, sys, pathlib, xml.sax.saxutils, zipfile, io
+                import os, sys, pathlib, xml.sax.saxutils, xml.etree.ElementTree as ET, zipfile, io
 
                 plugin = pathlib.Path("/config/plugins/sso-auth_6.1.0.0")
                 confdir = pathlib.Path("/config/plugins/configurations")
@@ -175,7 +180,33 @@ spec:
                     log("installed " + str(len(list(plugin.iterdir()))) + " entries into " + str(plugin))
 
                 if xmlpath.exists():
-                    log("SSO-Auth.xml present; the server owns it and the seed never overwrites")
+                    # L7: one-shot migration of the shipped bare-key shape. The
+                    # plugin writes `<key><string>authelia</string></key>` itself
+                    # (proven with GET /SSO/OID/GetNames in the podman lane), so
+                    # a server-owned file with the wrapped key is never touched.
+                    # Decide from PARSED keys, never from a text search: the
+                    # header comment documents both spellings.
+                    legacy = "<key>authelia</key>"
+                    fixed = "<key><string>authelia</string></key>"
+                    text = xmlpath.read_text()
+                    bare_keys = False
+                    try:
+                        keys = [k.findtext("string") for k in ET.fromstring(text).findall(".//OidConfigs/item/key")]
+                        bare_keys = bool(keys) and all(k is None for k in keys)
+                    except ET.ParseError:
+                        log("SSO-Auth.xml is not parseable; the server owns it, no migration attempted")
+                    # Replace only inside <OidConfigs>: the comment above stays
+                    # byte-identical, as does the substituted secret.
+                    head, sep, tail = text.partition("<OidConfigs>")
+                    if bare_keys and sep and legacy in tail:
+                        tmp = xmlpath.with_name("SSO-Auth.xml.sso-seed.tmp")
+                        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                        with os.fdopen(fd, "w") as fh:
+                            fh.write(head + sep + tail.replace(legacy, fixed))
+                        os.replace(tmp, xmlpath)
+                        log("SSO-Auth.xml: migrated legacy bare provider key to the plugin's <string> shape")
+                    else:
+                        log("SSO-Auth.xml present; the server owns it and the seed never overwrites")
                 else:
                     secret = secretfile.read_text().strip() if secretfile.is_file() else ""
                     if not secret:

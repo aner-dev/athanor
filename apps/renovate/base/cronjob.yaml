@@ -78,6 +78,18 @@ spec:
                   value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
                 - name: GIT_SSL_CAINFO
                   value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
+                # World egress rides the gost sidecar (helm-release-gost.yaml),
+                # not direct FQDN (broken at platform level until the recovery
+                # lane lands). Renovate honors these natively for registries +
+                # changelogs. Forgejo stays direct via NO_PROXY (belt); even a
+                # misparsed NO_PROXY would still work through the proxy (the
+                # ClusterIP is routable from the gost pod) — suspenders.
+                - name: HTTP_PROXY
+                  value: "http://renovate-gost.renovate.svc.cluster.local:8888"
+                - name: HTTPS_PROXY
+                  value: "http://renovate-gost.renovate.svc.cluster.local:8888"
+                - name: NO_PROXY
+                  value: "localhost,127.0.0.1,.svc.cluster.local,.svc,.cluster.local,.local,10.0.0.0/8,forgejo-forgejo-http.forgejo.svc.cluster.local"
               securityContext:
                 readOnlyRootFilesystem: true
                 allowPrivilegeEscalation: false

@@ -70,3 +70,17 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # 4. Egress proxy (the live world path until the FQDN platform is fixed:
+    # odd/tasks/fqdn-egress-recovery.md S4-S5). The sidecar from
+    # helm-release-gost.yaml carries app.kubernetes.io/name=renovate-gost;
+    # port is the container listener. The toFQDNs lanes above stay as
+    # documentation for the post-proxy era — current traffic goes to this
+    # ClusterIP, never to external IPs directly.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "renovate"
+            app.kubernetes.io/name: "renovate-gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP

@@ -188,7 +188,7 @@ spec:
                     # header comment documents both spellings.
                     legacy = "<key>authelia</key>"
                     fixed = "<key><string>authelia</string></key>"
-                    text = xmlpath.read_text()
+                    text = xmlpath.read_text(encoding="utf-8")
                     bare_keys = False
                     try:
                         keys = [k.findtext("string") for k in ET.fromstring(text).findall(".//OidConfigs/item/key")]
@@ -201,23 +201,23 @@ spec:
                     if bare_keys and sep and legacy in tail:
                         tmp = xmlpath.with_name("SSO-Auth.xml.sso-seed.tmp")
                         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                        with os.fdopen(fd, "w") as fh:
+                        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
                             fh.write(head + sep + tail.replace(legacy, fixed))
                         os.replace(tmp, xmlpath)
-                        log("SSO-Auth.xml: migrated legacy bare provider key to the plugin's <string> shape")
+                        log("SSO-Auth.xml: migrated legacy bare provider key to the plugin <string> shape")
                     else:
                         log("SSO-Auth.xml present; the server owns it and the seed never overwrites")
                 else:
-                    secret = secretfile.read_text().strip() if secretfile.is_file() else ""
+                    secret = secretfile.read_text(encoding="utf-8").strip() if secretfile.is_file() else ""
                     if not secret:
                         log("no client secret projected; SSO stays unconfigured and local password login is unaffected")
                     else:
-                        text = pathlib.Path("/seed/sso-auth.xml").read_text()
+                        text = pathlib.Path("/seed/sso-auth.xml").read_text(encoding="utf-8")
                         if text.count(place) != 1:
                             sys.exit("sso-seed: ERROR template has " + str(text.count(place)) + " placeholders, expected 1")
                         confdir.mkdir(parents=True, exist_ok=True)
                         fd = os.open(xmlpath, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                        with os.fdopen(fd, "w") as fh:
+                        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
                             fh.write(text.replace(place, xml.sax.saxutils.escape(secret)))
                         log("SSO-Auth.xml seeded from the projected Secret; the value is never logged")
                 '

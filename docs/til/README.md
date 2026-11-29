@@ -210,3 +210,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-24-tailscale-mobile-enroll-discriminators.md
 - 2026-11-23-forgejo-runner-pid1-zombie-git.md
 - 2026-11-27-runner-conmon-without-journald.md
+- 2026-11-28-zeroclaw-pairing-6-digit.md

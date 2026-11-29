@@ -1,0 +1,10 @@
+# ADR-075/container-build-standard: fully-qualified + digest-pinned debian-slim
+# default (python slim is debian-based). Stdlib only, so no pip layer.
+FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+WORKDIR /app
+COPY app.py /app/app.py
+# Non-root numeric USER (no /etc/passwd entry needed for stdlib http).
+USER 65532:65532
+ENV PYTHONUNBUFFERED=1 PORT=8080 CACHE_DIR=/cache
+EXPOSE 8080
+ENTRYPOINT ["python3", "/app/app.py"]

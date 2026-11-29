@@ -32,6 +32,7 @@ no live-cluster touch (single-writer rule); disposable validation lane only.
   mutantes — route: verify, commit fixes
 - T5 (S1): closeout — commits en units, reporte PR-ready, retiro worktree
   lane vieja — route: track
+- T6 (S4): lane evidence registrado en L6 — route: verify
 
 ## Log
 - L1 (user, verbatim 2026-11-29): "Todavía no me parece que hayamos terminado
@@ -55,5 +56,15 @@ no live-cluster touch (single-writer rule); disposable validation lane only.
   ítems SSO en desired state; CronJob `suspend:true`, Secret
   `jellyfin-admin` `optional:true`; contrato admin+secrets presente,
   sin entrada en allowlist; L6 `live-extra admin_username` sigue abierto
+- L6 (2026-11-29): lane podman vs imagen pineada
+  `jellyfin/jellyfin:2026111613` (child amd64 verificado
+  `10ee6bac…f97b39c2fb479a916` = `helm-release.yaml:228`). Run A sin dirs:
+  400 en ambas shapes + hint nuevo que nombra el path faltante y la
+  precondición, EXIT=1 (decisión humana, no silencio). Run B con dirs:
+  EXIT=0 — admin reusado, 3 librerías vía shape `libraryOptions` (API
+  actual confirmada en 13.0.0, sin fallback), API key creada, system
+  aplicadas 3 keys, policy/prefs in sync. Run C rerun: EXIT=0, todo
+  in sync, solo auth POST. Dry-run sobre convergido: 0 would-POSTs,
+  EXIT=0. Teardown lane-owned, password de prueba shreddeado.
   (recomendación: borrar huérfano, no adoptar — Job usa `ADMIN_USER=admin`
   hardcodeado; borrado pendiente de token explícito humano).

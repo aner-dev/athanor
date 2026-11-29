@@ -247,6 +247,13 @@ verify-by-effect, `gt auth token` forbidden).
   acked `mise run host:mint` against the `renovate-bot` ceiling line, and the
   agent plumbs the converge. Then record date+server here plus a row in the
   measured matrix above.
+- Verified by effect 2026-11-29 vs server 17.x (R-H6 CLOSED): hourly run
+authenticated, enumerated and cloned the repo, opened PRs #1138/#1139 and
+managed issue #1116 — first bot PRs ever. Final scopes (admin API,
+no repo restriction available there — UI-only): read:user,
+read:organization, write:repository, write:issue (write:* implies read:*
+for repo+issue, measured). Token id 64 live; ids 62/63 and the original
+v6 (id 48) revoked post-verify. Row added to gt-check-scopes.manifest same date.
 - Rotation: 90d human-triggered (the human says when; the mint itself is path
   (a) with an ack), `mise run bao:audit --live` green.
   Payload lives at OpenBao `secret/k8s/renovate/renovate` via contract + ESO

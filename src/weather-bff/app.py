@@ -190,5 +190,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    os.makedirs(CACHE_DIR, exist_ok=True)
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+    except OSError:
+        pass  # cache is best-effort; emptyDir provides it in-cluster
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

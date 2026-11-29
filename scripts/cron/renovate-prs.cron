@@ -1,0 +1,31 @@
+# renovate-prs — weekly watch for triageable RenovateBot PRs (Report-only).
+#
+# WHAT IT WATCHES: open `chore/renovate-*` PRs whose checks are all green —
+# work a batch triage session can arm today (`gt pr merge --auto`, no UI).
+# PRs with pending/failing checks are backlog (CI or the bot still owns
+# them), reported but never pushed. It never arms, merges, comments, labels
+# or closes — the human decides (docs/conventions/watcher-scripts.md).
+#
+# WHY NOT IN-CLUSTER: the watched state (Forgejo PRs) lives outside the
+# cluster, and the watcher must not depend on the Gateway or the Flux
+# pipeline. The push goes from the workstation straight to an EXTERNAL ntfy
+# topic. Alert-path independence holds by construction.
+#
+# TOPICS — one per source (watcher-scripts.md rule 6):
+#   NTFY_URL   Renovate triage lane, pattern https://ntfy.sh/homelab-renovate-prs-<random>
+# On the EXTERNAL RELAY plane (ntfy.sh, no auth, non-sensitive payloads:
+# PR numbers + titles only, never a secret). The agent may mint the name
+# (watcher-scripts.md topic rotation (b)); the human subscribes on-device
+# from their own `cat` of the runtime env file and installs the cron entry.
+#
+# AUTOMATION (weekly workstation cron, Monday 11:00 house slot):
+#   0 11 * * 1 aner NTFY_URL=https://ntfy.sh/homelab-renovate-prs-<random> /home/aner/.local/bin/mise run -C /home/aner/workspaces/homelab check:renovate-prs -- --cron >> /home/aner/.local/state/renovate-prs.log 2>&1
+# The <random> value is minted at install into runtime state only
+# (${XDG_STATE_HOME:-~/.local/state}/renovate-prs.env, 0600) — never repo
+# content. Installing the entry under /etc/cron.d (no dotted suffix) and
+# subscribing the reader stay human steps.
+#
+# VAULT IN CRON: the script needs BAO_TOKEN for `gt:agent`. It bootstraps
+# with `eval "$(mise run bao:auth)"` (cache-first: zero-dialog while the 6h
+# child or the keyfile machine DB is live). An expired session is exit 2
+# with the re-mint command in the message — an honest signal, never a hang.

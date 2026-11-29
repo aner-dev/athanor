@@ -225,7 +225,9 @@ Two policies, one endpoint selector each:
 ## Known risk carried by this slice
 
 `readOnlyRootFilesystem: true` on the official Jellyfin image is proven by the
-image's own writes (`/config`, `/cache`, `/tmp`) but **has not been observed
-running** — this slice is pre-merge and no cluster was rolled out. If the pod
-fails on a write to the rootfs, the correction is another writable `emptyDir`
-mount, not a blanket `readOnlyRootFilesystem: false`.
+image's own writes (`/config`, `/cache`, `/tmp`) and **observed live
+post-merge** (2026-11-29: `Running` pod, effective `readOnlyRootFilesystem:
+true` on server + SSO init containers, 0 restarts, `Ready=True`, serving
+the reconcile API). If a future image fails on a write to the rootfs, the
+correction is another writable `emptyDir` mount, not a blanket
+`readOnlyRootFilesystem: false`.

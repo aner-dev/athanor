@@ -17,10 +17,10 @@ Constraints: ADR-122 Accepted (toFQDNs inadmisible hasta canary verde; orden: fo
 
 ## Tasks
 
-- T1 [x] Lane + feature doc as commit #1
-- T2 [ ] ADR-161 nginx BFF + INDEX atomic + check-adr.sh PASS
-- T3 [ ] apps/weather/proxy/base manifests (namespace, helm-release, nginx-config, cnp, route-http, reference-grant, README) + production passthrough, inert (no activation line yet)
-- T4 [ ] Validation: kustomize build base, kubeconform, check-adr.sh, check-base-integrity --all, coverage/validate-changed scoped
+- T1 [x] Lane + feature doc as commit #1 (0073be40)
+- T2 [x] ADR-161 nginx BFF + INDEX atomic + check-adr.sh PASS (2nd commit)
+- T3 [x] apps/weather/proxy/base manifests (namespace, helm-release, nginx-config, cnp, route-http, reference-grant, README) + production passthrough, inert (no activation line yet) + gost CNP form-1 lane + identity-plane-coverage row (3rd commit)
+- T4 [ ] Validation: kustomize build base OK (9 docs), kubeconform with repo schemas 6/6 valid, validate-kustomize 297 PASS, validate-kubeconform 2579/0, check-adr PASS, base-integrity PASS, secrets-contract PASS. Live/k3d 401/207 + Breezy PENDING S-connect-gap.
 - T5 [ ] Push + PR create (forgejo only) + fresh-session review; merge/retire solo con token mergeá/limpia
 
 Route: inline (parent). No scouts beyond completed evidence. No push/PR/merge without explicit token per step.
@@ -29,3 +29,4 @@ Route: inline (parent). No scouts beyond completed evidence. No push/PR/merge wi
 
 L1 — user 2026-11-29 verbatim: "ok, planea todo deeply, y si estas listo para ejeuctar, eejcutalo de punta a punta. Y crea la ADR del proxy elegido, ya que fue un rationale ADR de putna a putna"
 L2 — 2026-11-29: lane feat/weather-proxy creada off forgejo/main (2d90d1ced). Explorers cerrados: weather providers, Radicale vs Baikal, Android pairing, haproxy/gost reuse, gateway engines. Decisión: nginx BFF dedicado, egress vía gost (ADR-122). ADR-160 ocupada (soulseek) → nueva es ADR-161.
+L3 — 2026-11-29: 3 commits (0073be40 tracker; ADR-161+INDEX; manifests+coverage+gost-lane). Gates locales PASS. S-connect-gap abierto: nginx no origina HTTPS vía CONNECT de gost; /forecast,//air-quality,/geocoding,/yr en 501 hasta decidir (a) mini app-BFF con HTTPS_PROXY o (b) enmienda form-2. Sin 200 live reclamado.

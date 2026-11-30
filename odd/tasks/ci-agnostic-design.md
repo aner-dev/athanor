@@ -18,8 +18,9 @@ Constraints: docs-only lane. No tocar workflows/scripts todavía (T11+). ADR sig
 
 - T1 [ ] Lane + tracker commit #1
 - T2 [ ] `docs/guides/interview/INDEX.md` + `ci-interview-explanation.md` (+ stubs de stack con trigger/template)
-- T3 [ ] ADR-162 Provider-Agnostic CI (Proposed) + INDEX row + check-adr.sh
+- T3 [x] ADR-162 Provider-Agnostic CI (Proposed) + INDEX row + check-adr.sh
 - T4 [ ] Gates docs-only + mirror Codeberg + resumen
+- T5 [x] T11 — parametrize base ref: `scripts/check-base-integrity.sh` honors `CI_BASE_REF` between `--base` and the legacy fallback (forgejo/main, origin/main, main). Differential vs previous revision: (A) no env, same input → STDOUT-IDENTICAL, exit 0=0; (B) `CI_BASE_REF=origin/main` resolves it; (C) explicit `--base` wins over env; (D) invalid env → clear error, exit 2; (E) no env/no flag → legacy order intact. `bash -n` OK.
 
 ## Log
 

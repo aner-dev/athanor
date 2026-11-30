@@ -39,8 +39,9 @@
 # Usage:
 #   scripts/check-base-integrity.sh [--base <ref>] [--ancestry] [--tree-drift] [--stale] [--all]
 #
-#   Default mode is --all. --base defaults to the first existing ref among
-#   forgejo/main, origin/main, main.
+#   Default mode is --all. --base resolution order: explicit --base flag,
+#   then $CI_BASE_REF (provider-agnostic hook, ADR-162), then the first
+#   existing ref among forgejo/main, origin/main, main.
 #
 # Exit codes:
 #   0  all requested GATE checks passed (SIGNAL warnings never change the code)
@@ -60,8 +61,8 @@ usage() {
   cat <<'EOF'
 Usage: check-base-integrity.sh [--base <ref>] [--ancestry] [--tree-drift] [--stale] [--all]
 
-  --base <ref>    Base branch this PR targets (default: forgejo/main, origin/main or main,
-                  whichever exists)
+  --base <ref>    Base branch this PR targets (default: $CI_BASE_REF if set,
+                  else the first existing ref among forgejo/main, origin/main, main)
   --ancestry      GATE: HEAD must share history with --base. An orphan/unrelated
                   history fails; being merely behind does not (it is the SIGNAL)
   --tree-drift    GATE: the in-memory merge must not delete files --base still has
@@ -99,6 +100,11 @@ fi
 command -v git >/dev/null 2>&1 || { echo "check-base-integrity: git not found" >&2; exit 2; }
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "check-base-integrity: not a git repository" >&2; exit 2; }
 
+if [[ -z "$BASE_REF" && -n "${CI_BASE_REF:-}" ]]; then
+  # Provider-agnostic hook (ADR-162): a public mirror has no forgejo/main, so
+  # the workflow exports CI_BASE_REF (e.g. origin/main). Explicit --base wins.
+  BASE_REF="$CI_BASE_REF"
+fi
 if [[ -z "$BASE_REF" ]]; then
   for candidate in forgejo/main origin/main main; do
     if git rev-parse --verify --quiet "${candidate}^{commit}" >/dev/null; then
@@ -108,7 +114,7 @@ if [[ -z "$BASE_REF" ]]; then
   done
 fi
 if [[ -z "$BASE_REF" ]]; then
-  echo "check-base-integrity: no base ref found (tried forgejo/main, origin/main, main); pass --base <ref>" >&2
+  echo "check-base-integrity: no base ref found (tried \$CI_BASE_REF, forgejo/main, origin/main, main); pass --base <ref>" >&2
   exit 2
 fi
 if ! git rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then

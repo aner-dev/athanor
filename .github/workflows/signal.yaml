@@ -21,6 +21,11 @@ name: Signal (L1)
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # GitHub only runs pull_request workflows that already exist on the BASE
+  # branch (security rule), so a brand-new workflow would never fire from a
+  # PR alone. workflow_dispatch lets us measure it from the feature branch
+  # before anything lands on main (ADR-162 T12 proof run).
+  workflow_dispatch:
 
 concurrency:
   group: signal-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

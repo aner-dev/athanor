@@ -81,7 +81,14 @@ jobs:
           mise trust
           time -p mise install --locked jq python
       - name: check-adr
-        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/check-adr.sh --base "origin/${{ github.base_ref }}"
+        # pull_request carries base_ref; workflow_dispatch (proof run) does not —
+        # never build an empty "origin/" ref (measured exit 2, run 46471967680).
+        env:
+          CI_BASE_REF: origin/${{ github.base_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          bash scripts/check-adr.sh --base "$CI_BASE_REF"
       - name: check-doc-links (SIGNAL — known baseline debt, same as pr-gate)
         # Parity with pr-gate.yaml: doc-links is continue-on-error there and
         # currently exits 1 on two pre-existing dead paths

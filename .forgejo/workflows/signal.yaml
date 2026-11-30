@@ -81,7 +81,14 @@ jobs:
           mise trust
           time -p mise install --locked git jq python
       - name: check-adr
-        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/check-adr.sh --base "origin/${{ github.base_ref }}"
+        # pull_request carries base_ref; dispatch does not — never build an
+        # empty "origin/" ref (measured exit 2 on GitHub, run 46471967680).
+        env:
+          CI_BASE_REF: origin/${{ github.base_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          bash scripts/check-adr.sh --base "$CI_BASE_REF"
       - name: check-doc-links (SIGNAL — known baseline debt, same as pr-gate)
         continue-on-error: true
         run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/check-doc-links.sh
@@ -102,5 +109,5 @@ jobs:
           persist-credentials: false
       - name: ancestry + tree-drift (mirror base)
         env:
-          CI_BASE_REF: origin/${{ github.base_ref }}
+          CI_BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: bash scripts/check-base-integrity.sh --ancestry --tree-drift

@@ -45,6 +45,14 @@ labelled as such.
   asked "why do some checks fail but the PR merges?"
 - **No CI job touches the cluster.** No kubeconfig, no `flux diff` in any job.
   Live verification is post-merge, single-writer. That boundary is deliberate.
+- **"Provider-agnostic" has a precise meaning here.** It is identical contract
+  and identical check definitions, adaptive execution — NOT byte-identical jobs
+  everywhere. Cluster-bound checks (kubeconfig + internal CA + OpenBao) cannot
+  run on a public runner without exporting secrets, which is the one thing the
+  history-cutover work exists to prevent. They run on the local authority
+  runner and their verdict is posted to the mirror PR as an external check
+  keyed by commit SHA, so a reviewer sees the same check names in all three
+  providers. The boundary is a security decision, not a CI limitation.
 - **Path-scoped checks.** Some jobs fire only when their guard paths change;
   the nightly schedule keeps them from rotting on a quiet tree. That is
   cost-discipline, not laziness.

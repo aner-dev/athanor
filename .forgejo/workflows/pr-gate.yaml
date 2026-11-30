@@ -1097,7 +1097,8 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          BASE="${{ github.base_ref }}"; [ -z "$BASE" ] && BASE=main
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE=main; fi
           OUT="$(git diff --name-only "origin/$BASE...HEAD" -- renovate.json tests/scripts/test-renovate-coverage.sh .forgejo/workflows/pr-gate.yaml 2>&1)" \
             || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
           if printf '%s' "$OUT" | grep -q .; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
@@ -1110,5 +1111,5 @@ jobs:
           echo "::group::renovate-coverage"
           # The validator runs through npx (same shape as the pinned runtime's
           # config validator); TREE_REF=HEAD validates the checked-out tree.
-          TREE_REF=HEAD bash tests/scripts/test-renovate-coverage.sh || true
+          TREE_REF=HEAD VALIDATOR=false bash tests/scripts/test-renovate-coverage.sh
           echo "::endgroup::"

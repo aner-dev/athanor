@@ -40,22 +40,28 @@
       "enabled": false
     },
     {
-      "description": "Flux HelmRelease charts: un PR por chart, majors solos (manager flux nativo).",
+      "description": "Flux HelmRelease charts (69 helm-release*.yaml): un PR por chart, majors solos.",
       "matchManagers": [
         "flux"
       ],
       "groupName": "helm",
       "separateMajorMinor": true,
-      "separateMultipleMajor": true
+      "separateMultipleMajor": true,
+      "matchFileNames": [
+        "**/helm-release*.yaml"
+      ]
     },
     {
-      "description": "Flux OCI images/tags (HelmRelease values + OCIRepository): un PR por update, majors solos.",
+      "description": "Flux OCI images/tags (18 repository-oci.yaml): un PR por update, majors solos.",
       "matchManagers": [
         "flux"
       ],
       "groupName": "oci-images",
       "separateMajorMinor": true,
-      "separateMultipleMajor": true
+      "separateMultipleMajor": true,
+      "matchFileNames": [
+        "**/repository-oci.yaml"
+      ]
     },
     {
       "description": "Actions pins: primero en el merge-order (el gate corre sobre Actions).",

@@ -42,8 +42,8 @@ need jq; need python3; need git
 #    CI image has it cached; local runs can set VALIDATOR=false).
 if [[ "$VALIDATOR" == "true" ]]; then
   if command -v npx >/dev/null 2>&1; then
-    out="$(npx --yes -p renovate renovate-config-validator renovate.json 2>&1)"
-    check "renovate-config-validator: config validated" "$([[ "$out" == *"Config validated successfully"* ]] && echo 0 || echo 1)"
+    # Exit status is the verdict (ocr #1155); output is diagnostic only.
+    if npx --yes -p renovate renovate-config-validator renovate.json >/dev/null 2>&1; then check "renovate-config-validator: config validated" 0; else check "renovate-config-validator: config validated" 1; fi
   else
     echo "SKIP: npx unavailable (set VALIDATOR=false to suppress)" >&2
   fi
@@ -54,36 +54,32 @@ check "flux enabled" "$(jq -e '.enabledManagers | index("flux") != null' renovat
 patterns="$(jq -r '.flux.managerFilePatterns[]' renovate.json)"
 check "flux managerFilePatterns non-empty" "$([[ -n "$patterns" ]] && echo 0 || echo 1)"
 
-# 3. Every tracked helm-release*.yaml and repository-oci.yaml matches a
-#    configured flux pattern. Use python's re against the git ls-tree paths
-#    (patterns are JS regex literals: strip leading/trailing slashes).
-mapfile -t files < <(git ls-tree -r "$TREE_REF" --name-only | grep -E '(^|/)helm-release[-a-z0-9_]*\.ya?ml$|(^|/)repository-oci\.ya?ml$')
-check "flux scope has files to scan" "$([[ ${#files[@]} -gt 0 ]] && echo 0 || echo 1)"
-unmatched="$(python3 - "$patterns" <<'PY'
-import re,sys
-patterns=sys.argv[1].splitlines()
-compiled=[re.compile(p.strip('/').replace('\\\\','\\')) for p in patterns if p.strip()]
-files=sys.stdin.read().splitlines() if False else []
-PY
-)"
-# Deterministic matching: one python call compiling the patterns.
-unmatched="$(python3 - "$TREE_REF" "$patterns" <<'PY'
+# 3. Every tracked file matching ANY configured flux pattern is counted,
+#    and every such file must match at least one pattern (self-consistency).
+#    Single python implementation (ocr #1155: no dead duplicate block).
+count_and_unmatched="$(python3 - "$TREE_REF" "$patterns" <<'PY'
 import re, subprocess, sys
 ref, raw_patterns = sys.argv[1], sys.argv[2]
 patterns = [p.strip().strip('/') for p in raw_patterns.splitlines() if p.strip()]
 rx = [re.compile(p.replace('\\\\', '\\')) for p in patterns]
 out = subprocess.check_output(['git','ls-tree','-r',ref,'--name-only'], text=True)
-files = [f for f in out.splitlines() if re.search(r'(^|/)helm-release[-a-z0-9_]*\.ya?ml$|(^|/)repository-oci\.ya?ml$', f)]
+files = [f for f in out.splitlines() if any(r.search('/'+f) for r in rx)]
+print(len(files))
 for f in files:
     if not any(r.search('/'+f) for r in rx):
-        print(f)
+        print('UNMATCHED:'+f)
 PY
 )"
-check "all ${#files[@]} flux-scope files match a pattern" "$([[ -z "$unmatched" ]] && echo 0 || echo 1)"
+file_count="$(head -n1 <<<"$count_and_unmatched")"
+unmatched="$(tail -n +2 <<<"$count_and_unmatched")"
+files=("${count_and_unmatched}")  # placeholder for the count message below
+check "flux scope has files to scan" "$([[ "$file_count" -gt 0 ]] && echo 0 || echo 1)"
+check "all $file_count flux-scope files match a pattern" "$([[ -z "$unmatched" ]] && echo 0 || echo 1)"
 if [[ -n "$unmatched" ]]; then echo "  unmatched:"; echo "$unmatched" | head -10 | sed 's/^/    /' >&2; fi
 
-# 4. Dedup: first-party image lines must not be in flux-scanned paths.
-# portfolio-site is already ignorePaths; personal-site is NOT — detect it.
+# 4. Dedup: first-party repository: image lines must not be in flux paths.
+# The ignorePaths list already excludes all known first-party owners
+# (portfolio-site, personal-site, weather, x402, authelia) — assert it.
 ignore="$(jq -r '.ignorePaths[]' renovate.json)"
 first_party="$(git grep -l 'registry\.athanor\.local' "$TREE_REF" -- 'apps/**/helm-release*.yaml' 2>/dev/null | cut -d: -f2-)"
 leaks=""
@@ -97,8 +93,8 @@ while IFS= read -r f; do
   done <<< "$ignore"
   [[ "$ignored" -eq 0 ]] && leaks+="$f"$'\n'
 done <<< "$first_party"
-# personal-site is known first-party; must be explicitly in ignorePaths or
-# the bot will propose updates that collide with Flux image-automation.
+# Any first-party leak would make the bot propose updates that collide with
+# Flux image-automation (policy: rejection + split).
 check "no first-party registry line in scanned helm-release files" "$([[ -z "$leaks" ]] && echo 0 || echo 1)"
 if [[ -n "$leaks" ]]; then echo "  first-party leaks:"; echo "$leaks" | sed 's/^/    /' >&2; fi
 

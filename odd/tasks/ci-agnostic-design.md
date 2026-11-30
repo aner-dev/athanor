@@ -1,0 +1,27 @@
+# ODD Foundation: ci-agnostic-design (docs/ci-agnostic-design)
+
+Status: Active
+Lane: ~/workspaces/homelab.docs-ci-agnostic-design — branch docs/ci-agnostic-design off forgejo/main (14ccb2884)
+Operator request 2026-11-30: T10 — redesign CI provider-agnostic; create `interview-*.md` stack + ADR with the strategy.
+
+## Specs
+
+S1 — "crea 'CI-interview-explanation.md', con recomendaciones en ingles de explicacion sobre CI, y debe haber toda una 'interview-*.md' stack, ya que explicare muchas cosas en interview" + "para mejorar mi rationale y entendimiento progresivamente con el tiempo".
+S2 — "escribamos el ADR con la estrategia" de CI agnóstica.
+S3 — "hace un analisis de la CI pipeline en si, deberiamos añadir una layer extra?" → respuesta: sí, L0.5 check-manifest (registry), no una nueva capa de ejecución.
+S4 — mentoría: veredicto sobre la explicación CI del operador + versión mejorada en inglés (tool → property → risk, ratchet zero-NEW-failures, authority vs signal).
+S5 — why-not-agnostic: VMware/Forgejo coupling exacto = checkout action vendorizado, `github.base_ref`/`forgejo/main` hardcodeado, runner `debian-slim` con toolchain bakeada + `ATHANOR_CI_GATE`. Todo parametrizable.
+
+Constraints: docs-only lane. No tocar workflows/scripts todavía (T11+). ADR sigue ADR-053/055 lifecycle + INDEX atómico. Artefactos en inglés (technical artifacts).
+
+## Tasks
+
+- T1 [ ] Lane + tracker commit #1
+- T2 [ ] `docs/guides/interview/INDEX.md` + `ci-interview-explanation.md` (+ stubs de stack con trigger/template)
+- T3 [ ] ADR-162 Provider-Agnostic CI (Proposed) + INDEX row + check-adr.sh
+- T4 [ ] Gates docs-only + mirror Codeberg + resumen
+
+## Log
+
+L1 — user 2026-11-30 verbatim: "'CI-interview-explanation.md', creala con recomendaciones en ingles de explicacion sobre CI, y debe haber toda una 'interview-*.md' stack, ya que explicare muchas cosas en interview. y tambien para mejorar mi rationale y entendimiento progresivamente con el tiempo. 2: dale, escribamos el ADR con la estrategia. pero, hace un analisis de la CI pipeline en si, deberiamos añadir una layer extra? o no?"
+L2 — 2026-11-30: análisis medido: `pr-gate.yaml` 1070 líneas / 19 jobs / ~10 `continue-on-error: true` (SIGNAL). Coupling a Forgejo = 3 puntos (checkout vendorizado `forgejo_admin/athanor/.forgejo/actions/checkout@main`; `github.base_ref` + `forgejo/main`; runner `debian-slim` + `ATHANOR_CI_GATE`). Decisión: añadir L0.5 check-manifest, NO nueva capa de ejecución.

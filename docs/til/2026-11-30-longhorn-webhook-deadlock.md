@@ -1,0 +1,7 @@
+# Longhorn: ante webhook fatal, borrar el manager (nunca el webhook)
+
+Regla: si `longhorn-manager` está en `CrashLoopBackOff` con `fatal: timed out waiting for endpoint https://longhorn-admission-webhook.longhorn-system.svc:9502/v1/healthz`, no borres el Service, los EndpointSlices ni la `ValidatingWebhookConfiguration`: el manager **es** el webhook (deadlock consigo mismo). Borrá el pod del manager (`kubectl delete pod -n longhorn-system <manager>`) y dejá que su preflight de 2m se complete solo; el DaemonSet lo recrea con backoff limpio.
+
+Evidencia (2026-11-30, post-reboot): `longhorn-manager-8j6wm` 1/2, 153 restarts en 31d, fatal `startWebhooksByLeaderElection` tras 2m de `isServiceAvailable` con DNS refused (`10.43.0.10:53`). El v1 `Endpoints` del webhook estaba vacío pero el EndpointSlice tenía `10.42.31.157:9502` — el preflight hace GET al ClusterIP, no lee Endpoints, así que el objeto vacío es ruido. Tras el delete, `longhorn-manager-q8mhk` quedó `2/2 Running` en ~4m; en cascada `longhorn-csi-plugin` volvió a `3/3`, attacher/provisioner/resizer/snapshotter a `Running`, `instance-manager` salió de `Unknown` solo y los `FailedMount driver.longhorn.io not found` se curaron sin tocar nada más.
+
+Verificación: `kubectl get pods -n longhorn-system -l app=longhorn-manager` (`2/2`, restarts 0 y creciendo el AGE) + `kubectl get pods -n longhorn-system -l app=longhorn-csi-plugin` (`3/3`) + un `FailedMount` fresco que desaparezca en `kubectl get events -A`.

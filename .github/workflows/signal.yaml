@@ -1,0 +1,101 @@
+# Signal CI (L0+L1) — provider-agnostic contract per ADR-162.
+#
+# What this is: a THIN renderer of the L1 checks that need no cluster and no
+# secrets. The check definitions live in the repo scripts; this file only
+# supplies checkout + toolchain + invocation. Do NOT add check logic here —
+# add it to scripts/ and wire it below (or to the future ci-manifest.yaml).
+#
+# What this is NOT: authority. Green here never authorizes merge; L2
+# (base-integrity vs the canonical forgejo/main) runs on the self-hosted
+# Forgejo runners and is reported externally to this PR by commit SHA
+# (ADR-162 decision 5a).
+#
+# Toolchain parity with .forgejo/workflows/pr-gate.yaml:
+# - ATHANOR_CI_GATE=1 keeps mise.toml [env] off workstation key material.
+# - mise trust + scoped `mise install --locked <list>` (never bare: bare also
+#   resolves dev-only and baked-global tools).
+# - No cache on purpose (docs/til/2026-11-19-ci-mise-cache.md): setup is
+#   seconds; cache transport is unproven from ephemeral runners.
+name: Signal (L1)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: signal-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ATHANOR_CI_GATE: "1"
+
+jobs:
+  render:
+    name: Render + schema (GATE-equivalent signal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Pinned by commit SHA (v4.2.2), never a floating tag.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+      - name: kustomize build (L2+L3 render once)
+        run: mise exec -- bash scripts/validate-kustomize.sh
+      - name: kubeconform (vendored schemas)
+        run: mise exec -- bash scripts/validate-kubeconform.sh
+      - name: secrets payload contract
+        run: mise exec -- bash scripts/validate-secrets-contract.sh
+      - name: identity-plane coverage
+        run: mise exec -- bash tests/scripts/test-identity-plane-coverage.sh
+
+  adr-docs:
+    name: ADR (GATE-equivalent) + doc-links (SIGNAL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked git jq python
+      - name: check-adr
+        run: mise exec -- bash scripts/check-adr.sh --base "origin/${{ github.base_ref }}"
+      - name: check-doc-links (SIGNAL — known baseline debt, same as pr-gate)
+        # Parity with pr-gate.yaml: doc-links is continue-on-error there and
+        # currently exits 1 on two pre-existing dead paths
+        # (docs/research/openrouter-non-chat-models.md). Signal, never blocks.
+        continue-on-error: true
+        run: mise exec -- bash scripts/check-doc-links.sh
+
+  base-integrity:
+    # Runs here for parity/visibility only. On a mirror the base ref is
+    # origin/<base> (provably the mirror's own main), NOT the canonical
+    # forgejo/main — the authoritative L2 run happens on Forgejo runners and
+    # is posted back as an external check (ADR-162 5a). CI_BASE_REF is the
+    # T11 hook.
+    name: Base integrity (mirror view, non-authoritative)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: ancestry + tree-drift (mirror base)
+        env:
+          CI_BASE_REF: origin/${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          bash scripts/check-base-integrity.sh --ancestry --tree-drift

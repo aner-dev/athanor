@@ -19,7 +19,8 @@ Constraints: docs-only lane. No tocar workflows/scripts todavía (T11+). ADR sig
 - T1 [ ] Lane + tracker commit #1
 - T2 [ ] `docs/guides/interview/INDEX.md` + `ci-interview-explanation.md` (+ stubs de stack con trigger/template)
 - T3 [x] ADR-162 Provider-Agnostic CI (Proposed) + INDEX row + check-adr.sh
-- T4 [ ] Gates docs-only + mirror Codeberg + resumen
+- T4 [x] T12 — `.github/workflows/signal.yaml` (thin L1 renderer, ADR-162): 3 jobs (render+schema, adr+doc-links, mirror base-integrity). `actions/checkout` pinned to v4.2.2 SHA `11bd7190…` (verified via gh api), `ATHANOR_CI_GATE=1`, scoped `mise install --locked`. doc-links wired `continue-on-error` for parity with pr-gate SIGNAL tier (verified exit 1 on known baseline debt — would have been red day-1 otherwise). Every step executed locally: yamllint 0, kustomize 297 PASS, kubeconform 297 PASS, secrets PASS, coverage NEW 0, check-adr --base origin/main PASS, base-integrity ancestry+tree-drift PASS, doc-links exit 1 (signal). NOT yet run on GitHub — needs push to a repo with Actions enabled.
+- T6 [ ] Gates docs-only + mirror Codeberg + resumen
 - T5 [x] T11 — parametrize base ref: `scripts/check-base-integrity.sh` honors `CI_BASE_REF` between `--base` and the legacy fallback (forgejo/main, origin/main, main). Differential vs previous revision: (A) no env, same input → STDOUT-IDENTICAL, exit 0=0; (B) `CI_BASE_REF=origin/main` resolves it; (C) explicit `--base` wins over env; (D) invalid env → clear error, exit 2; (E) no env/no flag → legacy order intact. `bash -n` OK.
 
 ## Log

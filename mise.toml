@@ -51,7 +51,7 @@ k3d = "5.9.0"
 # DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 # client only — engine is host podman.sock (forgejo-runner hostPath), never the daemon
 podman = "6.1.3"
-herdr = "0.9.3"
+herdr = "0.9.5"
 worktrunk = "0.80.0"
 "aqua:itaysk/kubectl-neat" = "2.0.4"
 teller = "2.0.7"

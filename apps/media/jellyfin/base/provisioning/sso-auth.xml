@@ -61,6 +61,14 @@
           <OidClientId>jellyfin</OidClientId>
           <!-- Substituted at pod start. Never the real value here. -->
           <OidSecret>__OIDC_CLIENT_SECRET__</OidSecret>
+          <!-- The pod sees HTTP on the Gateway's `http` listener (kept for
+               Roku, which cannot validate the private CA). SSO-Auth derives
+               redirect_uri from Request.Scheme and does NOT read forwarded
+               headers (upstream #345), so without this override it emits
+               http:// callbacks that Authelia rejects (registered URIs are
+               https-only). PluginConfiguration.SchemeOverride at v6.1.0.0.
+               -->
+          <SchemeOverride>https</SchemeOverride>
           <Enabled>true</Enabled>
 
           <!-- RBAC: an Authelia user must carry group `jellyfin-users` to be

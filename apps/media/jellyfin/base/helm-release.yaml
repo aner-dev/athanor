@@ -249,6 +249,41 @@ spec:
                                 log("SSO-Auth.xml: inserted missing authelia provider; the value is never logged")
                     else:
                         log("SSO-Auth.xml present; the server owns it and the seed never overwrites")
+                    # L9: the pod sees HTTP on the Gateway http listener (Roku
+                    # needs it), and SSO-Auth v6.1.0.0 derives redirect_uri from
+                    # Request.Scheme (no forwarded-header support, upstream
+                    # #345) — Authelia registers https ONLY, so the flow is
+                    # denied. SchemeOverride=https (PluginConfiguration key)
+                    # is the upstream fix. Migrate a server-owned file that
+                    # lacks it; parse-based gate, secret + other edits kept.
+                    try:
+                        root = ET.fromstring(xmlpath.read_text(encoding="utf-8"))
+                        has_scheme = any(
+                            item.findtext("key/string") == "authelia"
+                            and (item.find("value/PluginConfiguration/SchemeOverride") is not None)
+                            for item in root.findall(".//OidConfigs/item")
+                        )
+                    except ET.ParseError:
+                        has_scheme = True  # unparseable: never touch a server-owned file
+                    if not has_scheme:
+                        cur = xmlpath.read_text(encoding="utf-8")
+                        marker = "<OidClientId>jellyfin</OidClientId>"
+                        if marker in cur and "<SchemeOverride>" not in cur:
+                            body = cur.replace(
+                                marker,
+                                marker + "\n          <SchemeOverride>https</SchemeOverride>",
+                                1,
+                            )
+                            try:
+                                tmp = xmlpath.with_name("SSO-Auth.xml.sso-seed.tmp")
+                                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                                with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+                                    fh.write(body)
+                                os.replace(tmp, xmlpath)
+                            except OSError as e:
+                                log("scheme migration write failed (" + str(e) + "); leaving file untouched")
+                            else:
+                                log("SSO-Auth.xml: inserted SchemeOverride=https for authelia")
                 else:
                     secret = secretfile.read_text(encoding="utf-8").strip() if secretfile.is_file() else ""
                     if not secret:

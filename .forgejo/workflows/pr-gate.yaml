@@ -1068,3 +1068,47 @@ jobs:
           echo "::group::check-cluster-target"
           time -p bash scripts/check-cluster-target.sh
           echo "::endgroup::"
+
+  renovate-coverage-signal:
+    name: Renovate coverage + config validity (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Path gate: the assertion only means something when renewate.json,
+      # its test, or this job changed. Fail-open on diff error (a wasted
+      # run beats a silently untested guard). Scheduled runs always execute.
+      - name: Detect renovate-config changes
+        id: rc_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          BASE="${{ github.base_ref }}"; [ -z "$BASE" ] && BASE=main
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- renovate.json tests/scripts/test-renovate-coverage.sh .forgejo/workflows/pr-gate.yaml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Coverage + validator (SIGNAL)
+        if: steps.rc_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::renovate-coverage"
+          # The validator runs through npx (same shape as the pinned runtime's
+          # config validator); TREE_REF=HEAD validates the checked-out tree.
+          TREE_REF=HEAD bash tests/scripts/test-renovate-coverage.sh || true
+          echo "::endgroup::"

@@ -1,7 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "platform": "forgejo",
-  "repositories": ["forgejo_admin/athanor"],
+  "repositories": [
+    "forgejo_admin/athanor"
+  ],
   "branchPrefix": "chore/renovate-",
   "dependencyDashboard": true,
   "onboarding": false,
@@ -10,64 +12,110 @@
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
-  "enabledManagers": ["github-actions", "helmv3", "helm-values", "mise", "terraform"],
-  "ignorePaths": ["apps/portfolio-site/base/**", "odd/**", "docs/**"],
+  "enabledManagers": [
+    "github-actions",
+    "flux",
+    "mise",
+    "terraform"
+  ],
+  "ignorePaths": [
+    "apps/portfolio-site/base/**",
+    "apps/personal-site/base/**",
+    "apps/weather/proxy/base/**",
+    "apps/x402-facilitator/**",
+    "apps/authelia/base/**",
+    "odd/**",
+    "docs/**"
+  ],
   "packageRules": [
     {
-      "description": "Anti-duplicación T7: lo que Flux image-automation gestiona (first-party registry.athanor.local vía Setters en apps/portfolio-site/base) Renovate no lo toca.",
-      "matchPaths": ["apps/portfolio-site/base/**"],
+      "description": "Anti-duplicación T7/L4: first-party registry.athanor.local (Flux image-automation Setters) no lo toca Renovate. Paths medidos por tests/scripts/test-renovate-coverage.sh 2026-11-30.",
+      "matchPaths": [
+        "apps/portfolio-site/base/**",
+        "apps/personal-site/base/**",
+        "apps/weather/proxy/base/**",
+        "apps/x402-facilitator/**",
+        "apps/authelia/base/**"
+      ],
       "enabled": false
     },
     {
-      "description": "Helm charts (26 HelmReleases): un PR por update, majors solos.",
-      "matchManagers": ["helmv3"],
+      "description": "Flux HelmRelease charts: un PR por chart, majors solos (manager flux nativo).",
+      "matchManagers": [
+        "flux"
+      ],
       "groupName": "helm",
       "separateMajorMinor": true,
       "separateMultipleMajor": true
     },
     {
-      "description": "OCI / Docker tags: un PR por update, majors solos.",
-      "matchManagers": ["helm-values"],
+      "description": "Flux OCI images/tags (HelmRelease values + OCIRepository): un PR por update, majors solos.",
+      "matchManagers": [
+        "flux"
+      ],
       "groupName": "oci-images",
       "separateMajorMinor": true,
       "separateMultipleMajor": true
     },
     {
       "description": "Actions pins: primero en el merge-order (el gate corre sobre Actions).",
-      "matchManagers": ["github-actions"],
+      "matchManagers": [
+        "github-actions"
+      ],
       "groupName": "actions"
     },
     {
       "description": "Toolchain mise (30+ tools): grupo propio,.blast radius del runner local.",
-      "matchManagers": ["mise"],
+      "matchManagers": [
+        "mise"
+      ],
       "groupName": "mise"
     },
     {
       "description": "cargo:forgejo-cli-ex pinneado en 0.1.12: 0.1.14 no compila en el host (openssl-sys 0.9.111 vs OpenSSL del workstation, medido 2026-11-29 en revert de #1139). Re-land cuando alineen.",
-      "matchManagers": ["mise"],
-      "matchPackageNames": ["cargo:forgejo-cli-ex"],
+      "matchManagers": [
+        "mise"
+      ],
+      "matchPackageNames": [
+        "cargo:forgejo-cli-ex"
+      ],
       "enabled": false
     },
     {
       "description": "Tofu providers: grupo propio; verificar contra tofu lockfile en triage.",
-      "matchManagers": ["terraform"],
+      "matchManagers": [
+        "terraform"
+      ],
       "groupName": "tofu"
     },
     {
       "description": "Digest-only updates (pinDigests): one grouped PR, never automerge blind — digests change without release notes.",
-      "matchUpdateTypes": ["digest"],
+      "matchUpdateTypes": [
+        "digest"
+      ],
       "groupName": "digests",
       "automerge": false
     },
     {
       "description": "Patch lane (T3): elegible para armar auto-merge per-PR por el operador. Renovate NO se auto-arma: el arming es la decisión de review.",
-      "matchUpdateTypes": ["patch"],
+      "matchUpdateTypes": [
+        "patch"
+      ],
       "automerge": false
     },
     {
       "description": "Major lane (T3): nunca automerge; review dedicada + plan de rollback en el body.",
-      "matchUpdateTypes": ["major"],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "automerge": false
     }
-  ]
+  ],
+  "flux": {
+    "managerFilePatterns": [
+      "/(^|/)helm-release[\\w-]*\\.ya?ml$/",
+      "/(^|/)repository-oci\\.ya?ml$/",
+      "/(^|/)helmrelease\\.ya?ml$/"
+    ]
+  }
 }

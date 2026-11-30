@@ -33,6 +33,7 @@ concurrency:
 
 env:
   ATHANOR_CI_GATE: "1"
+  MISE_VERSION: "v2026.11.16"  # latest real tag (verified via gh api, 2026-11-30)
 
 jobs:
   render:
@@ -45,20 +46,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Toolchain
+      - name: Toolchain (mise pinned — GitHub runners ship none)
         run: |
           set -euo pipefail
           export ATHANOR_CI_GATE=1
+          curl -fsSL "https://mise.jdx.dev/install.sh" | MISE_VERSION="${MISE_VERSION}" sh
+          export PATH="$HOME/.local/bin:$PATH"
           mise trust
           time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
       - name: kustomize build (L2+L3 render once)
-        run: mise exec -- bash scripts/validate-kustomize.sh
+        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/validate-kustomize.sh
       - name: kubeconform (vendored schemas)
-        run: mise exec -- bash scripts/validate-kubeconform.sh
+        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/validate-kubeconform.sh
       - name: secrets payload contract
-        run: mise exec -- bash scripts/validate-secrets-contract.sh
+        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/validate-secrets-contract.sh
       - name: identity-plane coverage
-        run: mise exec -- bash tests/scripts/test-identity-plane-coverage.sh
+        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash tests/scripts/test-identity-plane-coverage.sh
 
   adr-docs:
     name: ADR (GATE-equivalent) + doc-links (SIGNAL)
@@ -69,20 +72,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Toolchain
+      - name: Toolchain (mise pinned)
         run: |
           set -euo pipefail
           export ATHANOR_CI_GATE=1
+          curl -fsSL "https://mise.jdx.dev/install.sh" | MISE_VERSION="${MISE_VERSION}" sh
+          export PATH="$HOME/.local/bin:$PATH"
           mise trust
           time -p mise install --locked git jq python
       - name: check-adr
-        run: mise exec -- bash scripts/check-adr.sh --base "origin/${{ github.base_ref }}"
+        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/check-adr.sh --base "origin/${{ github.base_ref }}"
       - name: check-doc-links (SIGNAL — known baseline debt, same as pr-gate)
         # Parity with pr-gate.yaml: doc-links is continue-on-error there and
         # currently exits 1 on two pre-existing dead paths
         # (docs/research/openrouter-non-chat-models.md). Signal, never blocks.
         continue-on-error: true
-        run: mise exec -- bash scripts/check-doc-links.sh
+        run: export PATH="$HOME/.local/bin:$PATH" && mise exec -- bash scripts/check-doc-links.sh
 
   base-integrity:
     # Runs here for parity/visibility only. On a mirror the base ref is

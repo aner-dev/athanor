@@ -374,14 +374,15 @@ checksum = "sha256:fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d
 url = "https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz"
 
 [[tools.herdr]]
-version = "0.9.3"
+version = "0.9.5"
 backend = "aqua:herdrdev/herdr"
-specifiers = ["0.9.3"]
+specifiers = ["0.9.5"]
 
 [tools.herdr."platforms.linux-x64"]
-checksum = "sha256:18a8dc65f1c2fa485884344356dea1cfd911c6f06cf46fa78e193f4087f4dba7"
-url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-linux-x86_64"
-url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036383"
+checksum = "sha256:14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d"
+checksum_source = "mise-versions"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.5/herdr-linux-x86_64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/640898235"
 
 [[tools.jq]]
 version = "1.8.1"
@@ -428,11 +429,19 @@ url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612
 [[tools.kubectl]]
 version = "1.35.10"
 backend = "aqua:kubernetes/kubernetes/kubectl"
-specifiers = ["1.35"]
 
 [tools.kubectl."platforms.linux-x64"]
 checksum = "sha256:c49a28f1f4efc4d475ed05f47f2ce8e563bf7bef69ed77fe1b924ea6d83b6327"
 url = "https://dl.k8s.io/v1.35.10/bin/linux/amd64/kubectl"
+
+[[tools.kubectl]]
+version = "1.35.11"
+backend = "aqua:kubernetes/kubernetes/kubectl"
+specifiers = ["1.35"]
+
+[tools.kubectl."platforms.linux-x64"]
+checksum = "sha256:eeddea383a302f9a633a292af1d886054c7cf152fb407f827f12bfe286dc46d6"
+url = "https://dl.k8s.io/v1.35.11/bin/linux/amd64/kubectl"
 
 [[tools.kustomize]]
 version = "5.7.0"

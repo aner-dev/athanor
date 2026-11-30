@@ -43,10 +43,16 @@ Nothing here is "absent without reason": every key the audit grepped for
 
 ## Lockfile scanning (R-A1)
 
-Managers in `enabledManagers` (`github-actions`, `helmv3`, `docker`,
-`mise`, `terraform`) scan their lockfiles/manifests automatically — a new
-`HelmRelease`, `uses:` pin, `mise.toml` tool, or tofu provider is picked up
-without touching `renovate.json`. Touching `renovate.json` is only needed
+Managers in `enabledManagers` (`github-actions`, `flux`, `mise`, `terraform`)
+scan their manifests automatically — a new `HelmRelease`, `uses:` pin,
+`mise.toml` tool, or tofu provider is picked up without touching
+`renovate.json`. The native `flux` manager (Renovate 44.199.0, the pinned
+image) is what actually sees the 69 `helm-release*.yaml` and 12
+`repository-oci.yaml` files: `helmv3`/`helm-values` were removed because
+their default `managerFilePatterns` only match `Chart.yaml`/`values.yaml`,
+which in this repo hold none of the real pins. `flux.managerFilePatterns`
+must keep matching every tracked file — `tests/scripts/test-renovate-coverage.sh`
+asserts that offline, plus the first-party dedup (ignorePaths). Touching `renovate.json` is only needed
 for: new grouping, new ignore/exception, lane changes. Manager addition =
 firewall-rule review (T3): config key → group → required checks → CNP
 egress review (`apps/renovate/base/networkpolicy.yaml` must already allow

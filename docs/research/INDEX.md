@@ -36,6 +36,17 @@ Read in timeline order. Verdict: a single-node cordon broke CoreDNS/CSI, a Ciliu
 | 2026-11-23 | [harness-analysis-2026-11-23](harness-analysis-2026-11-23.md) | ODD continuity worked; verifier admission, helper probes, CI status, credential ceremonies and delivery size need sharper declarations. |
 | 2026-11-24 | [harness-extension-and-agentic-skills](harness-extension-and-agentic-skills.md) | Boundary map: harness owns routing/ODD/verification/memory; repo skills own domain HOW and gates; two skill trees and disk-only registry are the main drift risk. |
 
+## Incident chain: post-reboot webhook-deadlock outage (2026-11-30)
+
+Read in timeline order. Verdict: uncordon was not the cause — longhorn-manager deadlocked on its own admission-webhook preflight after a DNS flap, taking CSI and every Longhorn mount down with it; deleting the manager pod self-healed the plane in ~4 min, ghost pods were deleted (not uncordoned) back to life, and three red herrings (slow ghcr pull, red ESO, personal-site 401) got three different verdicts. No PVC touched, no data lost; openbao self-healed via transit auto-unseal.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-30 | [postmortem-2026-11-30-reboot-csi-forgejo-outage](postmortem-2026-11-30-reboot-csi-forgejo-outage.md) | **Start here**: timeline, 7-hypothesis ladder, live fix (manager delete + ghost deletes + ESO force-sync), observability gap, declared unknowns |
+| 2026-11-30 | [TIL webhook-deadlock](../til/2026-11-30-longhorn-webhook-deadlock.md) | One-idea version: the manager IS the webhook — delete the pod, never the webhook objects; preflight self-heals in ≤2m |
+| 2026-11-30 | [TIL completed-maxpods](../til/2026-11-30-completed-pods-maxpods.md) | One-idea version: `Unknown` + 0 restarts + 20h = ghost (delete); `Too many pods` with corpses = prune `Succeeded` cluster-wide first |
+| 2026-11-30 | [2026-11-30-herdr-resurrect-native-session](2026-11-30-herdr-resurrect-native-session.md) | Parallel same-day track: why the native agent_session never arrives (resume_not_accepted ordering, silent-ok, snapshot never surfaces it) and what actually restores hashes (argv/store) |
+
 ## Incident chain: Longhorn silent backup gap (2026-10-28 → 2026-11-18)
 
 Read in timeline order. Verdict: per-app labels never enrolled (PVC label does not propagate) + `default` group with no jobs = scheduled silence; fix in 5 layers (ADR-131 lifecycle classes, 4 class jobs, 18 live labels, ordered shutdown, per-volume observability), proven by a disposable chaos loop with zero leftovers. First 03:10 firing post-merge pending.
